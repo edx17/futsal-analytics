@@ -1,8 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icono } from '../iconos';
 import { TIPOS, diasEntre, sumarDias } from '../analytics/agenda';
 import { resumenClub } from '../analytics/tutores';
 import { cargaDelPlantel, zonaDe } from '../analytics/carga';
+import { franjaDeHoy } from '../analytics/tablero';
+import { SOBRES_GRATIS, resumenMisiones } from '../analytics/juegosHub';
+import { estadoSobres } from '../utils/sobres';
+import { estadoDuelos } from '../utils/duelos';
+import { misionesDelDia } from '../utils/juegos';
 
 /* EL INTERIOR DE LOS BLOQUES DEL CENTRO DE MANDO (interfaz moderna)
  *
@@ -350,5 +355,155 @@ export default function BloqueCentro({ id, d }) {
     );
   }
 
+  if (id === 'm_torneo') {
+    const t = d.torneo;
+    if (!t) return (<><Cabeza icono="trofeo">Torneo</Cabeza><Vacio icono="trofeo">Sin un torneo con tabla para esta categoría.</Vacio></>);
+    return (
+      <>
+        <Cabeza icono="trofeo" accion={<Enlace onClick={() => ir('/torneos')}>ver tabla</Enlace>}>Torneo{t.nombre ? ` · ${t.nombre}` : ''}</Cabeza>
+        <div className="mb-temporada">
+          <div className="mb-grande"><span className="m-numero mb-puesto">{t.puesto}<sup>º</sup></span><small>de {t.equipos} equipos</small></div>
+          <div className="mb-kpis">
+            <Kpi n={t.pts} t="PTS" />
+            <Kpi n={(t.dif > 0 ? '+' : '') + t.dif} t="DG" tono={t.dif > 0 ? 'ok' : t.dif < 0 ? 'alerta' : ''} />
+            <Kpi n={`${t.pg}-${t.pe}-${t.pp}`} t="V-E-D" chico />
+            <Kpi n={`${t.gf}/${t.gc}`} t="GF/GC" chico />
+          </div>
+          <div className="mb-linea">
+            <span className="mb-mut">{t.lider ? <>Líder con {t.lider.pts} pts · a <strong style={{ color: 'var(--tx)' }}>{t.lider.pts - t.pts}</strong></> : <strong className="ok">Puntero del torneo</strong>}</span>
+            {t.ultimos.length > 0 && <Forma forma={t.ultimos.map((r, i) => ({ id: i, res: r, rival: '', gf: '', gc: '' }))} grande />}
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (id === 'm_plantel') {
+    const p = d.plantelHoy;
+    if (!p) return null;
+    const wTono = p.wellnessScore == null ? '' : p.wellnessScore >= 3.5 ? 'ok' : p.wellnessScore >= 2.5 ? 'aviso' : 'alerta';
+    return (
+      <>
+        <Cabeza icono="plantelGrupo" accion={<Enlace onClick={() => ir('/enfermeria')}>enfermería</Enlace>}>Estado del plantel</Cabeza>
+        <div className="mb-plantel">
+          <div className="mb-grande"><span className="m-numero ok">{p.disponibles}<small>/{p.plantel}</small></span><small><Icono nombre="ok" size={12} className="ok" /> disponibles</small></div>
+          <div className="mb-plantel-lista">
+            {[[p.baja, 'De baja', 'alerta', 'lesion'], [p.readaptacion, 'Readaptación', 'aviso', 'evolucion'], [p.suspendidos, 'Suspendidos', 'alerta', 'prohibido'], [p.duda, 'En duda', 'aviso', 'pregunta']]
+              .map(([n, t, tono, ic]) => (
+                <span key={t} className={n > 0 ? '' : 'cero'}><Icono nombre={ic} size={14} className={n > 0 ? tono : ''} /><strong className={n > 0 ? tono : ''}>{n}</strong>{t}</span>
+              ))}
+          </div>
+        </div>
+        <Barra tramos={[{ n: p.disponibles, t: 'disponibles', tono: 'ok' }, { n: p.duda + p.readaptacion, t: 'en duda o readaptación', tono: 'aviso' }, { n: p.baja + p.suspendidos, t: 'de baja o suspendidos', tono: 'alerta' }]} />
+        <div className="mb-linea mb-texto" style={{ marginTop: 'auto' }}>
+          <span>Wellness hoy {p.wellnessScore != null ? <strong className={wTono}>{p.wellnessScore}/5</strong> : <span className="mb-mut">sin cargas</span>}</span>
+          {p.conCarga > 0 && (p.cargaRiesgo > 0 ? <Pastilla tono="alerta" icono="error">{p.cargaRiesgo} en riesgo de carga</Pastilla>
+            : p.cargaPrecaucion > 0 ? <Pastilla tono="aviso" icono="aviso">{p.cargaPrecaucion} en precaución</Pastilla>
+              : <Pastilla tono="ok" icono="ok">Carga en zona</Pastilla>)}
+        </div>
+      </>
+    );
+  }
+
+  if (id === 'm_hoy') {
+    const hoy = hoyISO();
+    const f = franjaDeHoy({ semana: d.semana, triage: d.triage, hoy });
+    const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' });
+    return (
+      <>
+        <Cabeza icono="hoy">Hoy · {fecha}</Cabeza>
+        {f.hoy.length === 0 ? <Vacio icono="calendario">Hoy no hay nada agendado.</Vacio> : (
+          <div className="mb-hoy">
+            {f.hoy.map((ev) => {
+              const def = TIPOS[ev.tipo];
+              return (
+                <button key={ev.id} type="button" className="mb-hoy-item" onClick={() => ir(ev.ruta)} style={{ '--punto': def.color }}>
+                  <span className="m-numero">{ev.hora || '—'}</span>
+                  <span>{ev.titulo}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="mb-linea" style={{ marginTop: 'auto' }}>
+          {f.manana.length > 0 ? <span className="mb-mut">Mañana: {f.manana.length} cosa{f.manana.length > 1 ? 's' : ''}</span> : <span />}
+          {f.avisos > 0 && <Pastilla tono={f.graves > 0 ? 'alerta' : 'aviso'} icono={f.graves > 0 ? 'error' : 'aviso'}>{f.avisos} aviso{f.avisos > 1 ? 's' : ''}</Pastilla>}
+        </div>
+      </>
+    );
+  }
+
+  if (id === 'm_juegos') return <BloqueJuegos ir={ir} />;
+
+  if (id === 'm_jug_wellness') {
+    const u = d.datosWellness[0];
+    const deHoy = u && String(u.fecha).slice(0, 10) === hoyISO();
+    return (
+      <>
+        <Cabeza icono="wellness" accion={u ? <span className="mb-mut">{deHoy ? 'hoy' : String(u.fecha).slice(0, 10).split('-').reverse().join('/')}</span> : null}>Mi wellness</Cabeza>
+        {u ? (
+          <div className="mb-kpis">
+            {[['Sueño', u.sueno], ['Fatiga', u.fatiga], ['Dolor', u.dolor_muscular], ['RPE', u.rpe]].map(([t, v]) => <Kpi key={t} n={v ?? '—'} t={t} />)}
+          </div>
+        ) : <Vacio icono="wellness">Todavía no cargaste wellness.</Vacio>}
+        <button type="button" className="m-btn m-btn-p" style={{ marginTop: 'auto' }} onClick={() => ir('/wellness')}><Icono nombre="wellness" size={16} />{deHoy ? 'Ver mi wellness' : 'Cargar el de hoy'}</button>
+      </>
+    );
+  }
+
+  if (id === 'm_jug_perfil') {
+    return (
+      <>
+        <Cabeza icono="jugador">Mi perfil</Cabeza>
+        <div className="mb-linea" style={{ justifyContent: 'flex-start' }}>
+          <span className="mb-fila-ico p" style={{ width: 52, height: 52, borderRadius: 16 }}><Icono nombre="jugador" size={26} /></span>
+          <span className="mb-fila-txt"><strong style={{ fontSize: 18 }}>{d.perfil?.nombre || d.perfil?.nombre_completo || 'Jugador'}</strong><small>Tus métricas, videos y evolución.</small></span>
+        </div>
+        <div className="mb-botones">
+          <button type="button" className="m-btn m-btn-s" onClick={() => ir('/jugador-perfil')}><Icono nombre="analisis" size={16} />Mi juego</button>
+          <button type="button" className="m-btn m-btn-q" onClick={() => ir('/rendimiento')}><Icono nombre="adn" size={16} />Fisiología</button>
+        </div>
+      </>
+    );
+  }
+
   return null;
+}
+
+/* JUEGOS: lo que el staff tiene para hacer en los juegos (sobres gratis,
+   V-Coins, retos y misiones). Se pide sólo si el bloque está prendido. */
+function BloqueJuegos({ ir }) {
+  const [e, setE] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([estadoSobres(), estadoDuelos(), misionesDelDia()]).then(([s, du, mi]) => {
+      if (vivo) setE({ sobres: s.data || null, duelos: du.data || null, misiones: resumenMisiones(mi.data || []) });
+    }).catch(() => { if (vivo) setE({ sobres: null, duelos: null, misiones: resumenMisiones([]) }); });
+    return () => { vivo = false; };
+  }, []);
+  const disp = e?.sobres?.disponibles || {};
+  const gratis = SOBRES_GRATIS.filter((k) => disp[k]).length;
+  const retos = e?.duelos?.recibidos?.length || 0;
+  const puntos = e?.sobres?.puntos;
+  return (
+    <div className="mb-juegos">
+      <Cabeza icono="juego">Juegos</Cabeza>
+      {!e ? <span className="mb-mut">Cargando…</span> : (
+        <>
+          <div className="mb-grande">
+            {gratis > 0
+              ? <><span className="m-numero">{gratis}</span><small>sobre{gratis > 1 ? 's' : ''} gratis para abrir hoy</small></>
+              : <><span className="m-numero">{puntos ?? '—'}</span><small>V-Coins</small></>}
+          </div>
+          <div className="mb-juegos-datos">
+            {gratis > 0 && puntos != null && <span><Icono nombre="monedas" size={14} />{puntos} V-Coins</span>}
+            {retos > 0 && <span><Icono nombre="versus" size={14} />Te retaron {retos === 1 ? 'una vez' : `${retos} veces`}</span>}
+            {e.misiones.paraCobrar > 0 && <span><Icono nombre="regalo" size={14} />+{e.misiones.vcoinsPendientes} de misiones para cobrar</span>}
+            {e.sobres?.racha != null && <span><Icono nombre="fuego" size={14} />Racha {e.sobres.racha}/7</span>}
+          </div>
+        </>
+      )}
+      <button type="button" className="m-btn mb-juegos-btn" onClick={() => ir('/juegos')}>{gratis > 0 ? 'Abrir sobres' : 'Ir a Juegos'}</button>
+    </div>
+  );
 }

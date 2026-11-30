@@ -191,7 +191,7 @@ html[data-ui="moderna"] body { background: var(--bg); color: var(--tx); font-fam
   .m-hero-acciones { width: 100%; } .m-hero-acciones .m-btn { flex: 1; }
 }
 /* Las tarjetas del tablero toman la forma nueva sin tocar lo que muestran. */
-html[data-ui="moderna"] .bento-card.m-bloque { border-radius: var(--m-radio) !important; padding: 20px !important; border-top-width: 1px !important; border-top-color: var(--line) !important; }
+html[data-ui="moderna"] .bento-card.m-bloque { border-radius: var(--m-radio) !important; padding: var(--mb-pad) !important; border-top-width: 1px !important; border-top-color: var(--line) !important; }
 html[data-ui="moderna"] .m-bloque .stat-label, html[data-ui="moderna"] .m-bloque-rotulo { font: 600 12px var(--m-fuente) !important; letter-spacing: .12em !important; color: var(--mut) !important; display: flex; align-items: center; gap: 8px; }
 .m-bloque-rotulo::before { content: ""; width: 8px; height: 8px; border-radius: 3px; background: var(--punto, var(--pt)); flex: 0 0 auto; }
 
@@ -221,7 +221,7 @@ html[data-ui="moderna"] .m-bloque .stat-label, html[data-ui="moderna"] .m-bloque
 
 /* ── densidad compacta ─────────────────────────────────────────────────── */
 html[data-ui="moderna"][data-densidad="compacta"] { --m-radio: 16px; }
-html[data-ui="moderna"][data-densidad="compacta"] .bento-card.m-bloque { padding: 14px !important; }
+html[data-ui="moderna"][data-densidad="compacta"] { --mb-pad: 14px; }
 html[data-ui="moderna"][data-densidad="compacta"] .m-hero { padding: 18px; gap: 12px; }
 html[data-ui="moderna"][data-densidad="compacta"] .m-contador .m-numero { font-size: 28px; }
 html[data-ui="moderna"][data-densidad="compacta"] .m-card { padding: 16px; }
@@ -302,3 +302,45 @@ html[data-ui="moderna"][data-densidad="compacta"] { --m-gap: 10px; }
 .mb-acceso { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 88px; padding: 10px 6px; border-radius: var(--m-radio-chico);
   background: var(--s2); border: 1px solid transparent; color: var(--tx); font: 600 13px/1.2 var(--m-fuente); text-align: center; cursor: pointer; }
 .mb-acceso:hover { border-color: var(--line); transform: translateY(-1px); }
+
+html[data-ui="moderna"] { --mb-pad: 20px; }
+.mb-puesto sup { font-size: .45em; vertical-align: top; margin-left: 2px; color: var(--pt); }
+.mb-grande .mb-puesto { color: var(--pt); font-size: clamp(52px, 6vw, 72px); }
+.mb-plantel { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.mb-plantel-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.mb-plantel-lista span { display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--m-fuente); color: var(--mut); }
+.mb-plantel-lista strong { font: 700 18px var(--m-display); color: var(--tx); }
+.mb-plantel-lista span.cero strong { color: var(--mut); }
+.mb-hoy { display: flex; flex-direction: column; gap: 4px; border-left: 2px solid var(--line); padding-left: 14px; margin-left: 4px; }
+.mb-hoy-item { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px 0; background: none; border: none; text-align: left; cursor: pointer; color: var(--tx); font: 500 14px var(--m-fuente); }
+.mb-hoy-item::before { content: ""; position: absolute; left: -20px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--punto, var(--pt)); box-shadow: 0 0 0 3px var(--s1); }
+.mb-hoy-item .m-numero { font-size: 20px; }
+.mb-juegos { margin: calc(-1 * var(--mb-pad)); padding: var(--mb-pad); flex: 1; display: flex; flex-direction: column; gap: 12px;
+  background: linear-gradient(140deg, var(--q), color-mix(in srgb, var(--q) 72%, #000)); color: var(--onq); }
+.mb-juegos .mb-rotulo, .mb-juegos .mb-rotulo svg, .mb-juegos .mb-grande > small, .mb-juegos .mb-mut { color: var(--onq); opacity: .9; }
+.mb-juegos .mb-grande .m-numero { color: var(--onq); }
+.mb-juegos-datos { display: flex; flex-direction: column; gap: 6px; font: 600 13px var(--m-fuente); }
+.mb-juegos-datos span { display: inline-flex; align-items: center; gap: 6px; }
+.mb-juegos-btn { margin-top: auto; background: var(--onq); color: var(--q); width: 100%; }
+
+/* ── encabezado del celular: una fila; filtros y opciones en una hoja ──── */
+.m-enc.m-enc-movil { margin: 10px 12px 0; padding: 10px 10px 10px 12px; border-radius: 18px; gap: 10px; flex-wrap: nowrap; }
+.m-enc-movil-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.m-enc-movil .m-rotulo { font-size: 10px; letter-spacing: .1em; }
+.m-enc-movil .m-enc-nombre { font-size: 16px; }
+.m-enc-movil .m-escudo { width: 36px; height: 40px; font-size: 12px; }
+.m-filtro-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 42vw; padding: 0 12px; border-radius: 12px; flex: 0 0 auto;
+  background: var(--s2); border: 1px solid var(--line); color: var(--tx); font: 600 13px var(--m-fuente); cursor: pointer; }
+.m-filtro-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-filtro-btn:focus-visible { outline: 2px solid var(--pt); outline-offset: 2px; }
+.m-hoja-arriba { gap: 12px; }
+.m-hoja-arriba .m-seg { width: 100%; } .m-hoja-arriba .m-seg button { flex: 1; }
+.m-hoja-arriba select.m-input, .m-hoja-arriba select { width: 100% !important; max-width: none !important; }
+.m-hoja-tit { display: flex; align-items: center; justify-content: space-between; }
+.m-hoja-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.m-hoja-botones .m-btn:only-child { grid-column: 1 / -1; }
+@media (max-width: 599px) {
+  .m-centro-tit { margin-bottom: 12px; }
+  .m-centro-tit h1 { font-size: 28px; }
+  .m-centro-tit .m-btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
+}

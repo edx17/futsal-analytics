@@ -9,6 +9,7 @@ import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
 import { menuPara, seccionesPara, buscarSecciones, esActiva, INICIO, RUTAS_CON_CATEGORIA } from './navegacion';
 import { cambiarInterfaz } from './interfaz';
+import { useRama, useCategoriaElegida } from '../club/useConfigClub';
 import './moderna.css';
 
 /* EL ARMAZÓN DE LA INTERFAZ MODERNA: barra lateral, encabezado del club y
@@ -167,6 +168,9 @@ function Encabezado({ perfil, permisos, clubId, onPersonalizar, esMovil }) {
   const escudo = localStorage.getItem('escudo_url') || club.escudo_url || '';
   const [clubes, setClubes] = useState([]);
   const [qr, setQr] = useState(false);
+  const [opciones, setOpciones] = useState(false);
+  const [rama] = useRama();
+  const [categoria] = useCategoriaElegida();
 
   useEffect(() => {
     if (!permisos.esSuperUser) return undefined;
@@ -190,6 +194,71 @@ function Encabezado({ perfil, permisos, clubId, onPersonalizar, esMovil }) {
   const verQr = ['superuser', 'manager', 'admin'].includes(permisos.rolActual) && clubId;
   const linkKiosco = `${window.location.origin}/kiosco?club=${clubId}`;
 
+  const qrModal = (
+    <>
+      {qr && (
+        <>
+          <div className="m-velo" onClick={() => setQr(false)} />
+          <div role="dialog" aria-label="QR del kiosco" className="m-card" style={{ position: 'fixed', zIndex: 1011, top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 'min(92vw, 340px)', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="m-rotulo">Acceso de jugadores</div>
+            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(linkKiosco)}`} alt="QR del kiosco" style={{ width: 250, height: 250, alignSelf: 'center', borderRadius: 12, background: '#fff', padding: 8 }} />
+            <div style={{ fontSize: 13, color: 'var(--mut)', wordBreak: 'break-all' }}>{linkKiosco}</div>
+            <button type="button" className="m-btn m-btn-s" onClick={() => setQr(false)}>Cerrar</button>
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  const selectorClub = permisos.esSuperUser && (
+    <select className="m-input" value={clubId || ''} onChange={(e) => cambiarClub(e.target.value)} aria-label="Club" style={{ maxWidth: esMovil ? '100%' : 210 }}>
+      <option value="">Vista global (todos)</option>
+      {clubes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+    </select>
+  );
+  const campanita = clubId && !permisos.esJugador && (
+    <div className="m-campanita"><Campanita clubId={clubId} misCategorias={perfil?.categorias_asignadas || []} perfilId={perfil?.id} /></div>
+  );
+
+  /* CELULAR: una sola fila (escudo, club, campanita y un botón con lo que
+     está filtrado). Rama, categoría, club, QR y Personalizar van en una
+     hoja que sube desde abajo: entran cómodos y no tapan la pantalla. */
+  if (esMovil) {
+    const resumen = [rama ? (rama === 'Masculino' ? 'Masc' : rama === 'Femenino' ? 'Fem' : rama) : null, conCategoria && clubId ? (categoria || 'Todas') : null].filter(Boolean).join(' · ');
+    return (
+      <header className="m-enc m-enc-movil">
+        <EscudoClub url={escudo} nombre={nombre} chico />
+        <div className="m-enc-movil-txt">
+          <div className="m-rotulo" style={{ color: 'var(--pt)' }}>{ROTULO_ROL[permisos.rolActual] || permisos.rolActual}</div>
+          <div className="m-enc-nombre">{nombre}</div>
+        </div>
+        {campanita}
+        {(!permisos.esJugador || verQr) && (
+          <button type="button" className="m-filtro-btn" aria-label={`Filtros y opciones${resumen ? `: ${resumen}` : ''}`} onClick={() => setOpciones(true)}>
+            <Icono nombre="ajustes" size={18} />{resumen && <span>{resumen}</span>}
+          </button>
+        )}
+        {opciones && (
+          <>
+            <div className="m-velo" onClick={() => setOpciones(false)} />
+            <div className="m-hoja m-hoja-arriba" role="dialog" aria-label="Filtros y opciones">
+              <div className="m-hoja-tit"><span className="m-rotulo">Filtros y opciones</span>
+                <button type="button" className="m-icono-btn" aria-label="Cerrar" onClick={() => setOpciones(false)}><Icono nombre="cerrar" size={18} /></button></div>
+              {!permisos.esJugador && <SelectorRama moderno style={{ width: '100%' }} />}
+              {!permisos.esJugador && clubId && conCategoria && <SelectorCategoria asignadas={perfil?.categorias_asignadas || []} />}
+              {selectorClub}
+              <div className="m-hoja-botones">
+                {verQr && <button type="button" className="m-btn m-btn-p" onClick={() => { setOpciones(false); setQr(true); }}><Icono nombre="qr" size={16} relleno="propio" />QR kiosco</button>}
+                {!permisos.esJugador && <button type="button" className="m-btn m-btn-s" onClick={() => { setOpciones(false); onPersonalizar(); }}><Icono nombre="personalizar" size={16} />Personalizar</button>}
+              </div>
+            </div>
+          </>
+        )}
+        {qrModal}
+      </header>
+    );
+  }
+
   return (
     <header className="m-enc">
       <div className="m-enc-club">
@@ -202,34 +271,12 @@ function Encabezado({ perfil, permisos, clubId, onPersonalizar, esMovil }) {
       <div className="m-enc-acciones">
         {!permisos.esJugador && <SelectorRama moderno />}
         {!permisos.esJugador && clubId && conCategoria && <SelectorCategoria asignadas={perfil?.categorias_asignadas || []} />}
-        {permisos.esSuperUser && (
-          <select className="m-input" value={clubId || ''} onChange={(e) => cambiarClub(e.target.value)} aria-label="Club" style={{ maxWidth: esMovil ? '100%' : 210 }}>
-            <option value="">Vista global (todos)</option>
-            {clubes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
-        )}
-        {clubId && !permisos.esJugador && (
-          <div className="m-campanita"><Campanita clubId={clubId} misCategorias={perfil?.categorias_asignadas || []} perfilId={perfil?.id} /></div>
-        )}
-        {verQr && (esMovil
-          ? <button type="button" className="m-icono-btn" style={{ background: 'var(--p)', color: 'var(--onp)', borderColor: 'transparent' }} aria-label="QR del kiosco" onClick={() => setQr(true)}><Icono nombre="qr" size={18} relleno="propio" /></button>
-          : <button type="button" className="m-btn m-btn-p" onClick={() => setQr(true)}><Icono nombre="qr" size={16} relleno="propio" />QR kiosco</button>)}
-        {!permisos.esJugador && (esMovil
-          ? <button type="button" className="m-icono-btn" aria-label="Personalizar" onClick={onPersonalizar}><Icono nombre="personalizar" size={18} /></button>
-          : <button type="button" className="m-btn m-btn-s" onClick={onPersonalizar}><Icono nombre="personalizar" size={16} />Personalizar</button>)}
+        {selectorClub}
+        {campanita}
+        {verQr && <button type="button" className="m-btn m-btn-p" onClick={() => setQr(true)}><Icono nombre="qr" size={16} relleno="propio" />QR kiosco</button>}
+        {!permisos.esJugador && <button type="button" className="m-btn m-btn-s" onClick={onPersonalizar}><Icono nombre="personalizar" size={16} />Personalizar</button>}
       </div>
-
-      {qr && (
-        <>
-          <div className="m-velo" onClick={() => setQr(false)} />
-          <div role="dialog" aria-label="QR del kiosco" className="m-card" style={{ position: 'fixed', zIndex: 1011, top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 'min(92vw, 340px)', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="m-rotulo">Acceso de jugadores</div>
-            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(linkKiosco)}`} alt="QR del kiosco" style={{ width: 250, height: 250, alignSelf: 'center', borderRadius: 12, background: '#fff', padding: 8 }} />
-            <div style={{ fontSize: 13, color: 'var(--mut)', wordBreak: 'break-all' }}>{linkKiosco}</div>
-            <button type="button" className="m-btn m-btn-s" onClick={() => setQr(false)}>Cerrar</button>
-          </div>
-        </>
-      )}
+      {qrModal}
     </header>
   );
 }
