@@ -51,7 +51,8 @@ html[data-ui="moderna"] body { background: var(--bg); color: var(--tx); font-fam
 .m-escudo { width: 52px; height: 58px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; overflow: hidden;
   clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); background: linear-gradient(160deg, var(--p), var(--q));
   color: var(--onp); font: 700 15px var(--m-display); letter-spacing: -.02em; }
-.m-escudo img { width: 100%; height: 100%; object-fit: contain; background: var(--s2); }
+.m-escudo img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.m-escudo.m-escudo-img { clip-path: none; background: none; }
 .m-chip-num { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--alerta); color: #000;
   font: 700 11px/20px var(--m-fuente); text-align: center; }
 @media (prefers-reduced-motion: reduce) { html[data-ui="moderna"] * { transition: none !important; animation: none !important; } }

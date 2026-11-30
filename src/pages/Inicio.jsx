@@ -365,6 +365,7 @@ export default function Inicio() {
   /* ---- DATOS ---- */
   const [novedades, setNovedades] = useState([]);
   const [proximo, setProximo] = useState(null);
+  const [escudoRival, setEscudoRival] = useState(null);
   const [ultimo, setUltimo] = useState(null);
   const [anual, setAnual] = useState({ v: 0, e: 0, d: 0, gf: 0, gc: 0 });
   const [forma, setForma] = useState([]);
@@ -501,8 +502,18 @@ export default function Inicio() {
         const mesHasta = sumarDias(`${sumarDias(`${hoyStr.slice(0, 7)}-01`, 32).slice(0, 7)}-01`, -1);
         const anio = new Date().getFullYear().toString();
 
-        let qUlt = supabase.from('partidos').select('*').in('estado', ['Finalizado', 'Jugado']).order('fecha', { ascending: false }).limit(40);
-        let qPro = supabase.from('partidos').select('*').eq('estado', 'Pendiente').gte('fecha', hoyStr).order('fecha', { ascending: true }).limit(15);
+        /* Torneos guarda con mi club_id los cruces del fixture entre OTROS
+           equipos (condicion 'Neutral'): son cientos, muchos sin fecha. Con
+           orden descendente los sin fecha iban primero y llenaban el límite,
+           así que después de descartarlos no quedaba ningún partido propio
+           (sin forma, sin último resultado). Se filtran ya en la consulta
+           —lo propio es lo no neutral, o el neutral jugado por mi equipo— y
+           los sin fecha van al final. El filtro esMio de abajo queda igual. */
+        const comillas = (t) => `"${String(t).replace(/["\\]/g, (c) => `\\${c}`)}"`;
+        const nombresPropios = [...new Set([clubNombre, localStorage.getItem('mi_club') || ''].map((n) => String(n || '').trim()).filter(Boolean))];
+        const soloPropios = ['condicion.is.null', 'condicion.neq.Neutral', ...nombresPropios.flatMap((n) => [`nombre_propio.ilike.${comillas(n)}`, `rival.ilike.${comillas(n)}`])].join(',');
+        let qUlt = supabase.from('partidos').select('*').in('estado', ['Finalizado', 'Jugado']).or(soloPropios).order('fecha', { ascending: false, nullsFirst: false }).limit(40);
+        let qPro = supabase.from('partidos').select('*').eq('estado', 'Pendiente').gte('fecha', hoyStr).or(soloPropios).order('fecha', { ascending: true }).limit(15);
         let qAnual = supabase.from('partidos').select('id, categoria, goles_propios, goles_rival, fecha, nombre_propio, rival, condicion').gte('fecha', `${anio}-01-01`).in('estado', ['Finalizado', 'Jugado']);
         let qJug = supabase.from('jugadores').select('id, nombre, apellido, dorsal, posicion, categoria, fechanac, vencimiento_apto');
         let qMapPar = supabase.from('partidos').select('id, categoria, fecha');
@@ -526,6 +537,12 @@ export default function Inicio() {
         const proximoP = (rPro.data || []).filter(esMio)[0] || null;
         setUltimo(partidosJug[0] || null);
         setProximo(proximoP);
+        /* El escudo del rival: el que trae el partido o, si no, el de su ficha en Rivales. */
+        setEscudoRival(proximoP?.escudo_rival || null);
+        if (proximoP && !proximoP.escudo_rival && proximoP.rival_id) {
+          supabase.from('rivales').select('escudo').eq('id', proximoP.rival_id).maybeSingle()
+            .then(({ data }) => { if (data?.escudo) setEscudoRival(data.escudo); });
+        }
 
         // Balance anual + forma
         let v = 0, e = 0, d = 0, gf = 0, gc = 0;
@@ -1454,7 +1471,7 @@ export default function Inicio() {
           {/* En la interfaz moderna el próximo partido deja la grilla y pasa a
               ser el hero, arriba de todo (si el rol lo tiene prendido). */}
           {moderna && layout.includes('m_proximo') && widgetsPermitidos.some((w) => w.id === 'm_proximo') && (
-            <HeroPartido proximo={proximo} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
+            <HeroPartido proximo={proximo} escudoRival={escudoRival} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
               puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
           )}
           <div ref={refGrilla} style={{ display: 'grid', gridTemplateColumns: `repeat(${columnas}, 1fr)`, gap: esMovil ? 12 : 16, alignItems: 'stretch', gridAutoFlow: 'dense' }}>

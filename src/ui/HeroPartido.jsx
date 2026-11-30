@@ -27,7 +27,7 @@ function Contador({ objetivo }) {
 
 const RES = { V: ['ok', 'Ganado'], E: ['aviso', 'Empate'], D: ['alerta', 'Perdido'] };
 
-export default function HeroPartido({ proximo, prep, forma, escudo, nombreClub, esMovil, onIr, puedeEscribir }) {
+export default function HeroPartido({ proximo, escudoRival, prep, forma, escudo, nombreClub, esMovil, onIr, puedeEscribir }) {
   if (!proximo) {
     return (
       <section className="m-hero m-hero-vacio">
@@ -58,7 +58,7 @@ export default function HeroPartido({ proximo, prep, forma, escudo, nombreClub, 
           </div>
           <span className="m-hero-vs">vs</span>
           <div className="m-hero-equipo">
-            <span className="m-escudo m-escudo-rival" aria-hidden="true">{rival.replace(/[^A-ZÁÉÍÓÚÑ ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('')}</span>
+            <EscudoClub url={escudoRival} nombre={rival} neutro />
             <span>{rival}</span>
           </div>
         </div>
