@@ -3,13 +3,14 @@ import { Icono } from '../iconos';
 import { PALETAS, TEMA_POR_DEFECTO, ESTADOS, paletaDePixeles, variablesTema, esHex } from './tema';
 import { guardarTema } from './interfaz';
 import { EscudoClub } from './ShellModerno';
+import QueMostrar from './QueMostrar';
 
 /* PERSONALIZAR
  *
  * Identidad del club (colores, fondo): la cambia el manager o el
- * superusuario; el resto la ve. Por ahora se guarda en este navegador; con
- * la migración de Personalizar pasa a la tabla clubes y la ve todo el club.
- * Qué mostrar (bloques, accesos, densidad): llega con el Centro de mando nuevo.
+ * superusuario; se guarda en clubes.tema y la ve todo el club.
+ * Qué mostrar (QueMostrar.jsx): el tablero de cada uno y, para el manager,
+ * el de cada rol del club.
  * El escudo es el que el club ya tiene cargado (no se sube otro acá).
  */
 
@@ -37,12 +38,18 @@ export default function Personalizar({ perfil, permisos, clubId, tema, onCerrar 
   const puedeEditar = permisos.esSuperUser || permisos.rolActual === 'manager';
   const [pestana, setPestana] = useState('identidad');
   const [aviso, setAviso] = useState(null);
+  const [guardado, setGuardado] = useState(null);
   const actual = tema.tema;
   const escudo = localStorage.getItem('escudo_url') || perfil?.clubes?.escudo_url || '';
   const nombre = localStorage.getItem('mi_club') || perfil?.clubes?.nombre || '';
   const vista = variablesTema(actual);
 
-  const poner = (cambios) => { if (puedeEditar) guardarTema(clubId, { ...actual, ...cambios }); };
+  const poner = async (cambios) => {
+    if (!puedeEditar) return;
+    setGuardado('guardando');
+    const r = await guardarTema(clubId, { ...actual, ...cambios });
+    if (!r.pisado) setGuardado(r.ok ? 'ok' : 'error');
+  };
   const desdeEscudo = async () => {
     setAviso(null);
     try {
@@ -141,15 +148,15 @@ export default function Personalizar({ perfil, permisos, clubId, tema, onCerrar 
               </section>
 
               {puedeEditar && (
-                <button type="button" className="m-btn m-btn-fantasma" onClick={() => guardarTema(clubId, { ...TEMA_POR_DEFECTO })}>Volver a los colores de la app</button>
+                <button type="button" className="m-btn m-btn-fantasma" onClick={() => poner({ ...TEMA_POR_DEFECTO })}>Volver a los colores de la app</button>
               )}
-              <div style={{ fontSize: 12, color: 'var(--mut)' }}>Por ahora la identidad se guarda en este dispositivo. Con la próxima etapa queda guardada para todo el club.</div>
+              {guardado === 'guardando' && <div className="m-estado-guardado">Guardando…</div>}
+              {guardado === 'ok' && <div className="m-estado-guardado" style={{ color: 'var(--okt)' }}><Icono nombre="ok" size={14} />Guardado: lo ve todo el club.</div>}
+              {guardado === 'error' && <div className="m-estado-guardado" style={{ color: 'var(--alertat)' }}><Icono nombre="error" size={14} />Quedó en este dispositivo, pero no se pudo guardar para el club.</div>}
+              {!clubId && <div style={{ fontSize: 12, color: 'var(--mut)' }}>Sin club elegido, los colores quedan sólo en este dispositivo.</div>}
             </>
           ) : (
-            <div className="m-aviso" style={{ flexDirection: 'column' }}>
-              <strong>Qué mostrar</strong>
-              <span>Elegir y ordenar los bloques del Centro de mando, los accesos rápidos, la rama y categoría por defecto y la densidad llega con el Centro de mando nuevo (próxima etapa).</span>
-            </div>
+            <QueMostrar perfil={perfil} permisos={permisos} clubId={clubId} puedeEditar={puedeEditar} />
           )}
         </div>
       </aside>
