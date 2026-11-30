@@ -23,7 +23,8 @@ const BORRADOR = 'anotador_borrador';
 const leer = () => { try { return localStorage.getItem(BORRADOR) || ''; } catch { return ''; } };
 const escribir = (t) => { try { localStorage.setItem(BORRADOR, t); } catch { /* sin almacenamiento: no pasa nada */ } };
 
-export default function Anotador({ esMovil = false }) {
+/* `sinBoton`: sin el botón flotante (en la interfaz moderna del celular se abre desde el "+" con el evento 'anotador:abrir'). */
+export default function Anotador({ esMovil = false, sinBoton = false }) {
   const { perfil } = useAuth() || {};
   const location = useLocation();
   const navigate = useNavigate();
@@ -84,7 +85,7 @@ export default function Anotador({ esMovil = false }) {
   const tipo = TIPOS_NOTA[vinculo?.tipo || 'general'];
   return (
     <>
-      {!abierto && (
+      {!abierto && !sinBoton && (
         <button type="button" className={`nt-fab${esMovil ? ' nt-fab-movil' : ''}`} onClick={() => setAbierto(true)} aria-label="Abrir el anotador" title="Anotador">
           <Icono nombre="nota" size={22} relleno="propio" />
           {texto.trim() && <i className="nt-fab-punto" aria-label="hay un borrador" />}
