@@ -17,6 +17,7 @@ import { categoriaMasAlta } from '../utils/categorias';
 import { cargaDelPlantel, zonaDe, DIAS_CRONICA } from '../analytics/carga';
 import { construirAgenda, sumarDias, diasEntre, TIPOS } from '../analytics/agenda';
 import { resumenClub } from '../analytics/tutores';
+import { useTablero, MODULOS } from '../ui/tablero';
 import { ordenarAlertas, franjaDeHoy, rankAccesos, leerUso, anotarUso, ACCESOS_VISIBLES } from '../analytics/tablero';
 import FranjaHoy from '../components/FranjaHoy';
 import { useInterfazModerna } from '../ui/interfaz';
@@ -99,42 +100,7 @@ const enRojoWell = (w) =>
 /* ============================================================================
    MÓDULOS (rol-gateado) + DEFAULTS curados + ACCESOS
 ============================================================================ */
-const MODULOS = [
-  { id: 'm_estado',        titulo: 'Estado del equipo',    span: 3, roles: ['superuser', 'manager', 'ct', 'admin'] },
-  { id: 'm_triage',        titulo: 'Requiere tu atención', span: 2, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_proximo',       titulo: 'Próximo partido',      span: 2, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_agenda',        titulo: 'Los próximos 7 días', span: 2, roles: ['superuser', 'manager', 'ct', 'admin'] },
-  { id: 'm_plata',         titulo: 'La plata del mes',     span: 2, roles: ['superuser', 'manager', 'admin', 'tesorero'] },
-  { id: 'm_cumplimiento',  titulo: 'Qué falta cargar',     span: 1, roles: ['superuser', 'manager', 'ct', 'admin'] },
-  { id: 'm_wellness_pend', titulo: 'Wellness sin cargar',  span: 1, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_carga',         titulo: 'Carga del plantel',    span: 1, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_forma',         titulo: 'Forma y xG',           span: 1, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_protagonistas', titulo: 'Figuras',              span: 1, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_pulso',         titulo: 'Pulso del plantel',    span: 1, roles: ['superuser', 'manager', 'ct'] },
-  { id: 'm_ultimo',        titulo: 'Último resultado',     span: 1, roles: ['superuser', 'manager', 'ct', 'admin'] },
-  { id: 'm_novedades',     titulo: 'Tablón',               span: 2, roles: ['superuser', 'manager', 'ct', 'admin'] },
-  { id: 'm_accesos',       titulo: 'Accesos rápidos',      span: 3, roles: ['superuser', 'manager', 'ct', 'admin', 'tesorero'] },
-  { id: 'm_jug_wellness',  titulo: 'Mi wellness',          span: 2, roles: ['jugador'] },
-  { id: 'm_jug_perfil',    titulo: 'Mi perfil',            span: 1, roles: ['jugador'] },
-];
-
 const SPAN_DEF = Object.fromEntries(MODULOS.map((m) => [m.id, m.span || 1]));
-
-/* EL ORDEN IMPORTA MÁS QUE LA PERSONALIZACIÓN.
-   Casi nadie abre el Editar, así que lo que decide la experiencia es esta lista.
-   Antes los cuatro roles arrancaban con `m_estado`: el balance anual, que se
-   mueve una vez por semana, ocupando el lugar más caro de la pantalla. Ahora
-   arriba va lo accionable —lo que hay que resolver hoy— y el balance queda
-   para cuando bajás. Cada rol abre con lo suyo: el DT con el equipo, el
-   tesorero con la plata. */
-const DEFAULTS = {
-  ct:        ['m_triage', 'm_agenda', 'm_proximo', 'm_wellness_pend', 'm_pulso', 'm_carga', 'm_accesos', 'm_estado', 'm_forma', 'm_protagonistas', 'm_ultimo', 'm_novedades'],
-  manager:   ['m_triage', 'm_agenda', 'm_proximo', 'm_plata', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_forma', 'm_ultimo', 'm_novedades'],
-  superuser: ['m_triage', 'm_agenda', 'm_plata', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_forma', 'm_protagonistas', 'm_ultimo', 'm_novedades'],
-  admin:     ['m_plata', 'm_agenda', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_ultimo', 'm_novedades'],
-  tesorero:  ['m_plata', 'm_accesos'],
-  jugador:   ['m_jug_wellness', 'm_jug_perfil'],
-};
 
 const LINKS = [
   { titulo: 'Nuevo Partido', icon: 'nuevoPartido',  ruta: '/nuevo-partido',    color: '#10b981', roles: ['superuser', 'manager', 'ct'] },
@@ -382,19 +348,17 @@ export default function Inicio() {
   const [datosWellness, setDatosWellness] = useState([]);
 
   /* ---- WIDGETS (editable, default fuerte) ---- */
-  const widgetsPermitidos = useMemo(() => MODULOS.filter((m) => m.roles.includes(rol)), [rol]);
-  const defaultLayout = DEFAULTS[rol] || DEFAULTS.jugador;
-  const idRef = perfil?.id || 'anon';
-  /* La franja de hoy va siempre arriba, fuera de la grilla, pero se puede
-     apagar. La preferencia vive en el dispositivo, igual que el layout. */
-  const LS_FRANJA = `dash_franja_${idRef}`;
-  const [franjaVisible, setFranjaVisible] = useState(() => {
-    try { return localStorage.getItem(LS_FRANJA) !== 'off'; } catch { return true; }
-  });
-  const cambiarFranja = (on) => {
-    setFranjaVisible(on);
-    try { localStorage.setItem(LS_FRANJA, on ? 'on' : 'off'); } catch { /* storage bloqueado */ }
-  };
+  /* El tablero (qué bloques, en qué orden y de qué tamaño, y la franja de
+     hoy) vive en ui/tablero.js: lo comparte con el panel Personalizar.
+     Sigue guardado en este dispositivo con las mismas claves de siempre; si
+     el usuario no acomodó nada, se ve el que el manager definió para su rol
+     en el club y, si tampoco hay, el de la app. */
+  const tablero = useTablero({ perfilId: perfil?.id, rol, clubId: clubActivo });
+  const widgetsPermitidos = tablero.permitidos;
+  const layout = tablero.orden;
+  const { tamanos, mover, cambiarTamano, cambiarFranja } = tablero;
+  const franjaVisible = tablero.franja;
+  const toggleWidget = tablero.alternar;
 
   /* Cuántas veces se entró a cada acceso rápido desde acá. */
   const [usoAccesos, setUsoAccesos] = useState(() => leerUso());
@@ -405,26 +369,6 @@ export default function Inicio() {
      —que además se pliega— y `window.innerWidth` miente. */
   const [anchoGrilla, refGrilla] = useAncho();
   const columnas = esMovil ? 1 : columnasQueEntran(anchoGrilla);
-
-  /* La clave sube de v3 a v4 a propósito. El que ya usó la app tiene su orden
-     viejo guardado y, sin esto, nunca vería el orden nuevo ni los módulos que
-     se agregaron: se quedaría para siempre con el tablero de la versión
-     anterior. Se resetea una vez al default bueno de su rol; lo que acomode
-     de ahí en más se guarda igual que antes, en este dispositivo. */
-  const [layout, setLayout] = useState(() => {
-    const g = localStorage.getItem(`dash_v4_${idRef}`);
-    if (g) {
-      const ids = JSON.parse(g).filter((id) => widgetsPermitidos.some((m) => m.id === id));
-      return ids.length ? ids : defaultLayout;
-    }
-    return defaultLayout;
-  });
-  const guardarLayout = (arr) => localStorage.setItem(`dash_v4_${idRef}`, JSON.stringify(arr));
-  const toggleWidget = (id) => setLayout((prev) => { const n = prev.includes(id) ? prev.filter((w) => w !== id) : [...prev, id]; guardarLayout(n); return n; });
-  const mover = (i, dir) => setLayout((prev) => { const n = [...prev]; const j = dir === 'up' ? i - 1 : i + 1; if (j < 0 || j >= n.length) return prev; [n[i], n[j]] = [n[j], n[i]]; guardarLayout(n); return n; });
-
-  const [tamanos, setTamanos] = useState(() => { const g = localStorage.getItem(`dash_sizes_v4_${idRef}`); return g ? JSON.parse(g) : {}; });
-  const cambiarTamano = (id, n) => setTamanos((prev) => { const x = { ...prev, [id]: n }; localStorage.setItem(`dash_sizes_v4_${idRef}`, JSON.stringify(x)); return x; });
 
   /* ---- Lista de clubes (superuser) ---- */
   useEffect(() => {
@@ -1474,7 +1418,7 @@ export default function Inicio() {
             <HeroPartido proximo={proximo} escudoRival={escudoRival} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
               puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
           )}
-          <div ref={refGrilla} style={{ display: 'grid', gridTemplateColumns: `repeat(${columnas}, 1fr)`, gap: esMovil ? 12 : 16, alignItems: 'stretch', gridAutoFlow: 'dense' }}>
+          <div ref={refGrilla} style={{ display: 'grid', gridTemplateColumns: `repeat(${columnas}, 1fr)`, gap: moderna ? 'var(--m-gap, 16px)' : (esMovil ? 12 : 16), alignItems: 'stretch', gridAutoFlow: 'dense' }}>
             {layout.map((id, index) => { const m = widgetsPermitidos.find((w) => w.id === id); if (!m || (moderna && id === 'm_proximo')) return null; return renderModulo(id, index); })}
           </div>
           {layout.length === 0 && <div style={{ textAlign: 'center', padding: 40 }}><p style={{ color: 'var(--text-dim)' }}>No hay módulos activos. Tocá <strong>Editar</strong> y prendé los que quieras.</p></div>}

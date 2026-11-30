@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { supabase } from '../supabase';
 import { variablesTema, TEMA_POR_DEFECTO } from './tema';
 
 /* EL INTERRUPTOR DE LA INTERFAZ MODERNA Y EL TEMA DEL CLUB
@@ -8,8 +9,11 @@ import { variablesTema, TEMA_POR_DEFECTO } from './tema';
  * Prendida, <html> lleva data-ui="moderna" y las variables del tema del
  * club; apagada, no queda nada (la app se ve exactamente como antes).
  *
- * El tema del club, por ahora, se guarda en este navegador
- * ('tema_club_<id>'); con la migración de Personalizar pasa a la tabla clubes.
+ * El tema del club (colores, fondo y el tablero de cada rol) vive en
+ * clubes.tema y lo ve todo el club; lo cambian el manager y el superusuario
+ * (la política de UPDATE de clubes ya los deja). Este navegador guarda una
+ * copia ('tema_club_<id>') para pintar al toque, y la pisa con la de la base
+ * apenas llega. Si la columna todavía no existe, queda sólo la copia local.
  */
 
 const CLAVE = 'ui_moderna';
@@ -34,31 +38,86 @@ export function useInterfazModerna() {
   return moderna;
 }
 
+/** Densidad del tablero, preferencia de cada dispositivo: 'comoda' o 'compacta'. */
+export const leerDensidad = () => (leer('ui_densidad') === 'compacta' ? 'compacta' : 'comoda');
+export function cambiarDensidad(d) {
+  escribir('ui_densidad', d === 'compacta' ? 'compacta' : null);
+  window.dispatchEvent(new Event('tema:cambio'));
+}
+
 const claveTema = (clubId) => `tema_club_${clubId || 'sin_club'}`;
 
 export function leerTema(clubId) {
   try { return { ...TEMA_POR_DEFECTO, ...JSON.parse(leer(claveTema(clubId)) || '{}') }; } catch { return { ...TEMA_POR_DEFECTO }; }
 }
 
-export function guardarTema(clubId, tema) {
+const guardarCopia = (clubId, tema) => {
   escribir(claveTema(clubId), JSON.stringify(tema));
   window.dispatchEvent(new Event('tema:cambio'));
+};
+
+/** Lo que va a la base: sólo lo que el club eligió (sin valores calculados). */
+const paraLaBase = (t) => {
+  const { p, q, a, fondo, tableros } = t || {};
+  return { p, q, a, fondo, ...(tableros && Object.keys(tableros).length ? { tableros } : {}) };
+};
+
+/**
+ * Guarda el tema del club: al toque en este navegador y, si hay club, en la
+ * base. Devuelve { ok, error } de la base (error null si salió bien o si no
+ * había club donde guardarlo).
+ */
+export async function guardarTema(clubId, tema) {
+  const nuevo = { ...TEMA_POR_DEFECTO, ...paraLaBase(tema) };
+  guardarCopia(clubId, nuevo);
+  if (!clubId) return { ok: true, error: null };
+  /* El selector de color dispara un cambio por cada movimiento: a la base va
+     sólo el último, medio segundo después de soltar. */
+  const previa = esperas.get(clubId);
+  if (previa) { clearTimeout(previa.t); previa.r(false); }
+  const sigue = await new Promise((r) => esperas.set(clubId, { r, t: setTimeout(() => r(true), 500) }));
+  if (!sigue) return { ok: true, error: null, pisado: true };   // lo guarda el cambio siguiente
+  esperas.delete(clubId);
+  const { error } = await supabase.from('clubes').update({ tema: paraLaBase(nuevo) }).eq('id', clubId);
+  return { ok: !error, error };
+}
+const esperas = new Map();
+
+/** El tablero por defecto de un rol en el club (lo define el manager). null lo borra. */
+export function guardarTableroDelRol(clubId, rol, ids) {
+  const actual = leerTema(clubId);
+  const tableros = { ...(actual.tableros || {}) };
+  if (ids && ids.length) tableros[rol] = ids; else delete tableros[rol];
+  return guardarTema(clubId, { ...actual, tableros });
+}
+
+/* Trae el tema de la base una vez por club y sesión. */
+const pedidos = new Set();
+function traerTemaDeLaBase(clubId) {
+  if (!clubId || pedidos.has(clubId)) return;
+  pedidos.add(clubId);
+  supabase.from('clubes').select('tema').eq('id', clubId).maybeSingle().then(({ data, error }) => {
+    if (error) { pedidos.delete(clubId); return; }       // sin columna o sin red: queda la copia local
+    if (data?.tema && typeof data.tema === 'object') guardarCopia(clubId, { ...TEMA_POR_DEFECTO, ...data.tema });
+  });
 }
 
 /** Aplica (o saca) el tema en <html>. Devuelve el tema vigente y el resultado de variablesTema. */
 export function useTemaAplicado(activo, clubId) {
   const [tema, setTema] = useState(() => leerTema(clubId));
+  const [densidad, setDensidad] = useState(leerDensidad);
   const [sistemaOscuro, setSistemaOscuro] = useState(() => (typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia('(prefers-color-scheme: dark)').matches));
 
   useEffect(() => {
-    const f = () => setTema(leerTema(clubId));
+    const f = () => { setTema(leerTema(clubId)); setDensidad(leerDensidad()); };
     f();
+    if (activo) traerTemaDeLaBase(clubId);
     window.addEventListener('tema:cambio', f);
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     const g = (e) => setSistemaOscuro(e.matches);
     mq?.addEventListener?.('change', g);
     return () => { window.removeEventListener('tema:cambio', f); mq?.removeEventListener?.('change', g); };
-  }, [clubId]);
+  }, [clubId, activo]);
 
   const calculado = variablesTema(tema, { sistemaOscuro });
 
@@ -67,13 +126,15 @@ export function useTemaAplicado(activo, clubId) {
     if (!activo) {
       raiz.removeAttribute('data-ui');
       raiz.removeAttribute('data-fondo');
+      raiz.removeAttribute('data-densidad');
       return undefined;
     }
     raiz.setAttribute('data-ui', 'moderna');
     raiz.setAttribute('data-fondo', calculado.modo);
+    raiz.setAttribute('data-densidad', densidad);
     Object.entries(calculado.vars).forEach(([k, v]) => raiz.style.setProperty(k, v));
     return () => Object.keys(calculado.vars).forEach((k) => raiz.style.removeProperty(k));
-  }, [activo, calculado.modo, JSON.stringify(calculado.vars)]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activo, densidad, calculado.modo, JSON.stringify(calculado.vars)]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return { tema, ...calculado };
 }
