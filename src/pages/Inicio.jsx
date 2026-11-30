@@ -17,11 +17,12 @@ import { categoriaMasAlta } from '../utils/categorias';
 import { cargaDelPlantel, zonaDe, DIAS_CRONICA } from '../analytics/carga';
 import { construirAgenda, sumarDias, diasEntre, TIPOS } from '../analytics/agenda';
 import { resumenClub } from '../analytics/tutores';
-import { useTablero, MODULOS } from '../ui/tablero';
+import { useTablero, MODULOS, BLOQUES_MODERNOS } from '../ui/tablero';
 import { ordenarAlertas, franjaDeHoy, rankAccesos, leerUso, anotarUso, ACCESOS_VISIBLES } from '../analytics/tablero';
 import FranjaHoy from '../components/FranjaHoy';
 import { useInterfazModerna } from '../ui/interfaz';
 import HeroPartido from '../ui/HeroPartido';
+import BloqueCentro from '../ui/BloquesCentro';
 import { filtroNoVencidas } from '../utils/novedades';
 import { Icono } from '../iconos';
 
@@ -824,7 +825,27 @@ export default function Inicio() {
     : { ok: '#10b981', aviso: '#f59e0b', alerta: '#ef4444', q: '#8b5cf6', onq: '#fff' };
   const mono = moderna ? { fontFamily: 'var(--m-display)', letterSpacing: '-0.02em' } : { fontFamily: "'JetBrains Mono', monospace" };
 
+  /* Interfaz moderna: el interior de los bloques sale de ui/BloquesCentro.jsx
+     con estos mismos datos (nada nuevo se consulta). */
+  const irDesdeBloque = (ruta, state) => { if (!modoEdicion && ruta) navigate(ruta, state ? { state } : undefined); };
+  const datosBloques = moderna ? (() => {
+    const todos = rankAccesos(LINKS.filter((l) => l.roles.includes(rol)), usoAccesos);
+    const links = verTodosAccesos ? todos : todos.slice(0, ACCESOS_VISIBLES);
+    return {
+      ir: irDesdeBloque, triage, anual, forma, ultimo, ultAnalisis, pulso, semana, plata, jugadoresBD, tutoresBD, wellnessVentana, novedades,
+      accesos: {
+        links, total: todos.length, ocultos: todos.length - links.length, verTodos: verTodosAccesos,
+        alternar: () => setVerTodosAccesos((v) => !v),
+        ir: (l) => { if (modoEdicion) return; setUsoAccesos(anotarUso(l.ruta)); navigate(l.ruta); },
+      },
+    };
+  })() : null;
+
   const renderModulo = (id, index) => {
+    if (moderna && BLOQUES_MODERNOS.includes(id)) {
+      if (id === 'm_plata' && !plata) return null;
+      return <Card key={id} id={id} index={index} ctx={ctx} scroll={id === 'm_novedades'}><BloqueCentro id={id} d={datosBloques} /></Card>;
+    }
     /* ESTADO */
     if (id === 'm_estado') {
       const { v, e, d, gf, gc } = anual; const dg = gf - gc; const pts = v * 3 + e;

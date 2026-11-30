@@ -50,6 +50,10 @@ export const DEFAULTS = {
   jugador:   ['m_jug_wellness', 'm_jug_perfil'],
 };
 
+/** Bloques con diseño propio en la interfaz moderna (ui/BloquesCentro.jsx). */
+export const BLOQUES_MODERNOS = ['m_triage', 'm_estado', 'm_ultimo', 'm_forma', 'm_protagonistas', 'm_pulso', 'm_agenda', 'm_plata',
+  'm_cumplimiento', 'm_wellness_pend', 'm_carga', 'm_novedades', 'm_accesos'];
+
 /** Los tamaños que se ofrecen: columnas que ocupa el bloque. */
 export const TAMANOS = [[1, 'S'], [2, 'M'], [3, 'L']];
 
