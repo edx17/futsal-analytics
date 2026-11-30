@@ -147,12 +147,12 @@ function Lateral({ permisos, perfilId, chica = false, onChica, onSalir, onManual
 }
 
 /* El escudo guardado del club, en forma de escudo; si no hay o no carga, las iniciales. */
-export function EscudoClub({ url, nombre, chico = false }) {
+export function EscudoClub({ url, nombre, chico = false, neutro = false }) {
   const [fallo, setFallo] = useState(false);
   return (
     /* Con escudo cargado se ve la imagen sola, sin forma ni fondo detrás;
        sin escudo (o si no carga), las iniciales en la forma de escudo. */
-    <div className={url && !fallo ? 'm-escudo m-escudo-img' : 'm-escudo'} aria-hidden="true" style={chico ? { width: 40, height: 44, fontSize: 12 } : undefined}>
+    <div className={url && !fallo ? 'm-escudo m-escudo-img' : neutro ? 'm-escudo m-escudo-rival' : 'm-escudo'} aria-hidden="true" style={chico ? { width: 40, height: 44, fontSize: 12 } : undefined}>
       {url && !fallo ? <img src={url} alt="" onError={() => setFallo(true)} /> : inicialesDe(nombre)}
     </div>
   );
