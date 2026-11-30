@@ -19,6 +19,8 @@ import { construirAgenda, sumarDias, diasEntre, TIPOS } from '../analytics/agend
 import { resumenClub } from '../analytics/tutores';
 import { ordenarAlertas, franjaDeHoy, rankAccesos, leerUso, anotarUso, ACCESOS_VISIBLES } from '../analytics/tablero';
 import FranjaHoy from '../components/FranjaHoy';
+import { useInterfazModerna } from '../ui/interfaz';
+import HeroPartido from '../ui/HeroPartido';
 import { filtroNoVencidas } from '../utils/novedades';
 import { Icono } from '../iconos';
 
@@ -156,12 +158,12 @@ const LINKS = [
    se volvían a montar ante cualquier cambio de estado.
 ============================================================================ */
 const Card = ({ children, id, accent, index, scroll, ctx }) => {
-  const { esMovil, tamanos, modoEdicion, cambiarTamano, mover, columnas } = ctx;
+  const { esMovil, tamanos, modoEdicion, cambiarTamano, mover, columnas, moderna } = ctx;
   /* El ancho pedido se recorta a las columnas que hay. Si no, una tarjeta que
      pide 3 fuerza tres columnas aunque no entren, y la última queda de 100px. */
   const span = esMovil ? 1 : Math.min(columnas, tamanos[id] || SPAN_DEF[id] || 1);
   return (
-    <div className="bento-card" style={{
+    <div className={moderna ? 'bento-card m-bloque' : 'bento-card'} style={{
       gridColumn: esMovil ? '1 / -1' : `span ${span}`, position: 'relative',
       background: 'var(--panel)', border: '1px solid var(--border)', borderTop: accent ? `2px solid ${accent}` : '1px solid var(--border)',
       borderRadius: 12, padding: 16, overflow: scroll ? 'auto' : 'hidden', maxHeight: scroll ? 320 : 'none', display: 'flex', flexDirection: 'column',
@@ -298,6 +300,7 @@ export default function Inicio() {
 
   /* ---- ESTADO BASE ---- */
   const esMovil = useEsMovil();
+  const moderna = useInterfazModerna();
 
   const rol = (perfil?.rol || 'jugador').toLowerCase();
   const esSuperUser = rol === 'superuser';
@@ -848,9 +851,17 @@ export default function Inicio() {
      cambio de estado, perdiendo la posición de scroll de las scrolleables y
      repitiendo la animación de entrada. Lo que necesita del componente viaja
      en `ctx`. */
-  const ctx = { esMovil, tamanos, modoEdicion, cambiarTamano, mover, columnas };
-  const Label = ({ children, color }) => <div className="stat-label" style={{ color: color || 'var(--text-dim)', fontSize: '0.7rem', letterSpacing: '0.5px', marginBottom: 12 }}>{children}</div>;
-  const mono = { fontFamily: "'JetBrains Mono', monospace" };
+  const ctx = { esMovil, tamanos, modoEdicion, cambiarTamano, mover, columnas, moderna };
+  /* En la interfaz moderna el color del módulo pasa a un punto al lado del
+     rótulo y los colores de estado salen del tema (fijos, legibles en claro
+     y oscuro); con el interruptor apagado todo queda como siempre. */
+  const Label = ({ children, color }) => (moderna
+    ? <div className="m-bloque-rotulo" style={{ '--punto': color || 'var(--mut)', marginBottom: 12 }}>{children}</div>
+    : <div className="stat-label" style={{ color: color || 'var(--text-dim)', fontSize: '0.7rem', letterSpacing: '0.5px', marginBottom: 12 }}>{children}</div>);
+  const K = moderna
+    ? { ok: 'var(--okt)', aviso: 'var(--avisot)', alerta: 'var(--alertat)', q: 'var(--q)', onq: 'var(--onq)' }
+    : { ok: '#10b981', aviso: '#f59e0b', alerta: '#ef4444', q: '#8b5cf6', onq: '#fff' };
+  const mono = moderna ? { fontFamily: 'var(--m-display)', letterSpacing: '-0.02em' } : { fontFamily: "'JetBrains Mono', monospace" };
 
   const renderModulo = (id, index) => {
     /* ESTADO */
@@ -864,13 +875,13 @@ export default function Inicio() {
       return (
         <Card key={id} id={id} accent="var(--accent)" index={index} ctx={ctx}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: enRacha ? '#10b981' : 'var(--text-dim)', background: enRacha ? 'rgba(16,185,129,0.1)' : 'var(--panel)', border: `1px solid ${enRacha ? 'rgba(16,185,129,0.3)' : 'var(--border)'}`, padding: '5px 12px', borderRadius: 20 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: enRacha ? K.ok : 'var(--text-dim)', background: enRacha ? 'rgba(16,185,129,0.1)' : 'var(--panel)', border: `1px solid ${enRacha ? 'rgba(16,185,129,0.3)' : 'var(--border)'}`, padding: '5px 12px', borderRadius: 20 }}>
               {enRacha ? <><Icono nombre="fuego" size={15} relleno="propio" style={{ marginRight: 4, verticalAlign: '-2px' }} />En racha · {nInv} invicto</> : forma.length ? 'Forma estable' : 'Sin partidos aún'}
             </span>
             {forma.length > 1 && <svg width="80" height="30" viewBox="0 0 80 30"><polyline points={poly} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 14 }}>
-            {[{ n: pts, l: 'PTS', c: 'var(--text)' }, { n: (dg > 0 ? '+' : '') + dg, l: 'DG', c: dg >= 0 ? '#10b981' : '#ef4444' }, { n: `${v}-${e}-${d}`, l: 'V-E-D', c: 'var(--text)', sm: true }, { n: `${gf}/${gc}`, l: 'GF/GC', c: 'var(--accent)', sm: true }].map((b, i) => (
+            {[{ n: pts, l: 'PTS', c: 'var(--text)' }, { n: (dg > 0 ? '+' : '') + dg, l: 'DG', c: dg >= 0 ? K.ok : K.alerta }, { n: `${v}-${e}-${d}`, l: 'V-E-D', c: 'var(--text)', sm: true }, { n: `${gf}/${gc}`, l: 'GF/GC', c: 'var(--accent)', sm: true }].map((b, i) => (
               <div key={i} style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 4px', textAlign: 'center' }}>
                 <div style={{ ...mono, fontSize: b.sm ? '0.95rem' : '1.4rem', fontWeight: 900, color: b.c }}>{b.n}</div>
                 <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)', fontWeight: 700, marginTop: 2 }}>{b.l}</div>
@@ -882,12 +893,12 @@ export default function Inicio() {
     }
     /* TRIAGE */
     if (id === 'm_triage') {
-      const col = { danger: '#ef4444', warning: '#f59e0b' };
+      const col = { danger: K.alerta, warning: K.aviso };
       const bg = { danger: 'rgba(239,68,68,0.12)', warning: 'rgba(245,158,11,0.12)' };
       return (
         <Card key={id} id={id} accent="#ef4444" index={index} ctx={ctx}>
           <Label color="#ef4444">REQUIERE TU ATENCIÓN</Label>
-          {triage.length === 0 ? <div style={{ textAlign: 'center', color: '#10b981', padding: 14, fontSize: '0.85rem' }}><Icono nombre="ok" size={16} relleno="propio" style={{ marginRight: 6, verticalAlign: '-3px' }} />Todo en orden. Sin alertas.</div> : (
+          {triage.length === 0 ? <div style={{ textAlign: 'center', color: K.ok, padding: 14, fontSize: '0.85rem' }}><Icono nombre="ok" size={16} relleno="propio" style={{ marginRight: 6, verticalAlign: '-3px' }} />Todo en orden. Sin alertas.</div> : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {triage.map((a, i) => (
                 <div key={i} onClick={() => !modoEdicion && a.ruta && navigate(a.ruta)} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 12px', cursor: modoEdicion ? 'default' : 'pointer' }}>
@@ -960,7 +971,7 @@ export default function Inicio() {
         <Card key={id} id={id} accent="#10b981" index={index} ctx={ctx}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <Label color="#10b981">PRÓXIMO PARTIDO</Label>
-            {prep?.dias != null && <span style={{ fontSize: '0.7rem', color: '#10b981', background: 'rgba(16,185,129,0.1)', padding: '3px 10px', borderRadius: 12 }}>{prep.dias <= 0 ? 'Hoy' : `en ${prep.dias} día${prep.dias > 1 ? 's' : ''}`}</span>}
+            {prep?.dias != null && <span style={{ fontSize: '0.7rem', color: K.ok, background: 'rgba(16,185,129,0.1)', padding: '3px 10px', borderRadius: 12 }}>{prep.dias <= 0 ? 'Hoy' : `en ${prep.dias} día${prep.dias > 1 ? 's' : ''}`}</span>}
           </div>
           {proximo ? (
             <>
@@ -970,7 +981,7 @@ export default function Inicio() {
               </div>
               {prep && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
-                  {[{ n: prep.disponibles, l: 'disponibles', c: '#10b981' }, { n: prep.susp, l: 'suspendidos', c: '#ef4444' }, { n: prep.enDuda, l: 'en duda', c: '#f59e0b' }].map((b, i) => (
+                  {[{ n: prep.disponibles, l: 'disponibles', c: K.ok }, { n: prep.susp, l: 'suspendidos', c: K.alerta }, { n: prep.enDuda, l: 'en duda', c: K.aviso }].map((b, i) => (
                     <div key={i} style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 4px', textAlign: 'center' }}>
                       <div style={{ ...mono, fontSize: '1.2rem', fontWeight: 900, color: b.c }}>{b.n}</div>
                       <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)' }}>{b.l}</div>
@@ -980,7 +991,7 @@ export default function Inicio() {
               )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <button onClick={() => !modoEdicion && navigate('/scouting-rivales')} className="btn-secondary" style={{ fontSize: '0.75rem', padding: 10 }}><Icono nombre="rivales" size={16} style={{ marginRight: 6 }} />Scouting rival</button>
-                <button onClick={() => !modoEdicion && navigate('/microciclo')} style={{ fontSize: '0.75rem', padding: 10, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold', cursor: 'pointer' }}><Icono nombre="microciclo" size={16} relleno="propio" style={{ marginRight: 6 }} />Planificar sesión</button>
+                <button onClick={() => !modoEdicion && navigate('/microciclo')} style={{ fontSize: '0.75rem', padding: 10, background: K.q, color: K.onq, border: 'none', borderRadius: 6, fontWeight: 'bold', cursor: 'pointer' }}><Icono nombre="microciclo" size={16} relleno="propio" style={{ marginRight: 6 }} />Planificar sesión</button>
               </div>
             </>
           ) : <div style={{ textAlign: 'center', color: 'var(--text-dim)', padding: 14, background: 'var(--panel)', borderRadius: 8, border: '1px dashed var(--border)', fontSize: '0.8rem' }}>Sin partidos pendientes</div>}
@@ -989,11 +1000,11 @@ export default function Inicio() {
     }
     /* FORMA + xG */
     if (id === 'm_forma') {
-      const cR = { V: '#10b981', E: '#f59e0b', D: '#ef4444' };
+      const cR = { V: K.ok, E: K.aviso, D: K.alerta };
       const cBg = { V: 'rgba(16,185,129,0.15)', E: 'rgba(245,158,11,0.15)', D: 'rgba(239,68,68,0.15)' };
       const { xgPropio, xgRival } = ultAnalisis; const hayXg = xgPropio > 0 || xgRival > 0;
       const golF = ultimo ? (parseInt(ultimo.goles_propios) || 0) : 0; const delta = golF - xgPropio;
-      const ver = !hayXg ? null : delta > 0.6 ? { t: 'Con eficacia', c: '#10b981' } : delta < -0.6 ? { t: 'Faltó pegada', c: '#ef4444' } : { t: 'Lo esperado', c: '#3b82f6' };
+      const ver = !hayXg ? null : delta > 0.6 ? { t: 'Con eficacia', c: K.ok } : delta < -0.6 ? { t: 'Faltó pegada', c: K.alerta } : { t: 'Lo esperado', c: '#3b82f6' };
       return (
         <Card key={id} id={id} accent="#3b82f6" index={index} ctx={ctx}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1005,8 +1016,8 @@ export default function Inicio() {
           {forma.length > 1 && <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)', textAlign: 'right', marginTop: 4 }}>más reciente →</div>}
           {hayXg && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>xG últ. <span style={{ ...mono, color: 'var(--text)' }}>{xgPropio.toFixed(1)}</span> a favor · <span style={{ ...mono, color: '#ef4444' }}>{xgRival.toFixed(1)}</span> en contra</span>
-              {ver && <span style={{ fontSize: '0.65rem', color: ver.c, background: `rgba(${hexToRgb(ver.c)},0.12)`, padding: '3px 8px', borderRadius: 8, fontWeight: 700 }}>{ver.t}</span>}
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>xG últ. <span style={{ ...mono, color: 'var(--text)' }}>{xgPropio.toFixed(1)}</span> a favor · <span style={{ ...mono, color: K.alerta }}>{xgRival.toFixed(1)}</span> en contra</span>
+              {ver && <span style={{ fontSize: '0.65rem', color: ver.c, background: `color-mix(in srgb, ${ver.c} 14%, transparent)`, padding: '3px 8px', borderRadius: 8, fontWeight: 700 }}>{ver.t}</span>}
             </div>
           )}
         </Card>
@@ -1027,7 +1038,7 @@ export default function Inicio() {
                     <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(j.nombre || '').toUpperCase()}</div>
                     <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)' }}>{j.posicion || '—'}</div>
                   </div>
-                  <span style={{ ...mono, fontWeight: 800, fontSize: '0.95rem', color: Number(j.impacto) >= 6 ? 'var(--accent)' : '#ef4444' }}>{Number(j.impacto).toFixed(1)}</span>
+                  <span style={{ ...mono, fontWeight: 800, fontSize: '0.95rem', color: Number(j.impacto) >= 6 ? 'var(--accent)' : K.alerta }}>{Number(j.impacto).toFixed(1)}</span>
                 </div>
               ))}
             </div>
@@ -1044,11 +1055,11 @@ export default function Inicio() {
             <>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 4px', textAlign: 'center' }}>
-                  <div style={{ ...mono, fontSize: '1.4rem', fontWeight: 900, color: pulso.score >= 3.5 ? '#10b981' : pulso.score >= 2.5 ? '#f59e0b' : '#ef4444' }}>{pulso.score}<span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>/5</span></div>
+                  <div style={{ ...mono, fontSize: '1.4rem', fontWeight: 900, color: pulso.score >= 3.5 ? K.ok : pulso.score >= 2.5 ? K.aviso : K.alerta }}>{pulso.score}<span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>/5</span></div>
                   <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)', fontWeight: 700 }}>READINESS</div>
                 </div>
                 <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 4px', textAlign: 'center' }}>
-                  <div style={{ ...mono, fontSize: '1.4rem', fontWeight: 900, color: pulso.enRojo > 0 ? '#ef4444' : '#10b981' }}>{pulso.enRojo}</div>
+                  <div style={{ ...mono, fontSize: '1.4rem', fontWeight: 900, color: pulso.enRojo > 0 ? K.alerta : K.ok }}>{pulso.enRojo}</div>
                   <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)', fontWeight: 700 }}>EN ROJO</div>
                 </div>
               </div>
@@ -1071,11 +1082,11 @@ export default function Inicio() {
               </div>
               <div style={{ textAlign: 'center', marginBottom: 8 }}>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>vs {ultimo.rival?.toUpperCase()}</div>
-                <div style={{ ...mono, fontSize: '1.6rem', fontWeight: 900, color: res === 'V' ? '#10b981' : res === 'E' ? '#f59e0b' : '#ef4444' }}>{ultimo.goles_propios ?? 0} - {ultimo.goles_rival ?? 0}</div>
+                <div style={{ ...mono, fontSize: '1.6rem', fontWeight: 900, color: res === 'V' ? K.ok : res === 'E' ? K.aviso : K.alerta }}>{ultimo.goles_propios ?? 0} - {ultimo.goles_rival ?? 0}</div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button onClick={() => !modoEdicion && navigate(`/resumen/${ultimo.id}`)} className="btn-secondary" style={{ flex: 1, fontSize: '0.65rem', padding: 7 }}>RESUMEN</button>
-                <button onClick={() => !modoEdicion && navigate(`/resumen/${ultimo.id}`)} style={{ flex: 1, fontSize: '0.65rem', padding: 7, background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: 4, fontWeight: 'bold', cursor: 'pointer' }}>VIDEO</button>
+                <button onClick={() => !modoEdicion && navigate(`/resumen/${ultimo.id}`)} style={{ flex: 1, fontSize: '0.65rem', padding: 7, background: K.q, color: K.onq, border: 'none', borderRadius: 4, fontWeight: 'bold', cursor: 'pointer' }}>VIDEO</button>
               </div>
             </div>
           ) : <div style={{ textAlign: 'center', color: 'var(--text-dim)', padding: 14, background: 'var(--panel)', borderRadius: 8, border: '1px dashed var(--border)', fontSize: '0.8rem' }}>Sin registros</div>}
@@ -1115,9 +1126,9 @@ export default function Inicio() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             {[
-              { l: 'ENTRÓ', v: money(plata.cobrado), c: '#10b981' },
-              { l: 'SALIÓ', v: money(plata.gastado), c: '#ef4444' },
-              { l: 'SALDO', v: money(plata.saldo), c: positivo ? 'var(--accent)' : '#ef4444' },
+              { l: 'ENTRÓ', v: money(plata.cobrado), c: K.ok },
+              { l: 'SALIÓ', v: money(plata.gastado), c: K.alerta },
+              { l: 'SALDO', v: money(plata.saldo), c: positivo ? 'var(--accent)' : K.alerta },
             ].map((b2) => (
               <div key={b2.l} style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 4px', textAlign: 'center', minWidth: 0 }}>
                 <div style={{ ...mono, fontSize: '0.95rem', fontWeight: 900, color: b2.c, overflow: 'hidden', textOverflow: 'ellipsis' }}>{b2.v}</div>
@@ -1133,7 +1144,7 @@ export default function Inicio() {
                         border: `1px solid ${plata.vencidas > 0 ? 'rgba(239,68,68,0.35)' : 'var(--border)'}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>Falta cobrar</span>
-              <span style={{ ...mono, fontSize: '0.95rem', fontWeight: 900, color: plata.pendiente > 0 ? '#f59e0b' : 'var(--text-dim)' }}>{money(plata.pendiente)}</span>
+              <span style={{ ...mono, fontSize: '0.95rem', fontWeight: 900, color: plata.pendiente > 0 ? K.aviso : 'var(--text-dim)' }}>{money(plata.pendiente)}</span>
             </div>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)', marginTop: 3 }}>
               {plata.deudores === 0
@@ -1168,7 +1179,7 @@ export default function Inicio() {
         <Card key={id} id={id} accent="#38bdf8" index={index} ctx={ctx}>
           <Label color="#38bdf8">QUÉ FALTA CARGAR</Label>
           {filas.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#10b981', padding: 14, fontSize: '0.85rem' }}><Icono nombre="ok" size={16} relleno="propio" style={{ marginRight: 6, verticalAlign: '-3px' }} />Las fichas están completas.</div>
+            <div style={{ textAlign: 'center', color: K.ok, padding: 14, fontSize: '0.85rem' }}><Icono nombre="ok" size={16} relleno="propio" style={{ marginRight: 6, verticalAlign: '-3px' }} />Las fichas están completas.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {filas.map((f) => (
@@ -1176,7 +1187,7 @@ export default function Inicio() {
                      style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px', cursor: modoEdicion ? 'default' : 'pointer' }}>
                   <span style={{ flexShrink: 0, display: 'flex', color: f.grave ? 'var(--peligro)' : 'var(--text-dim)' }}><Icono nombre={f.ico} size={18} relleno="propio" /></span>
                   <span style={{ flex: 1, fontSize: '0.78rem', color: 'var(--text)', minWidth: 0 }}>{f.t}</span>
-                  <span style={{ ...mono, fontSize: '1rem', fontWeight: 900, color: f.grave ? '#ef4444' : '#f59e0b' }}>{f.n}</span>
+                  <span style={{ ...mono, fontSize: '1rem', fontWeight: 900, color: f.grave ? K.alerta : K.aviso }}>{f.n}</span>
                 </div>
               ))}
             </div>
@@ -1196,11 +1207,11 @@ export default function Inicio() {
         <Card key={id} id={id} accent="#14b8a6" index={index} ctx={ctx}>
           <Label color="#14b8a6">WELLNESS DE HOY</Label>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ ...mono, fontSize: '1.6rem', fontWeight: 900, color: pct >= 80 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444' }}>{pct}%</span>
+            <span style={{ ...mono, fontSize: '1.6rem', fontWeight: 900, color: pct >= 80 ? K.ok : pct >= 50 ? K.aviso : K.alerta }}>{pct}%</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{cargaron.size} de {total} cargaron</span>
           </div>
           <div style={{ height: 6, background: 'var(--panel)', borderRadius: 3, overflow: 'hidden', marginTop: 8 }}>
-            <div style={{ width: `${pct}%`, height: '100%', background: pct >= 80 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444' }} />
+            <div style={{ width: `${pct}%`, height: '100%', background: pct >= 80 ? K.ok : pct >= 50 ? K.aviso : K.alerta }} />
           </div>
           {faltan.length > 0 && (
             <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: 10, lineHeight: 1.5 }}>
@@ -1237,9 +1248,9 @@ export default function Inicio() {
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {[
-                  { l: 'EN ZONA', n: filas.length - riesgo.length - precaucion.length, c: '#10b981' },
+                  { l: 'EN ZONA', n: filas.length - riesgo.length - precaucion.length, c: K.ok },
                   { l: 'PRECAUCIÓN', n: precaucion.length, c: '#fbbf24' },
-                  { l: 'RIESGO', n: riesgo.length, c: '#ef4444' },
+                  { l: 'RIESGO', n: riesgo.length, c: K.alerta },
                 ].map((b2) => (
                   <div key={b2.l} style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 4px', textAlign: 'center' }}>
                     <div style={{ ...mono, fontSize: '1.4rem', fontWeight: 900, color: b2.c }}>{b2.n}</div>
@@ -1248,7 +1259,7 @@ export default function Inicio() {
                 ))}
               </div>
               {riesgo.length > 0 && (
-                <div style={{ fontSize: '0.7rem', color: '#ef4444', marginTop: 10, lineHeight: 1.5 }}>
+                <div style={{ fontSize: '0.7rem', color: K.alerta, marginTop: 10, lineHeight: 1.5 }}>
                   {riesgo.slice(0, 3).map((c) => `${c.jugador.nombre} ${(c.jugador.apellido || '').charAt(0)}.`).join(', ')}
                   {riesgo.length > 3 ? ` y ${riesgo.length - 3} más` : ''}
                 </div>
@@ -1342,7 +1353,22 @@ export default function Inicio() {
   ======================================================================== */
   return (
     <div style={{ animation: 'fadeIn 0.3s', maxWidth: 1100, margin: '0 auto', position: 'relative' }}>
-      {/* HEADER + SELECTORES (arriba de todo) */}
+      {/* HEADER + SELECTORES (arriba de todo). En la interfaz moderna el
+          escudo, el club, la rama, la categoría, la campanita y el QR ya
+          están en el encabezado de la app: acá sólo va el título. */}
+      {moderna ? (
+        <div className="m-centro-tit">
+          <div>
+            <div className="m-rotulo">{new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <h1 className="m-titulo m-titulo-punto">{rol === 'jugador' ? 'Mi inicio' : 'Centro de mando'}</h1>
+          </div>
+          {!sinClub && (
+            <button type="button" className={modoEdicion ? 'm-btn m-btn-p' : 'm-btn m-btn-s'} onClick={() => setModoEdicion(!modoEdicion)}>
+              <Icono nombre={modoEdicion ? 'listo' : 'editar'} size={16} />{modoEdicion ? 'Listo' : 'Ordenar tablero'}
+            </button>
+          )}
+        </div>
+      ) : (
       <div style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: esMovil ? 'stretch' : 'center', marginBottom: 25, paddingBottom: 20, borderBottom: '1px solid var(--border)', gap: 15 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 15 }}>
           <div style={{ width: esMovil ? 50 : 60, height: esMovil ? 50 : 60, borderRadius: '50%', background: 'var(--panel)', border: '2px solid var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)', fontWeight: 800, fontSize: esMovil ? '1rem' : '1.5rem', overflow: 'hidden', flexShrink: 0 }}>
@@ -1374,6 +1400,7 @@ export default function Inicio() {
           )}
         </div>
       </div>
+      )}
 
       {/* LA FRANJA DE HOY — fija arriba, fuera de la grilla. */}
       {!sinClub && !cargando && franjaVisible && (
@@ -1424,8 +1451,14 @@ export default function Inicio() {
               columnas y 1400px da cuatro, sin tocar nada. El `minmax` usa
               min() para que en pantallas angostas la columna no fuerce
               desplazamiento horizontal. */}
+          {/* En la interfaz moderna el próximo partido deja la grilla y pasa a
+              ser el hero, arriba de todo (si el rol lo tiene prendido). */}
+          {moderna && layout.includes('m_proximo') && widgetsPermitidos.some((w) => w.id === 'm_proximo') && (
+            <HeroPartido proximo={proximo} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
+              puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
+          )}
           <div ref={refGrilla} style={{ display: 'grid', gridTemplateColumns: `repeat(${columnas}, 1fr)`, gap: esMovil ? 12 : 16, alignItems: 'stretch', gridAutoFlow: 'dense' }}>
-            {layout.map((id, index) => { const m = widgetsPermitidos.find((w) => w.id === id); return m ? renderModulo(id, index) : null; })}
+            {layout.map((id, index) => { const m = widgetsPermitidos.find((w) => w.id === id); if (!m || (moderna && id === 'm_proximo')) return null; return renderModulo(id, index); })}
           </div>
           {layout.length === 0 && <div style={{ textAlign: 'center', padding: 40 }}><p style={{ color: 'var(--text-dim)' }}>No hay módulos activos. Tocá <strong>Editar</strong> y prendé los que quieras.</p></div>}
         </>
