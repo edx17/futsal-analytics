@@ -6,6 +6,8 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastProvider } from './components/ToastContext';
 import SelectorRama from './components/club/SelectorRama';
+import ShellModerno from './ui/ShellModerno';
+import { useInterfazModerna, useTemaAplicado, cambiarInterfaz } from './ui/interfaz';
 
 // ==========================================
 // PAGES
@@ -342,6 +344,15 @@ useEffect(() => {
     });
   };
 
+  /* INTERFAZ MODERNA (detrás del interruptor; ver src/ui/interfaz.js). Sólo
+     en las pantallas del staff con la barra: login, kiosco, toma de datos y
+     juegos con Gmail siguen como siempre. */
+  const moderna = useInterfazModerna();
+  const rutaSinBarra = ['/', '/login', '/registro', '/toma-datos', '/kiosco'].includes(location.pathname)
+    || location.pathname.startsWith('/kiosco/') || location.pathname.startsWith('/unirse/');
+  const conBarra = !!perfil && !rutaSinBarra && String(perfil?.rol || '').toLowerCase() !== 'juego' && localStorage.getItem('kiosco_mode') !== 'true';
+  const temaModerno = useTemaAplicado(moderna && conBarra, localStorage.getItem('club_id') || perfil?.club_id);
+
   if (loading) return null;
 
   const isLanding = location.pathname === '/'; 
@@ -634,13 +645,22 @@ useEffect(() => {
           </>
         )}
 
+        {/* Probar la interfaz moderna (sólo el superusuario, mientras se termina). */}
+        {permisos.esSuperUser && (
+          <button onClick={() => cambiarInterfaz(true)} className="nav-item" title={isCollapsed ? 'Probar interfaz nueva' : ''}
+            style={{ marginTop: 'auto', background: 'transparent', color: 'var(--accent)', border: 'none', borderTop: '1px solid var(--border)', textAlign: 'left', cursor: 'pointer',
+              padding: isCollapsed ? '16px 0' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'flex-start', gap: isCollapsed ? '0' : '15px' }}>
+            <Icono nombre="estrella" size={22} /> {!isCollapsed && <span style={{ fontWeight: 'bold' }}>PROBAR INTERFAZ NUEVA</span>}
+          </button>
+        )}
+
         {/* El manual, para todos: el CT no entra a Configuración. */}
         <button
           onClick={() => { setDrawerAbierto(false); setVerManual(true); }}
           className="nav-item"
           title={isCollapsed ? "Manual de uso" : ""}
           style={{
-            marginTop: 'auto', background: 'transparent', color: 'var(--text-dim)', border: 'none',
+            marginTop: permisos.esSuperUser ? 0 : 'auto', background: 'transparent', color: 'var(--text-dim)', border: 'none',
             borderTop: '1px solid var(--border)', textAlign: 'left', cursor: 'pointer',
             padding: isCollapsed ? '16px 0' : '16px 20px', display: 'flex', alignItems: 'center',
             justifyContent: isCollapsed ? 'center' : 'flex-start', gap: isCollapsed ? '0' : '15px',
@@ -674,6 +694,24 @@ useEffect(() => {
       </>
     );
   };
+
+  if (moderna) {
+    return (
+      <>
+        <ShellModerno perfil={perfil} permisos={permisos} esMovil={esMovil} esHerramienta={esHerramienta}
+          acciones={accionesActivasUsuario} onSalir={logout} onManual={() => setVerManual(true)} tema={temaModerno}>
+          <LimiteDeError>
+            <Suspense fallback={<CargandoPantalla />}>
+              <AppRoutes />
+            </Suspense>
+          </LimiteDeError>
+        </ShellModerno>
+        {/* En el celular el anotador se abre desde el "+" de la barra de abajo. */}
+        <Anotador esMovil={esMovil} sinBoton={esMovil} />
+        {verManual && <VisorManual onCerrar={() => setVerManual(false)} />}
+      </>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--bg)', overflow: 'hidden' }}>

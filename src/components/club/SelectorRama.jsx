@@ -24,7 +24,8 @@ function useRamasVisibles() {
   }, [config, asignadas]);
 }
 
-export default function SelectorRama({ compacto = false, style }) {
+/* `moderno`: con el estilo de la interfaz moderna (control segmentado .m-seg). */
+export default function SelectorRama({ compacto = false, style, moderno = false }) {
   const { perfil } = useAuth();
   const [rama, setRama] = useRama();
   const ramas = useRamasVisibles();
@@ -40,6 +41,16 @@ export default function SelectorRama({ compacto = false, style }) {
 
   if (!visible) return null;
   const opciones = [['', 'TODAS'], ...ramas.map((r) => [r, ETIQUETA[r] || r.toUpperCase()])];
+  if (moderno) {
+    const nombres = { TODAS: 'Todas', MASC: 'Masc', FEM: 'Fem' };
+    return (
+      <div className="m-seg" role="group" aria-label="Rama" style={style}>
+        {opciones.map(([valor, texto]) => (
+          <button key={texto} type="button" onClick={() => setRama(valor)} aria-pressed={rama === valor}>{nombres[texto] || texto}</button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div role="group" aria-label="Rama" style={{
       display: 'flex', gap: 4, padding: 4, borderRadius: 10, border: '1px solid var(--border)',
