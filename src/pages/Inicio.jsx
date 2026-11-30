@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../supabase';
-import { leerConfigClub, segunClub, useRama, vistaPorRama } from '../club/useConfigClub';
+import { leerConfigClub, segunClub, useRama, vistaPorRama, useCategoriaElegida } from '../club/useConfigClub';
 import SelectorRama from '../components/club/SelectorRama';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -317,7 +317,8 @@ export default function Inicio() {
   const [escudoClub, setEscudoClub] = useState(localStorage.getItem('escudo_url') || '');
   const [listaClubes, setListaClubes] = useState([]);
 
-  const [categoriaActiva, setCategoriaActiva] = useState(localStorage.getItem('dash_categoria') || '');
+  // La categoría es global (la misma que el selector del encabezado): ver useCategoriaElegida.
+  const [categoriaActiva, setCategoriaActiva] = useCategoriaElegida();
   const [categoriasDisponibles, setCategoriasDisponibles] = useState([]);
 
   /* ---- POPUP DE NOVEDADES DE VERSIÓN ---- */

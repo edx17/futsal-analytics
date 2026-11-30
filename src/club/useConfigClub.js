@@ -82,3 +82,29 @@ export function useConfigClub(club, { todasLasRamas = false } = {}) {
 export { segunClub, soloRama } from './configClub';
 /** La configuración vista desde una rama (por defecto, la elegida). */
 export const vistaPorRama = (config, rama = ramaElegida) => vistaDeRama(config, rama);
+
+/* ── CATEGORÍA ELEGIDA (global, como la rama) ─────────────────────────────
+ * La categoría que el usuario eligió para trabajar ('' = sin elegir,
+ * 'Todas' = todas). Se elige en el encabezado (interfaz moderna) o en el
+ * Inicio, y las pantallas que la adoptan la siguen. Usa la misma clave que
+ * el Inicio de siempre ('dash_categoria'), así quedan sincronizados. */
+const LS_CATEGORIA = 'dash_categoria';
+const oyentesCategoria = new Set();
+const leerCategoria = () => { try { return localStorage.getItem(LS_CATEGORIA) || ''; } catch { return ''; } };
+
+export const categoriaActual = leerCategoria;
+export function elegirCategoria(categoria) {
+  const v = categoria || '';
+  try { localStorage.setItem(LS_CATEGORIA, v); } catch { /* sin storage */ }
+  oyentesCategoria.forEach((f) => f(v));
+}
+
+/** [categoría elegida, elegirCategoria]: todas las pantallas que la usan se enteran del cambio. */
+export function useCategoriaElegida() {
+  const [categoria, setCategoria] = useState(leerCategoria);
+  useEffect(() => {
+    oyentesCategoria.add(setCategoria);
+    return () => { oyentesCategoria.delete(setCategoria); };
+  }, []);
+  return [categoria, elegirCategoria];
+}

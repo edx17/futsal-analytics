@@ -130,3 +130,8 @@ export function buscarSecciones(secciones, texto) {
   if (!q) return [];
   return secciones.filter((s) => n(s.nombre).includes(q) || n(s.grupo).includes(q));
 }
+
+/* Las pantallas que ya siguen la categoría global del encabezado (se suman
+   a medida que se rediseñan); en las demás el selector no aparece, para no
+   confundir con el filtro propio de cada pantalla. */
+export const RUTAS_CON_CATEGORIA = ['/inicio'];

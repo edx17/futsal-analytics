@@ -5,8 +5,9 @@ import { Icono } from '../iconos';
 import Marca from './Marca';
 import Campanita from '../components/Campanita';
 import SelectorRama from '../components/club/SelectorRama';
+import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
-import { menuPara, seccionesPara, buscarSecciones, esActiva, INICIO } from './navegacion';
+import { menuPara, seccionesPara, buscarSecciones, esActiva, INICIO, RUTAS_CON_CATEGORIA } from './navegacion';
 import { cambiarInterfaz } from './interfaz';
 import './moderna.css';
 
@@ -157,6 +158,8 @@ export function EscudoClub({ url, nombre, chico = false }) {
 
 /* ── Encabezado del club ───────────────────────────────────────────────── */
 function Encabezado({ perfil, permisos, clubId, onPersonalizar, esMovil }) {
+  const { pathname } = useLocation();
+  const conCategoria = RUTAS_CON_CATEGORIA.some((r) => pathname === r || pathname.startsWith(`${r}/`));
   const club = perfil?.clubes || {};
   const nombre = localStorage.getItem('mi_club') || club.nombre || (permisos.esSuperUser ? 'Vista global' : '');
   const escudo = localStorage.getItem('escudo_url') || club.escudo_url || '';
@@ -196,6 +199,7 @@ function Encabezado({ perfil, permisos, clubId, onPersonalizar, esMovil }) {
       </div>
       <div className="m-enc-acciones">
         {!permisos.esJugador && <SelectorRama moderno />}
+        {!permisos.esJugador && clubId && conCategoria && <SelectorCategoria asignadas={perfil?.categorias_asignadas || []} />}
         {permisos.esSuperUser && (
           <select className="m-input" value={clubId || ''} onChange={(e) => cambiarClub(e.target.value)} aria-label="Club" style={{ maxWidth: esMovil ? '100%' : 210 }}>
             <option value="">Vista global (todos)</option>
