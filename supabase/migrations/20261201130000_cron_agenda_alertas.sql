@@ -8,9 +8,9 @@
 --       (usa los mismos secretos que smart-service: VAPID_* y CRON_SECRET)
 --    2. Haber corrido 20261201120000_agenda_personal.sql
 --
---  ⚠️ ESTE ARCHIVO TIENE UN PLACEHOLDER A PROPÓSITO, igual que el cron del
---  smart-service: pegalo en el SQL Editor reemplazando el CRON_SECRET y NO
---  subas la versión completada a git.
+--  El CRON_SECRET NO hay que pegarlo: se copia solo del cron del
+--  smart-service que ya existe (tablon-push-*), que lo tiene guardado en su
+--  comando. Si ese cron no existe, frena y lo dice.
 --  Idempotente: si el job ya existía, se reemplaza.
 -- ════════════════════════════════════════════════════════════════════════════
 
@@ -22,12 +22,14 @@ select cron.unschedule(jobname) from cron.job where jobname = 'agenda-alertas';
 do $cron$
 declare
   destino text := 'https://xwjskbhmwdeadgepsbns.supabase.co/functions/v1/agenda-alertas';
-  -- ↓↓↓ REEMPLAZAR ANTES DE CORRER ↓↓↓
-  secreto_cron text := 'REEMPLAZAR_CRON_SECRET';  -- el mismo CRON_SECRET del smart-service
-  -- ↑↑↑ REEMPLAZAR ANTES DE CORRER ↑↑↑
+  secreto_cron text;
 begin
-  if secreto_cron = 'REEMPLAZAR_CRON_SECRET' then
-    raise exception 'Falta reemplazar el CRON_SECRET antes de correr esto';
+  -- El mismo secreto que manda el cron del smart-service en x-cron-secret.
+  select substring(command from 'x-cron-secret": "([^"]+)"') into secreto_cron
+    from cron.job where jobname like 'tablon-push-%' and command like '%x-cron-secret%'
+    order by jobname limit 1;
+  if secreto_cron is null then
+    raise exception 'No encontré el cron del smart-service (tablon-push-*) para copiar el CRON_SECRET. Revisá: select jobname, command from cron.job;';
   end if;
   perform cron.schedule('agenda-alertas', '*/5 * * * *', format($job$
     select net.http_post(
@@ -37,6 +39,7 @@ begin
       timeout_milliseconds := 30000
     );
   $job$, destino, jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', secreto_cron)::text));
+  raise notice 'Listo: agenda-alertas programado cada 5 minutos con el mismo CRON_SECRET del smart-service.';
 end
 $cron$;
 
