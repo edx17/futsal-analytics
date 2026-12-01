@@ -3,7 +3,7 @@ import { supabase } from '../supabase';
 
 /* Lectura y escritura de la agenda personal (tabla agenda_personal) y la
    lista del staff del club para invitar. `activo` en false no consulta nada
-   (la sección está en prueba). Si la tabla no existe, `faltaMigracion`. */
+   (sin la interfaz moderna). Si la tabla no existe, `faltaMigracion`. */
 const COLS = 'id, club_id, autor, tipo, titulo, fecha, hora, duracion_min, lugar, observaciones, alerta_min, repeticion, repetir_hasta, invitados, compartido, hecho';
 
 export function useAgendaPersonal(clubId, activo) {

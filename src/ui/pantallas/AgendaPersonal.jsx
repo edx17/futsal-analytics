@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Icono } from '../../iconos';
 import { TIPOS_PERSONALES, ORDEN_PERSONALES, ALERTAS, REPETICIONES, itemVacio } from '../../utils/agendaPersonal';
 
-/* AGENDA PERSONAL · interfaz moderna (en prueba)
+/* AGENDA PERSONAL · interfaz moderna
  * El panel de pendientes y el editor de reuniones, tareas y recordatorios.
  * Leer y guardar: utils/useAgendaPersonal. Las cuentas: utils/agendaPersonal. */
 
