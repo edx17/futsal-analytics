@@ -12,6 +12,8 @@ import { mismaCategoria } from '../utils/categorias';
 import { Icono } from '../iconos';
 import PortadaVideo from '../components/PortadaVideo';
 import PlaybookPDF from '../components/libroTactico/PlaybookPDF';
+import { useVistaModerna } from '../ui/vista';
+import LibroTacticoModerno from '../ui/pantallas/LibroTacticoModerno';
 
 // =======================================================
 // REPRODUCTOR DE JUGADAS
@@ -144,7 +146,9 @@ const situacionDe = (t) => leerFase(t).subfase;
 export default function LibroTactico() {
   const [tacticas, setTacticas] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [tabActivo, setTabActivo] = useState(SITUACIONES[0]);
+  /* El kiosco no se toca: ahí sigue siempre la vista de siempre. */
+  const moderna = useVistaModerna() && !esModoKiosco();
+  const [tabActivo, setTabActivo] = useState(moderna ? 'Todas' : SITUACIONES[0]);
   const [jugadaSeleccionada, setJugadaSeleccionada] = useState(null);
   const [impresion, setImpresion] = useState(null);   // { titulo, subtitulo, jugadas } mientras se imprime
   const [preparando, setPreparando] = useState(false);
@@ -158,7 +162,9 @@ export default function LibroTactico() {
      y el jugador ve sólo las jugadas de su categoría o las de todas. */
   const isKiosco = esModoKiosco();
   const catKiosco = isKiosco ? localStorage.getItem('kiosco_categoria') : null;
-  const esStaff = !isKiosco && ['superuser', 'admin', 'ct'].includes(rolUsuario);
+  /* Crean, editan y borran jugadas: superusuario, manager y CT (el admin
+     sólo las ve). */
+  const esStaff = !isKiosco && ['superuser', 'manager', 'ct'].includes(rolUsuario);
 
   useEffect(() => {
     cargarLibroTactico();
@@ -239,6 +245,23 @@ export default function LibroTactico() {
     });
     return () => { cancelado = true; window.removeEventListener('afterprint', terminar); document.body.classList.remove('imprimiendo-playbook'); };
   }, [impresion]);
+
+  if (moderna) {
+    return (
+      <>
+        <LibroTacticoModerno v={{
+          tacticas, cargando, situaciones: SITUACIONES, situacionDe, tabActivo, setTabActivo,
+          jugadaSeleccionada, setJugadaSeleccionada, imprimir, preparando, esStaff, eliminarJugada, ReproductorLoop,
+          editarJugada: (t) => navigate('/creador-tareas', { state: { editando: t } }),
+          nuevaJugada: () => navigate('/creador-tareas', { state: { libroTactico: true } }),
+        }} />
+        {impresion && (
+          <PlaybookPDF club={club} titulo={impresion.titulo} subtitulo={impresion.subtitulo}
+                       jugadas={impresion.jugadas} situacionDe={situacionDe} />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="fade-in" style={{ padding: '20px', paddingBottom: '80px', maxWidth: '1200px', margin: '0 auto', boxSizing: 'border-box' }}>

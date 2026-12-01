@@ -22,6 +22,7 @@ export default function FiltrosTareas({
   onCambiar,
   mostrarNaturaleza = true,
   compacto = false,
+  clase,
   children,
 }) {
   const [abierto, setAbierto] = useState(false);
@@ -54,7 +55,7 @@ export default function FiltrosTareas({
   };
 
   return (
-    <div style={{
+    <div className={clase} style={{
       background: 'var(--panel)', borderWidth: '1px', borderStyle: 'solid',
       borderColor: 'var(--border)', borderRadius: 12, padding: compacto ? 10 : 14,
       marginBottom: 16,
