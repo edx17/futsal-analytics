@@ -123,3 +123,17 @@
 .rv-partidos { max-height: 320px; overflow-y: auto; }
 .rv-partidos .mb-fila-ico b { font: 700 14px var(--m-display); }
 .mb-fila-ico.ok b { color: var(--okt); } .mb-fila-ico.alerta b { color: var(--alertat); } .mb-fila-ico.aviso b { color: var(--avisot); }
+
+/* ── continuar partido ─────────────────────────────────────────────────── */
+.cp-select { min-height: 44px; max-width: 280px; }
+.cp-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--m-gap, 16px); }
+.cp-partido { display: flex; flex-direction: column; gap: 14px; }
+.cp-arriba { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cp-cruce { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cp-cruce > div { display: flex; align-items: center; gap: 10px; min-width: 0; font: 700 18px var(--m-display); letter-spacing: -.02em; }
+.cp-datos { font-size: 13px; }
+.cp-continuar { min-height: 48px; }
+.cp-vacio { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.cp-vacio > div { flex: 1 1 240px; } .cp-vacio strong { font: 700 17px var(--m-display); } .cp-vacio p { margin: 4px 0 0; color: var(--mut); font: 500 14px var(--m-fuente); }
+.cp .mb-pastilla .m-vivo { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+@media (max-width: 599px) { .cp-cruce { flex-direction: column; align-items: flex-start; gap: 4px; } .cp-cruce .m-hero-vs { padding-left: 50px; } }
