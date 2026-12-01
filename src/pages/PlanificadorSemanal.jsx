@@ -16,6 +16,7 @@ import { Icono } from '../iconos';
 import PortadaVideo from '../components/PortadaVideo';
 import { useVistaEnPrueba } from '../ui/vista';
 import MicrocicloModerno from '../ui/pantallas/MicrocicloModerno';
+import MicrocicloModales from '../ui/pantallas/MicrocicloModales';
 
 // =======================================================
 // UTILIDADES PARA TAREAS FÍSICAS Y CÁLCULOS
@@ -1575,6 +1576,20 @@ const PlanificadorSemanal = () => {
         </div>
       )}
 
+      {/* Interfaz moderna: las ventanas (ui/pantallas/MicrocicloModales). */}
+      {moderna && (
+        <MicrocicloModales v={{
+          diasCalendario, sesiones, mostrarModalCopiar, setMostrarModalCopiar, copiaDestino, setCopiaDestino, sumarDiasStr, lunesDe,
+          copiaIncluirTareas, setCopiaIncluirTareas, copiaIncluirFisico, setCopiaIncluirFisico, copiaIncluirTema, setCopiaIncluirTema, copiaModo, setCopiaModo, copiarSemana, copiando,
+          modalTema, setModalTema, categoriasMostrar, cambiarCategoriaTema, COLORES_TEMA, guardarTema, eliminarTema,
+          mostrarModal, setMostrarModal, modoModal, setModoModal, nuevaSesion, setNuevaSesion, diaSeleccionado, eliminarSesion, fisicoAbierto, alternarFisico,
+          ENFOQUES_FISICOS, agregarItemFisico, actualizarItemFisico, eliminarItemFisico, tareasOrdenadas, tiempoTotalSesion, tareaArrastrada, setTareaArrastrada,
+          soltarSobreTarea, cambiarPosicionTarea, moverTarea, toggleTarea, irACreadorYGuardarBorrador, filtrosTarea, setFiltrosTarea, soloRecomendadas, setSoloRecomendadas,
+          tareasFiltradas, tareaSeleccionadaDetalle, setTareaSeleccionadaDetalle, guardarSesion, getIconoTarea, ResumenFisico, RenderRutinaFisica, ReproductorLoop, esMovil,
+        }} />
+      )}
+
+      {!moderna && (<>
       {/* ═══════════ MODAL: COPIAR SEMANA ═══════════ */}
       {mostrarModalCopiar && diasCalendario.length > 0 && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '15px' }}>
@@ -2315,6 +2330,7 @@ const PlanificadorSemanal = () => {
           </div>
         </div>
       )}
+      </>)}
 
     </div>
   );
