@@ -502,7 +502,6 @@ useEffect(() => {
               <>
                 <NavLink to="/nuevo-partido" className={({ isActive }) => isActive ? "nav-item active" : "nav-item"} style={linkStyle}><Icono nombre="nuevoPartido" /> <span>NUEVO PARTIDO</span></NavLink>
                 <NavLink to="/continuar-partido" className={({ isActive }) => isActive ? "nav-item active" : "nav-item"} style={linkStyle}><Icono nombre="continuarPartido" /> <span>CONTINUAR PARTIDO</span></NavLink>
-                <NavLink to="/analisis-offline" className={({ isActive }) => isActive ? "nav-item active" : "nav-item"} style={linkStyle}><Icono nombre="analisisOffline" /> <span>ANÁLISIS OFFLINE</span></NavLink>
               </>
             )}
           </>
