@@ -5,6 +5,8 @@ import { supabase } from '../supabase';
 import { disponibilidadDe } from '../utils/disponibilidad';
 import { soloActivos } from '../utils/plantelActivo';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import NuevoPartidoModerno from '../ui/pantallas/NuevoPartidoModerno';
 
 /* Comparación de nombres de equipo tolerante a mayúsculas, espacios y acentos.
    Distintas pantallas resuelven el nombre del club por caminos distintos
@@ -372,8 +374,23 @@ function NuevoPartido() {
   }, [jugadoresBD, filtroVerCategoria, ordenCriterio, ordenDireccion]);
 
   const isFixtureMatch = !!formData.id;
+  const moderna = useVistaModerna();
 
   if (!clubId) return <div style={{ textAlign: 'center', marginTop: '50px', color: '#ef4444' }}>Debes configurar tu club primero.</div>;
+
+  /* Interfaz moderna: misma lógica, otra vista (ui/pantallas/NuevoPartidoModerno). */
+  if (moderna) {
+    return (
+      <NuevoPartidoModerno v={{
+        formData, setFormData, torneosBD, rivalesBD, partidosPendientes, partidosTorneo, ocultosPorFiltro, verTodosPendientes, setVerTodosPendientes,
+        handleSeleccionarTorneo, handleSeleccionarPartidoProgramado, handleSeleccionarRival, rivalSeleccionado, isFixtureMatch,
+        convocadosLesionados, citadosPrecargados, estadoFisico, totalConvocados, totalTitulares, limiteConvocados,
+        categoriasDisponibles, filtroVerCategoria, setFiltroVerCategoria, ordenCriterio, ordenDireccion, handleSort,
+        vistaJugadores, setVistaJugadores, jugadoresProcesados, seleccion, manejarTilde, handleIniciarPartido, isSubmitting,
+        miClub, escudoClub: localStorage.getItem('escudo_url') || '', jugadoresBD,
+      }} />
+    );
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.3s', maxWidth: '800px', margin: '0 auto', paddingBottom: '80px' }}>

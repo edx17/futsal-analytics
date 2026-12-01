@@ -4,6 +4,8 @@ import { supabase } from '../supabase';
 import { useNavigate } from 'react-router-dom';
 import { useEsMovil } from '../utils/useEsMovil';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import ContinuarPartidoModerno from '../ui/pantallas/ContinuarPartidoModerno';
 
 function ContinuarPartido() {
   const navigate = useNavigate();
@@ -57,12 +59,19 @@ function ContinuarPartido() {
     });
   }, [partidos, filtroCategoria, filtroCompeticion]);
 
+  const moderna = useVistaModerna();
+
   const reanudarPartido = (partido) => {
     navigate('/toma-datos', { state: { partido } });
   };
 
   if (!clubId) {
     return <div style={{ color: '#ef4444', textAlign: 'center', marginTop: '50px' }}>Debes configurar tu club primero.</div>;
+  }
+
+  /* Interfaz moderna: misma lógica, otra vista (ui/pantallas/ContinuarPartidoModerno). */
+  if (moderna) {
+    return <ContinuarPartidoModerno v={{ cargando, partidos, partidosFiltrados, categoriasUnicas, competicionesUnicas, filtroCategoria, setFiltroCategoria, filtroCompeticion, setFiltroCompeticion, reanudarPartido, irA: navigate }} />;
   }
 
   return (
