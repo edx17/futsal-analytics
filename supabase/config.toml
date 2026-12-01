@@ -12,6 +12,10 @@ project_id = "xwjskbhmwdeadgepsbns"
 [functions.smart-service]
 verify_jwt = false
 
+# La invoca pg_cron cada 5 minutos; se autentica con x-cron-secret.
+[functions.agenda-alertas]
+verify_jwt = false
+
 # El webhook de WhatsApp lo llama Meta, que tampoco puede mandar un JWT del
 # proyecto. Se deja como está para no cambiarle el comportamiento sin mirarlo:
 # si hoy funciona, es porque ya está desplegado con --no-verify-jwt.

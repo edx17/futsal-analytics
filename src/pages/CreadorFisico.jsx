@@ -7,6 +7,10 @@ import { useToast } from '../components/ToastContext';
 import { useAuth } from '../context/AuthContext'; 
 import { useEsMovil } from '../utils/useEsMovil';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import CreadorFisicoModerno from '../ui/pantallas/CreadorFisicoModerno';
+import { useEjerciciosFisicos } from '../utils/useEjerciciosFisicos';
+import { nuevoId, nuevoEjercicioGimnasio, nuevoBloqueCancha, moverEnLista } from '../utils/rutinaFisica';
 
 const CreadorFisico = () => {
   const navigate = useNavigate();
@@ -18,104 +22,96 @@ const CreadorFisico = () => {
   const misCategorias = perfil?.categorias_asignadas || [];
   // Las del configurador del club (o las asignadas, si es del cuerpo técnico), en el orden del club.
   const { categorias: categoriasClub } = useCategorias({ asignadas: misCategorias });
+  /* El club activo: el que eligió el superusuario o el del perfil. Antes,
+     sin club_id en este navegador, la rutina se guardaba con 'club_default'. */
+  const clubId = localStorage.getItem('club_id') || perfil?.club_id || null;
+  const { nombres: ejerciciosUsados } = useEjerciciosFisicos(clubId);
+
+  /* En prueba: la vista nueva sólo la ve el superusuario (ui/vista.js). */
+  const moderna = useVistaEnPrueba();
 
   const tareaAEditar = location.state?.editando;
-  const [tareaIdEditando, setTareaIdEditando] = useState(tareaAEditar?.id || null);
+  const tareaIdEditando = tareaAEditar?.id || null;
 
   // --- RESPONSIVE STATE ---
   const esMovil = useEsMovil();
 
+  /* Todo arranca ya con la tarea que se edita (antes se cargaba en un
+     efecto, después del primer render). */
+  const datosFisicos = tareaAEditar?.editor_data?.tipo === 'rutina_fisica' ? tareaAEditar.editor_data : null;
+
   // --- ESTADO GENERAL DE LA FICHA ---
-  const [fichaTecnica, setFichaTecnica] = useState({
-    titulo: '',
-    categoria_recomendada: 'Todas', // <-- NUEVO CAMPO
-    objetivo_principal: '',
-    duracion_estimada: 45,
-    intensidad_rpe: 8,
-    descripcion: '',
-    video_url: '',
-    espacio: 'Gimnasio'
-  });
+  const [fichaTecnica, setFichaTecnica] = useState(() => ({
+    titulo: tareaAEditar?.titulo || '',
+    categoria_recomendada: tareaAEditar?.categoria_recomendada || 'Todas',
+    objetivo_principal: tareaAEditar?.objetivo_principal || '',
+    duracion_estimada: tareaAEditar?.duracion_estimada || 45,
+    intensidad_rpe: tareaAEditar?.intensidad_rpe || 8,
+    descripcion: tareaAEditar?.descripcion || '',
+    video_url: tareaAEditar?.video_url || '',
+    espacio: tareaAEditar?.espacio || 'Gimnasio',
+  }));
 
   // --- MODO DE CONSTRUCCIÓN ---
   // 'gimnasio' = Fuerza, Pesas, Preventivo | 'cancha' = Pasadas, Intermitentes, RSA
-  const [modoFisico, setModoFisico] = useState('gimnasio');
+  const [modoFisico, setModoFisico] = useState(datosFisicos?.sub_modo || 'gimnasio');
 
-  // --- BLOQUES DE GIMNASIO ---
-  const [bloquesGimnasio, setBloquesGimnasio] = useState([
-    { id: Date.now(), nombre: '', series: '', reps: '', rir: '', pausa: '', notas: '' }
-  ]);
+  // --- BLOQUES DE GIMNASIO / CANCHA ---
+  /* Ids con randomUUID: con Date.now() dos clics seguidos repetían id y
+     al borrar o editar uno se tocaban los dos. */
+  const [bloquesGimnasio, setBloquesGimnasio] = useState(() => (datosFisicos?.sub_modo !== 'cancha' && datosFisicos?.bloques?.length
+    ? datosFisicos.bloques.map((b) => ({ tipo: '', ...b })) : [nuevoEjercicioGimnasio()]));
+  const [bloquesCancha, setBloquesCancha] = useState(() => (datosFisicos?.sub_modo === 'cancha' && datosFisicos?.bloques?.length
+    ? datosFisicos.bloques : [nuevoBloqueCancha(1)]));
 
-  // --- BLOQUES DE CANCHA (METABÓLICO) ---
-  const [bloquesCancha, setBloquesCancha] = useState([
-    { id: Date.now(), nombreBloque: 'Bloque 1', distancia: '', tiempoTrabajo: '', micropausa: '', macropausa: '', pasadas: '', series: '' }
-  ]);
-
-  // Cargar datos si estamos editando
+  /* Cambios sin guardar: se compara con cómo arrancó la pantalla. */
+  const firma = JSON.stringify({ fichaTecnica, modoFisico, bloquesGimnasio, bloquesCancha });
+  const [firmaBase, setFirmaBase] = useState(firma);
+  const hayCambios = firma !== firmaBase;
   useEffect(() => {
-    if (tareaAEditar) {
-      setFichaTecnica({
-        titulo: tareaAEditar.titulo || '',
-        categoria_recomendada: tareaAEditar.categoria_recomendada || 'Todas', // <-- CARGAR DATO
-        objetivo_principal: tareaAEditar.objetivo_principal || '',
-        duracion_estimada: tareaAEditar.duracion_estimada || 45,
-        intensidad_rpe: tareaAEditar.intensidad_rpe || 8,
-        descripcion: tareaAEditar.descripcion || '',
-        video_url: tareaAEditar.video_url || '',
-        espacio: tareaAEditar.espacio || 'Gimnasio'
-      });
-
-      const datosFisicos = tareaAEditar.editor_data;
-      if (datosFisicos && datosFisicos.tipo === 'rutina_fisica') {
-        setModoFisico(datosFisicos.sub_modo || 'gimnasio');
-        if (datosFisicos.sub_modo === 'gimnasio' && datosFisicos.bloques) {
-          setBloquesGimnasio(datosFisicos.bloques);
-        } else if (datosFisicos.sub_modo === 'cancha' && datosFisicos.bloques) {
-          setBloquesCancha(datosFisicos.bloques);
-        }
-      }
-    }
-  }, [tareaAEditar]);
+    if (!hayCambios) return undefined;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [hayCambios]);
+  const volver = () => {
+    if (hayCambios && !window.confirm('Tenés cambios sin guardar en la rutina. ¿Salir igual?')) return;
+    navigate(-1);
+  };
 
   // --- FUNCIONES GIMNASIO ---
-  const agregarEjercicioGimnasio = () => {
-    setBloquesGimnasio([...bloquesGimnasio, { id: Date.now(), nombre: '', series: '', reps: '', rir: '', pausa: '', notas: '' }]);
-  };
-
-  const actualizarEjercicio = (id, campo, valor) => {
-    setBloquesGimnasio(bloquesGimnasio.map(b => b.id === id ? { ...b, [campo]: valor } : b));
-  };
-
+  const agregarEjercicioGimnasio = () => setBloquesGimnasio((l) => [...l, nuevoEjercicioGimnasio(l[l.length - 1]?.tipo || undefined)]);
+  const actualizarEjercicio = (id, campo, valor) => setBloquesGimnasio((l) => l.map(b => b.id === id ? { ...b, [campo]: valor } : b));
   const eliminarEjercicio = (id) => {
-    if (bloquesGimnasio.length > 1) {
-      setBloquesGimnasio(bloquesGimnasio.filter(b => b.id !== id));
-    } else {
-      showToast("La rutina debe tener al menos un ejercicio.", "warning");
-    }
+    if (bloquesGimnasio.length > 1) setBloquesGimnasio((l) => l.filter(b => b.id !== id));
+    else showToast("La rutina debe tener al menos un ejercicio.", "warning");
   };
+  const moverEjercicio = (i, delta) => setBloquesGimnasio((l) => moverEnLista(l, i, delta));
+  const duplicarEjercicio = (i) => setBloquesGimnasio((l) => [...l.slice(0, i + 1), { ...l[i], id: nuevoId() }, ...l.slice(i + 1)]);
 
   // --- FUNCIONES CANCHA ---
-  const agregarBloqueCancha = () => {
-    setBloquesCancha([...bloquesCancha, { id: Date.now(), nombreBloque: `Bloque ${bloquesCancha.length + 1}`, distancia: '', tiempoTrabajo: '', micropausa: '', macropausa: '', pasadas: '', series: '' }]);
-  };
-
-  const actualizarBloqueCancha = (id, campo, valor) => {
-    setBloquesCancha(bloquesCancha.map(b => b.id === id ? { ...b, [campo]: valor } : b));
-  };
-
+  const agregarBloqueCancha = () => setBloquesCancha((l) => [...l, nuevoBloqueCancha(l.length + 1)]);
+  const actualizarBloqueCancha = (id, campo, valor) => setBloquesCancha((l) => l.map(b => b.id === id ? { ...b, [campo]: valor } : b));
   const eliminarBloqueCancha = (id) => {
-    if (bloquesCancha.length > 1) {
-      setBloquesCancha(bloquesCancha.filter(b => b.id !== id));
-    } else {
-      showToast("Debe haber al menos un bloque de trabajo.", "warning");
-    }
+    if (bloquesCancha.length > 1) setBloquesCancha((l) => l.filter(b => b.id !== id));
+    else showToast("Debe haber al menos un bloque de trabajo.", "warning");
   };
+  const moverBloqueCancha = (i, delta) => setBloquesCancha((l) => moverEnLista(l, i, delta));
+  const duplicarBloqueCancha = (i) => setBloquesCancha((l) => [...l.slice(0, i + 1), { ...l[i], id: nuevoId(), nombreBloque: `${l[i].nombreBloque} (copia)` }, ...l.slice(i + 1)]);
+  /* Una plantilla reemplaza el bloque vacío del arranque; si ya hay algo, se suma. */
+  const aplicarPlantilla = (pl) => setBloquesCancha((l) => {
+    const vacio = (b) => !b.distancia && !b.tiempoTrabajo && !b.pasadas && !b.series;
+    const nuevo = { ...nuevoBloqueCancha(), ...pl.bloque };
+    return l.length === 1 && vacio(l[0]) ? [nuevo] : [...l, nuevo];
+  });
 
   // --- GUARDAR EN SUPABASE ---
+  const [guardando, setGuardando] = useState(false);
   const confirmarGuardado = async () => {
     if (!fichaTecnica.titulo.trim()) {
       return showToast("Por favor, ingresá un nombre para la rutina.", "warning");
     }
+    if (!clubId) return showToast("No hay un club elegido: no se puede guardar la rutina.", "error");
 
     // Armamos el JSON que va a la columna editor_data
     const dataFisica = {
@@ -125,12 +121,11 @@ const CreadorFisico = () => {
     };
 
     try {
-      const club_id = localStorage.getItem('club_id') || 'club_default';
-
+      setGuardando(true);
       const payload = {
-        club_id: club_id,
+        club_id: clubId,
         titulo: fichaTecnica.titulo,
-        categoria_recomendada: fichaTecnica.categoria_recomendada, // <-- GUARDAR DATO
+        categoria_recomendada: fichaTecnica.categoria_recomendada,
         espacio: fichaTecnica.espacio,
         url_grafico: null, // No hay canvas
         editor_data: dataFisica, 
@@ -153,13 +148,26 @@ const CreadorFisico = () => {
         if (error) throw error;
         showToast("¡Nueva Rutina FÍSICA guardada en el Banco!", "success");
       }
-      
+      setFirmaBase(firma);
       navigate('/banco-tareas');
 
     } catch (err) {
       showToast("Error al guardar: " + err.message, "error");
+    } finally {
+      setGuardando(false);
     }
   };
+
+  if (moderna) {
+    return (
+      <CreadorFisicoModerno v={{
+        editando: !!tareaIdEditando, fichaTecnica, setFichaTecnica, categoriasClub, modoFisico, setModoFisico,
+        bloquesGimnasio, actualizarEjercicio, agregarEjercicioGimnasio, eliminarEjercicio, moverEjercicio, duplicarEjercicio,
+        bloquesCancha, actualizarBloqueCancha, agregarBloqueCancha, eliminarBloqueCancha, moverBloqueCancha, duplicarBloqueCancha, aplicarPlantilla,
+        ejerciciosUsados, hayCambios, volver, confirmarGuardado, guardando,
+      }} />
+    );
+  }
 
   return (
     <div style={{ paddingBottom: '80px', maxWidth: '1200px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
@@ -177,7 +185,7 @@ const CreadorFisico = () => {
         </div>
         
         <div style={{ display: 'flex', gap: '10px', width: esMovil ? '100%' : 'auto' }}>
-          <button onClick={() => navigate(-1)} style={{ ...btnSecundario, flex: esMovil ? 1 : 'none', textAlign: 'center' }}><Icono nombre="volver" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Volver</button>
+          <button onClick={volver} style={{ ...btnSecundario, flex: esMovil ? 1 : 'none', textAlign: 'center' }}><Icono nombre="volver" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Volver</button>
           <button onClick={confirmarGuardado} className="btn-action" style={{ background: '#f59e0b', color: '#000', flex: esMovil ? 1 : 'none', padding: '10px 20px', fontWeight: '900' }}>
             <Icono nombre="guardar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />{tareaIdEditando ? 'ACTUALIZAR' : 'GUARDAR RUTINA'}
           </button>
@@ -332,7 +340,7 @@ const CreadorFisico = () => {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {bloquesCancha.map((bloque, index) => (
+                  {bloquesCancha.map((bloque) => (
                     <div key={bloque.id} style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px', position: 'relative' }}>
                       <button aria-label="Eliminar" onClick={() => eliminarBloqueCancha(bloque.id)} style={{ position: 'absolute', top: '15px', right: '15px', background: 'transparent', border: 'none', color: '#ef4444', fontSize: '1.2rem', cursor: 'pointer' }}><Icono nombre="cerrar" size="1.2em" relleno="propio" /></button>
                       

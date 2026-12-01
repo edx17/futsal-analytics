@@ -14,7 +14,10 @@ import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaCumple from '../placas/PlacaCumple';
 import { datosDelClub } from '../placas/club';
-import { useVistaModerna } from '../ui/vista';
+import { useVistaModerna, useVistaEnPrueba } from '../ui/vista';
+import { useAgendaPersonal } from '../utils/useAgendaPersonal';
+import { eventosPersonales, pendientes as pendientesDe, TIPOS_PERSONALES, ORDEN_PERSONALES } from '../utils/agendaPersonal';
+import { useToast } from '../components/ToastContext';
 import AgendaModerno from '../ui/pantallas/AgendaModerno';
 
 /* AGENDA ÚNICA
@@ -190,6 +193,24 @@ export default function Agenda() {
 
   const moderna = useVistaModerna();
 
+  /* AGENDA PERSONAL (en prueba: sólo el superusuario). Lo que cada uno se
+     anota se mezcla con lo del club, con sus propios filtros. */
+  const enPrueba = useVistaEnPrueba();
+  const { showToast } = useToast();
+  const ap = useAgendaPersonal(clubId, enPrueba);
+  const personales = useMemo(() => (enPrueba ? eventosPersonales(ap.items, desde, hasta, perfil?.id) : []), [enPrueba, ap.items, desde, hasta, perfil?.id]);
+  const gruposConPersonales = useMemo(() => {
+    if (!personales.length) return grupos;
+    const todos = [...visibles, ...personales.filter((e) => !ocultos.has(e.tipo))]
+      .sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+    return porDia(todos);
+  }, [grupos, visibles, personales, ocultos]);
+  const conteoTotal = useMemo(() => {
+    const c = { ...conteo };
+    ORDEN_PERSONALES.forEach((t) => { c[t] = personales.filter((e) => e.tipo === t).length; });
+    return c;
+  }, [conteo, personales]);
+
   const alternarTipo = (t) => setOcultos((prev) => {
     const s = new Set(prev);
     if (s.has(t)) s.delete(t); else s.add(t);
@@ -229,7 +250,17 @@ export default function Agenda() {
           fallaron, RANGOS, dias, elegirRango: (n) => { setDias(n); setDesplazamiento(0); }, desplazamiento,
           moverVentana: (n) => setDesplazamiento((d) => d + n), volverAHoy: () => setDesplazamiento(0), rotuloVentana,
           categorias, categoria, setCategoria, TIPOS, ORDEN_TIPOS, conteo, ocultos, alternarTipo,
-          grupos, agenda, hoy, partesDeDia, rotuloRelativo, irA: navigate, abrirPlaca: setCumplePlaca,
+          grupos: gruposConPersonales, agenda: [...agenda, ...personales], hoy, partesDeDia, rotuloRelativo, irA: navigate, abrirPlaca: setCumplePlaca,
+          ...(enPrueba ? {
+            TIPOS: { ...TIPOS, ...TIPOS_PERSONALES }, conteo: conteoTotal,
+            personal: {
+              yo: perfil?.id, staff: ap.staff, faltaMigracion: ap.faltaMigracion, ORDEN_PERSONALES, TIPOS_PERSONALES,
+              pendientes: pendientesDe(ap.items.filter((it) => it.autor === perfil?.id || (it.invitados || []).includes(perfil?.id)), hoy),
+              guardar: ap.guardar, borrar: ap.borrar,
+              alternarHecho: async (t) => { const e = await ap.alternarHecho(t); if (e) showToast('No se pudo marcar: ' + e.message, 'error'); else showToast(`"${t.titulo}" hecha.`, 'success'); },
+              agregarRapido: async (titulo) => { const e = await ap.guardar({ tipo: 'tarea', titulo, fecha: null, hora: null, invitados: [], repeticion: 'ninguna' }); if (e) { showToast('No se pudo guardar: ' + e.message, 'error'); return false; } return true; },
+            },
+          } : {}),
         }} />
         {placaCumple}
       </>

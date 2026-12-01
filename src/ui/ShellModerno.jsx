@@ -9,7 +9,7 @@ import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
 import { menuPara, seccionesPara, buscarSecciones, esActiva, INICIO, RUTAS_CON_CATEGORIA } from './navegacion';
 import { cambiarInterfaz } from './interfaz';
-import { VistaModerna } from './vista';
+import { VistaModerna, VistaEnPrueba } from './vista';
 import { useRama, useCategoriaElegida } from '../club/useConfigClub';
 import './moderna.css';
 import './pantallas.css';
@@ -365,7 +365,7 @@ export default function ShellModerno({ perfil, permisos, esMovil, esHerramienta,
           {!(esHerramienta && !esMovil) && (
             <Encabezado perfil={perfil} permisos={permisos} clubId={clubId} esMovil={esMovil} onPersonalizar={() => setPersonalizar(true)} />
           )}
-          <main className={`m-contenido${esHerramienta && !esMovil ? ' herramienta' : ''}`}><VistaModerna.Provider value>{children}</VistaModerna.Provider></main>
+          <main className={`m-contenido${esHerramienta && !esMovil ? ' herramienta' : ''}`}><VistaModerna.Provider value><VistaEnPrueba.Provider value={!!permisos.esSuperUser}>{children}</VistaEnPrueba.Provider></VistaModerna.Provider></main>
         </div>
       </div>
 

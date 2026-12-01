@@ -14,6 +14,11 @@ import FiltrosTareas from '../components/FiltrosTareas';
 import { pasaFiltros, etiquetaFase, etiquetaFormato, colorFase, leerFase, FILTROS_VACIOS } from '../utils/taxonomiaTareas';
 import { Icono } from '../iconos';
 import PortadaVideo from '../components/PortadaVideo';
+import { useVistaEnPrueba } from '../ui/vista';
+import MicrocicloModerno from '../ui/pantallas/MicrocicloModerno';
+import MicrocicloModales from '../ui/pantallas/MicrocicloModales';
+import { useEjerciciosFisicos } from '../utils/useEjerciciosFisicos';
+import { rutinaASesion, sesionARutina } from '../utils/rutinaFisica';
 
 // =======================================================
 // UTILIDADES PARA TAREAS FÍSICAS Y CÁLCULOS
@@ -502,6 +507,8 @@ const PlanificadorSemanal = () => {
 
   // --- RESPONSIVE STATE ---
   const esMovil = useEsMovil();
+  /* En prueba: la vista nueva sólo la ve el superusuario (ui/vista.js). */
+  const moderna = useVistaEnPrueba();
 
   // Modal State
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -914,6 +921,35 @@ const PlanificadorSemanal = () => {
     setNuevaSesion(prev => ({ ...prev, detalle_fisico: (prev.detalle_fisico || []).filter(it => it.id !== id) }));
   };
 
+  /* Rutinas del Creador físico dentro del bloque físico de la sesión:
+     cargar una guardada o guardar este bloque para reusarlo. */
+  const { rutinas: rutinasFisicas, nombres: ejerciciosUsados, recargar: recargarFisicos } = useEjerciciosFisicos(localStorage.getItem('club_id') || perfil?.club_id || null);
+  const cargarRutinaEnSesion = (t) => {
+    setNuevaSesion(prev => ({
+      ...prev,
+      bloque_fisico: true,
+      detalle_fisico: [...(prev.detalle_fisico || []).filter(it => String(it.ejercicio || '').trim()), ...rutinaASesion(t.editor_data)],
+      duracion_fisico: prev.duracion_fisico || t.duracion_estimada || '',
+    }));
+    showToast(`Rutina "${t.titulo}" sumada al bloque físico.`, 'success');
+  };
+  const guardarBloqueComoRutina = async (nombre) => {
+    const rutina = sesionARutina(nuevaSesion.detalle_fisico || []);
+    if (!rutina.bloques.length) { showToast('El bloque físico no tiene ejercicios con nombre.', 'warning'); return false; }
+    const club_id = localStorage.getItem('club_id') || perfil?.club_id;
+    if (!club_id) { showToast('No hay un club elegido.', 'error'); return false; }
+    const { error } = await supabase.from('tareas').insert([{
+      club_id, titulo: nombre, categoria_recomendada: nuevaSesion.categoria_equipo || 'Todas', espacio: 'Gimnasio', url_grafico: null,
+      editor_data: rutina, categoria_ejercicio: 'Físico', fase_juego: 'Fuerza / Prevención',
+      duracion_estimada: parseInt(nuevaSesion.duracion_fisico, 10) || 0, intensidad_rpe: 0, jugadores_involucrados: 'Individual/Grupal',
+      objetivo_principal: nuevaSesion.enfoque_fisico || '', descripcion: '', video_url: '',
+    }]);
+    if (error) { showToast('No se pudo guardar la rutina: ' + error.message, 'error'); return false; }
+    showToast(`Rutina "${nombre}" guardada en el Banco.`, 'success');
+    recargarFisicos();
+    return true;
+  };
+
   const irACreadorYGuardarBorrador = () => {
     const borrador = { ...nuevaSesion, fechaStr: diaSeleccionado.fechaStr, returnTo: window.location.pathname };
     sessionStorage.setItem('borradorSesion', JSON.stringify(borrador));
@@ -1224,8 +1260,19 @@ const PlanificadorSemanal = () => {
   const tiempoTotalSesion = tiempoEstimadoTotal + tiempoFisico;
 
   return (
-    <div style={{ paddingBottom: '80px', maxWidth: '1400px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
-      
+    <div style={{ paddingBottom: '80px', maxWidth: moderna ? 'none' : '1400px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
+
+      {/* Interfaz moderna: la semana y el mes (ui/pantallas/MicrocicloModerno). */}
+      {moderna && (
+        <MicrocicloModerno v={{
+          modoVista, setModoVista, filtroCategoria, setFiltroCategoria, misCategorias, categoriasMostrar, diasCalendario, navegarTiempo,
+          irAHoy: () => setFechaReferencia(new Date()), abrirModalCopiar, lunesVisible, temaDeLaSemana, temasDeLaSemana, abrirModalTema, cargando,
+          sesiones, partidosOficiales, noDisponiblesDe, tareasBanco, abrirModal, eliminarSesion, handleDrop, diaSheet, setDiaSheet, fechaReferencia,
+          esMovil, getIconoTarea,
+        }} />
+      )}
+
+      {!moderna && (<>
       {/* HEADER CONTROLES */}
       <div className="bento-card" style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: esMovil ? 'stretch' : 'center', marginBottom: '20px', background: 'var(--panel)', border: '1px solid var(--border)', gap: '15px', padding: esMovil ? '15px' : '20px' }}>
         <div>
@@ -1513,6 +1560,7 @@ const PlanificadorSemanal = () => {
           <style>{`.mes-card:hover { border-color: var(--border) !important; background: var(--panel) !important; }`}</style>
         </div>
       )}
+      </>)}
 
       {/* LAS NOTAS DE LA SEMANA (las del anotador) */}
       <div style={{ marginTop: '20px' }}>
@@ -1521,7 +1569,7 @@ const PlanificadorSemanal = () => {
 
       {/* MODAL PRINCIPAL: DETALLES / EDICIÓN DE SESIÓN */}
       {/* HOJA DE DÍA (vista mensual mobile) */}
-      {diaSheet && (
+      {!moderna && diaSheet && (
         <div onClick={() => setDiaSheet(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'flex-end' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--panel)', borderTop: '2px solid var(--accent)', borderTopLeftRadius: '16px', borderTopRightRadius: '16px', width: '100%', maxHeight: '75vh', overflowY: 'auto', padding: '16px', paddingBottom: 'calc(16px + env(safe-area-inset-bottom))', animation: 'fadeIn 0.2s' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
@@ -1559,6 +1607,21 @@ const PlanificadorSemanal = () => {
         </div>
       )}
 
+      {/* Interfaz moderna: las ventanas (ui/pantallas/MicrocicloModales). */}
+      {moderna && (
+        <MicrocicloModales v={{
+          diasCalendario, sesiones, mostrarModalCopiar, setMostrarModalCopiar, copiaDestino, setCopiaDestino, sumarDiasStr, lunesDe,
+          copiaIncluirTareas, setCopiaIncluirTareas, copiaIncluirFisico, setCopiaIncluirFisico, copiaIncluirTema, setCopiaIncluirTema, copiaModo, setCopiaModo, copiarSemana, copiando,
+          modalTema, setModalTema, categoriasMostrar, cambiarCategoriaTema, COLORES_TEMA, guardarTema, eliminarTema,
+          mostrarModal, setMostrarModal, modoModal, setModoModal, nuevaSesion, setNuevaSesion, diaSeleccionado, eliminarSesion, fisicoAbierto, alternarFisico,
+          ENFOQUES_FISICOS, agregarItemFisico, actualizarItemFisico, eliminarItemFisico, tareasOrdenadas, tiempoTotalSesion, tareaArrastrada, setTareaArrastrada,
+          soltarSobreTarea, cambiarPosicionTarea, moverTarea, toggleTarea, irACreadorYGuardarBorrador, filtrosTarea, setFiltrosTarea, soloRecomendadas, setSoloRecomendadas,
+          tareasFiltradas, tareaSeleccionadaDetalle, setTareaSeleccionadaDetalle, guardarSesion, getIconoTarea, ResumenFisico, RenderRutinaFisica, ReproductorLoop, esMovil,
+          rutinasFisicas, ejerciciosUsados, cargarRutinaEnSesion, guardarBloqueComoRutina,
+        }} />
+      )}
+
+      {!moderna && (<>
       {/* ═══════════ MODAL: COPIAR SEMANA ═══════════ */}
       {mostrarModalCopiar && diasCalendario.length > 0 && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '15px' }}>
@@ -2299,6 +2362,7 @@ const PlanificadorSemanal = () => {
           </div>
         </div>
       )}
+      </>)}
 
     </div>
   );

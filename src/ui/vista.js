@@ -9,3 +9,17 @@ import { createContext, useContext } from 'react';
  */
 export const VistaModerna = createContext(false);
 export const useVistaModerna = () => useContext(VistaModerna);
+
+/* PANTALLAS EN PRUEBA: las rediseñadas que todavía no salen al público.
+ *
+ * Desde Microciclo en adelante, cada pantalla nueva se ve sólo si el que
+ * entra es el superusuario (y tiene prendida la interfaz moderna). El resto
+ * sigue viendo la versión de siempre dentro del marco nuevo. Para soltarla
+ * a todos, la pantalla pasa de useVistaEnPrueba() a useVistaModerna().
+ */
+export const VistaEnPrueba = createContext(false);
+export const useVistaEnPrueba = () => {
+  const moderna = useContext(VistaModerna);
+  const superusuario = useContext(VistaEnPrueba);
+  return moderna && superusuario;
+};

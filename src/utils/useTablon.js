@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { soloActivos } from '../utils/plantelActivo';
+import { ocurrencias, pendientes as tareasPendientes, TIPOS_PERSONALES } from './agendaPersonal';
 
 // ===== Ventanas configurables (en días) =====
 const VENTANA_CUMPLEANOS_DIAS = 3;
@@ -284,8 +285,51 @@ async function alertasPlantel(_clubId, _jugadoresMap) {
   return [];
 }
 
+/* Agenda personal: lo de hoy y mañana que me anoté o a lo que me invitaron,
+   y las tareas vencidas o de hoy. Si la tabla todavía no existe (falta la
+   migración 20261201120000), no agrega nada. El id lleva el perfil: si uno
+   descarta el aviso no se le apaga a los demás invitados. */
+async function alertasAgenda(clubId) {
+  const { data: sesion } = await supabase.auth.getUser();
+  const yo = sesion?.user?.id;
+  if (!yo) return [];
+  const hoy = hoyISO();
+  const manana = sumarDias(hoy, 1);
+  const { data, error } = await supabase.from('agenda_personal')
+    .select('id, tipo, titulo, fecha, hora, lugar, repeticion, repetir_hasta, autor, invitados, hecho')
+    .eq('club_id', clubId)
+    .or(`autor.eq.${yo},invitados.cs.{${yo}}`);
+  if (error) return [];
+  const alertas = [];
+  (data || []).filter((it) => it.tipo !== 'tarea').forEach((it) => {
+    ocurrencias(it, hoy, manana).forEach((fecha) => {
+      const hora = it.hora ? ` ${String(it.hora).slice(0, 5)}` : '';
+      alertas.push({
+        id: `agenda-${yo}-${it.id}-${fecha}`,
+        categoria: 'calendario',
+        prioridad: fecha === hoy ? PRIORIDAD.IMPORTANTE : PRIORIDAD.INFO,
+        titulo: `${fecha === hoy ? 'Hoy' : 'Mañana'}${hora} · ${TIPOS_PERSONALES[it.tipo]?.uno || 'Agenda'}: ${it.titulo}`,
+        detalle: [it.lugar, it.autor !== yo ? 'Te invitaron' : null].filter(Boolean).join(' · ') || undefined,
+        ruta: '/agenda',
+      });
+    });
+  });
+  tareasPendientes((data || []).filter((it) => it.autor === yo || (it.invitados || []).includes(yo)), hoy)
+    .filter((t) => t.vencida || t.esHoy)
+    .forEach((t) => alertas.push({
+      id: `agenda-${yo}-${t.id}-${t.fecha}`,
+      categoria: 'calendario',
+      prioridad: t.vencida ? PRIORIDAD.BLOQUEANTE : PRIORIDAD.IMPORTANTE,
+      titulo: `${t.vencida ? 'Tarea vencida' : 'Tarea para hoy'}: ${t.titulo}`,
+      detalle: t.vencida ? `Era para el ${t.fecha.slice(8, 10)}/${t.fecha.slice(5, 7)}` : undefined,
+      ruta: '/agenda',
+    }));
+  return alertas;
+}
+
 const GENERADORES = [
   alertasCalendario,
+  alertasAgenda,
   alertasTransferencias,
   alertasPersonal,
   alertasTesoreria,
