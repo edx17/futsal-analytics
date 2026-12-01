@@ -3,6 +3,8 @@ import { supabase } from '../supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import OtrasCompetenciasModerno from '../ui/pantallas/OtrasCompetenciasModerno';
 import { fetchPaginado } from '../utils/supaPaginado';
 import {
   DIVISIONES, CATEGORIAS_LIGA, esMiEquipo, esFinalizado, tablaPosiciones, tablaGoleadores,
@@ -173,6 +175,37 @@ export default function OtrasCompetencias({ kiosco = false }) {
   const conGoleadores = categoria === '1ra';
 
   const contenedor = { padding: '16px', maxWidth: '760px', margin: '0 auto', boxSizing: 'border-box', paddingBottom: '80px' };
+
+  /* Interfaz moderna (sólo dentro del shell: el kiosco nunca llega acá). */
+  const moderna = useVistaModerna() && !kiosco;
+  const modalSync = mostrarSync && (
+    <ModalSync
+      onCerrar={() => setMostrarSync(false)}
+      onListo={async () => {
+        setMostrarSync(false);
+        showToast('Datos de la liga actualizados', 'success');
+        setPorCompetencia({});
+        setRecarga((n) => n + 1);
+      }}
+      showToast={showToast}
+    />
+  );
+  if (moderna) {
+    return (
+      <OtrasCompetenciasModerno v={{
+        titulo: 'Otras competencias', actualizado: haceCuanto(competencia?.actualizado_at), puedeActualizar, abrirSync: () => setMostrarSync(true),
+        DIVISIONES, CATEGORIAS_LIGA, division, miDivision, elegirDivision, categoria, elegirCategoria,
+        zonas, zonaActiva, elegirZona, esMiEquipo, miClub,
+        tabs: [['tabla', 'Tabla'], ['fixture', 'Fixture'], ...etapas.map((e) => [`etapa:${e.nombre}`, e.nombre]), ['goleadores', 'Goleadores'], ['reportes', 'Reportes']],
+        tab, setTab, estado, partidos, ambito, setAmbito, tabla, equipoAbierto, setEquipoAbierto,
+        partidosDeEquipo, etiquetaCorta, fixture, fechaVista, idxFecha, jornadaHoy, setJornadaVista,
+        etapaVista, renderEtapa: (et) => <Etapa etapa={et} esMio={esMio} conGoleadores={conGoleadores} />, conGoleadores,
+        goleadores, filtroGol, setFiltroGol, reportes, esMio,
+        utilidades: { esFinalizado, fechaCorta, parsearGoleadores, textoPenales },
+        modalSync,
+      }} />
+    );
+  }
 
   return (
     <div style={contenedor}>

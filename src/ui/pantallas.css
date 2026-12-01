@@ -229,3 +229,59 @@
 @media (max-width: 799px) { .ct-jugadores { grid-template-columns: 1fr; } .ct-campos { grid-template-columns: 1fr; } .ct-campos .np-campo { grid-column: auto !important; } }
 .ct-burbuja, .ct-mono, .np-campo .m-input, .ct-jug { box-sizing: border-box; max-width: 100%; }
 .ct-jugadores > * { min-width: 0; }
+
+/* ── otras competencias (liga AFA) ─────────────────────────────────────── */
+/* Forma G / E / P: verde, gris y rojo SIEMPRE (no siguen al club). */
+.oc-forma { display: inline-flex; gap: 3px; vertical-align: middle; }
+.oc-forma span { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--m-display); }
+.oc-forma .oc-g { background: var(--ok); color: #04210f; }
+.oc-forma .oc-e { background: color-mix(in srgb, var(--mut) 35%, var(--s2)); color: var(--tx); }
+.oc-forma .oc-p { background: var(--alerta); color: #2a0008; }
+.oc-selectores { display: flex; flex-direction: column; gap: 8px; }
+.oc-seg { width: 100%; flex-wrap: wrap; } .oc-seg button { flex: 1 1 auto; }
+.oc-mia { width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-left: 6px; display: inline-block; }
+.oc-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+.oc-tabs button { min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--mut); font: 600 14px var(--m-fuente); cursor: pointer; }
+.oc-tabs button[aria-pressed="true"] { background: var(--p); color: var(--onp); border-color: var(--p); }
+.oc-card { display: flex; flex-direction: column; gap: 14px; }
+.oc-tabla-caja { overflow-x: auto; margin: 0 calc(-1 * var(--mb-pad, 20px)); padding: 0 var(--mb-pad, 20px); }
+.oc-tabla { width: 100%; border-collapse: collapse; min-width: 560px; font: 500 14px var(--m-fuente); }
+.oc-tabla th { font: 600 11px var(--m-fuente); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--line); }
+.oc-tabla td { padding: 10px 6px; text-align: center; border-bottom: 1px solid var(--line); color: var(--tx); font-variant-numeric: tabular-nums; }
+.oc-tabla .izq { text-align: left; }
+.oc-tabla tbody tr { cursor: pointer; } .oc-tabla tbody tr:hover td { background: var(--s2); }
+.oc-tabla tr.mio td { background: color-mix(in srgb, var(--p) 12%, transparent); }
+.oc-tabla tr.mio td:first-child { box-shadow: inset 3px 0 0 var(--p); }
+.oc-tabla tr.mio .oc-nombre { color: var(--pt); font-weight: 800; }
+.oc-pos { display: inline-flex; width: 26px; height: 26px; border-radius: 8px; align-items: center; justify-content: center; background: var(--s2); font: 700 13px var(--m-display); }
+.oc-nombre { font-weight: 600; white-space: nowrap; }
+.oc-pts { font: 700 16px var(--m-display) !important; }
+.oc-pos-dg { color: var(--okt) !important; } .oc-neg-dg { color: var(--alertat) !important; }
+.oc-mut { color: var(--mut) !important; }
+.oc-detalle td { background: var(--s2); cursor: default; padding: 10px 14px; }
+.oc-detalle-lista { display: flex; flex-direction: column; gap: 4px; max-width: 620px; }
+.oc-detalle-fila { display: grid; grid-template-columns: 52px 30px 1fr auto auto; align-items: center; gap: 10px; text-align: left; font: 500 13px var(--m-fuente); }
+.oc-detalle-fila small { color: var(--mut); white-space: nowrap; }
+.oc-fecha-nav { display: flex; align-items: center; justify-content: space-between; }
+.oc-fecha-nav > div { display: flex; flex-direction: column; align-items: center; } .oc-fecha-nav strong { font: 700 20px var(--m-display); } .oc-fecha-nav small { color: var(--mut); font: 500 12px var(--m-fuente); }
+.oc-partidos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 8px; }
+.oc-partido { padding: 12px 14px; border-radius: var(--m-radio-chico); background: var(--s2); border: 1px solid transparent; display: flex; flex-direction: column; gap: 4px; }
+.oc-partido.mio { border-color: var(--p); background: color-mix(in srgb, var(--p) 8%, var(--s2)); }
+.oc-partido-fila { display: flex; align-items: center; gap: 10px; }
+.oc-eq { flex: 1; min-width: 0; font: 600 14px var(--m-fuente); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-eq.der { text-align: right; } .oc-eq.mio { color: var(--pt); font-weight: 800; } .oc-eq.perdio { color: var(--mut); }
+.oc-marcador { min-width: 84px; text-align: center; } .oc-marcador .m-numero { font-size: 20px; } .oc-marcador small { color: var(--mut); font: 600 12px var(--m-fuente); }
+.oc-marcador.vivo .m-numero { color: var(--okt); }
+.oc-goles .oc-eq { font: 500 12px var(--m-fuente); color: var(--mut); white-space: normal; }
+.oc-partido-pie { text-align: center; font: 500 11px var(--m-fuente); color: var(--mut); }
+.oc-reportes { display: flex; flex-direction: column; gap: var(--m-gap, 16px); }
+.oc-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--m-gap, 16px); }
+.oc-dato { display: flex; flex-direction: column; gap: 6px; }
+.oc-dato-num { font-size: 34px; color: var(--tx); } .oc-dato-chico { font: 700 15px var(--m-display); color: var(--tx); } .oc-dato small { color: var(--mut); font: 500 12px var(--m-fuente); }
+.oc-reparto { display: flex; height: 30px; border-radius: 8px; overflow: hidden; font: 700 12px var(--m-display); }
+.oc-reparto span { display: flex; align-items: center; justify-content: center; min-width: 36px; }
+.oc-reparto-l { background: var(--ok); color: #04210f; } .oc-reparto-e { background: color-mix(in srgb, var(--mut) 35%, var(--s2)); color: var(--tx); } .oc-reparto-v { background: #3b82f6; color: #fff; }
+.oc-racha { display: grid; grid-template-columns: 24px 90px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font: 500 14px var(--m-fuente); }
+.oc-racha-t { color: var(--mut); } .oc-racha-v { text-align: right; }
+.oc-card .mb-cab { flex-wrap: wrap; row-gap: 10px; }
+@media (max-width: 599px) { .oc-card .mb-cab .m-seg { width: 100%; } .oc-card .mb-cab .m-seg button { flex: 1; } .oc-tabs button { flex: 1 1 auto; } }
