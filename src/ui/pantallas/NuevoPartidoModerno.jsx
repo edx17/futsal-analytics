@@ -158,7 +158,7 @@ export default function NuevoPartidoModerno({ v }) {
                 <div className="np-rival-txt">
                   <span className="m-rotulo">Reporte rápido</span>
                   <strong>{rivalSeleccionado.nombre}</strong>
-                  <span>Sistema frecuente: <b>{rivalSeleccionado.sistema_tactico || 'sin datos'}</b></span>
+                  <span>Sistema frecuente: <b>{rivalSeleccionado.sistema_tactico || rivalSeleccionado.datos_tacticos?.[formData.categoria]?.sistema_tactico || 'sin sistema identificado'}</b></span>
                   {claves && <span>Claves: <b className="alerta">{claves}</b></span>}
                   {rivalSeleccionado.notas && <em>“{rivalSeleccionado.notas}”</em>}
                 </div>

@@ -12,6 +12,8 @@ import ModalVideoRival from '../components/ModalVideoRival';
 import { fetchPaginado } from '../utils/supaPaginado';
 import { categoriasVisiblesPara, unirCategorias, mismaCategoria, ordenarCategorias } from '../utils/categorias';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import RivalesModerno from '../ui/pantallas/RivalesModerno';
 
 /* Valor centinela del selector: "ver todas" no es una categoría real, así que
  * nunca puede viajar a datos_tacticos ni a un filtro de la base. */
@@ -104,17 +106,21 @@ function ScoutingRivales() {
   const fetchRivales = async () => {
     const { data } = await supabase.from('rivales').select('*').eq('club_id', clubId).order('nombre', { ascending: true });
     if (data) {
-      // Migración silenciosa en memoria por si traen datos viejos planos
+      // Migración silenciosa en memoria por si traen datos viejos planos.
+      // Sólo si el rival tenía algo cargado en el formato viejo: antes se le
+      // ponía "3-1 Clásico" en Primera a cualquiera sin datos, y todos los
+      // rivales parecían tener scouting sin que nadie lo hubiera cargado.
+      const viejoConDatos = (r) => r.sistema_tactico || r.jugadores_claves || r.notas || r.video_url;
       const rivalesAdaptados = data.map(r => ({
         ...r,
-        datos_tacticos: r.datos_tacticos || {
+        datos_tacticos: r.datos_tacticos || (viejoConDatos(r) ? {
           'Primera': {
-            sistema_tactico: r.sistema_tactico || '3-1 Clásico',
+            sistema_tactico: r.sistema_tactico || '',
             jugadores_claves: r.jugadores_claves || '',
             notas: r.notas || '',
             video_url: r.video_url || ''
           }
-        }
+        } : {})
       }));
       setRivales(rivalesAdaptados);
     }
@@ -168,7 +174,7 @@ function ScoutingRivales() {
     const filePath = `${fileName}`;
 
     try {
-      const { data, error } = await supabase.storage.from('escudos').upload(filePath, file, { cacheControl: '31536000' });
+      const { error } = await supabase.storage.from('escudos').upload(filePath, file, { cacheControl: '31536000' });
       if (error) throw error;
 
       const { data: publicUrlData } = supabase.storage.from('escudos').getPublicUrl(filePath);
@@ -218,7 +224,7 @@ function ScoutingRivales() {
   };
 
   const infoTactivaActiva = formData.datos_tacticos?.[catScouting] || {
-    sistema_tactico: '3-1 Clásico', jugadores_claves: '', notas: '', video_url: ''
+    sistema_tactico: '', jugadores_claves: '', notas: '', video_url: ''
   };
 
   const handleGuardar = async () => {
@@ -293,6 +299,8 @@ function ScoutingRivales() {
       .map(cat => ({ cat, ...acumularH2H(grupos.get(cat)) }));
   }, [editandoTodas, historialRival, configClub]);
 
+  const moderna = useVistaModerna();
+
   const extractYoutubeId = (url) => {
     if (!url) return null;
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
@@ -301,6 +309,22 @@ function ScoutingRivales() {
   };
 
   if (!clubId) return <div style={{ textAlign: 'center', marginTop: '50px', color: '#ef4444' }}>Debes configurar tu club.</div>;
+
+  /* Interfaz moderna: misma lógica, otra vista (ui/pantallas/RivalesModerno). */
+  if (moderna) {
+    return (
+      <>
+        <RivalesModerno v={{
+          TODAS, rivales, categoriasVisibles, catVista, setCategoriaVista, viendoTodas, misCategorias,
+          abrirPerfilRival, abrirNuevoRival, abrirVideo: (r, cat) => { setCategoriaVideo(cat); setRivalVideo(r); },
+          mostrarModal, setMostrarModal, formData, setFormData, handleSubirEscudo, subiendoFoto,
+          catScouting, setCategoriaScouting, editandoTodas, infoTactivaActiva, handleTacticoChange, handleGuardar, extractYoutubeId,
+          historialFiltrado, cargandoHistorial, statsH2H, h2hPorCategoria, navigate,
+        }} />
+        {rivalVideo && <ModalVideoRival rival={rivalVideo} clubId={clubId} categoria={categoriaVideo} onCerrar={() => setRivalVideo(null)} />}
+      </>
+    );
+  }
 
   return (
     <div style={{ paddingBottom: '80px', maxWidth: '1000px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
@@ -399,7 +423,7 @@ function ScoutingRivales() {
               ) : (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed var(--border)', paddingTop: '10px', fontSize: '0.8rem' }}>
-                    <div><span style={{ color: 'var(--text-dim)' }}>Sistema ({catVista}):</span> <strong style={{ color: 'var(--accent)' }}>{tacticoResumen.sistema_tactico || 'N/A'}</strong></div>
+                    <div><span style={{ color: 'var(--text-dim)' }}>Sistema ({catVista}):</span> <strong style={{ color: 'var(--accent)' }}>{tacticoResumen.sistema_tactico || 'Sin sistema identificado'}</strong></div>
                   </div>
 
                   {tacticoResumen.jugadores_claves && (
@@ -485,7 +509,7 @@ function ScoutingRivales() {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 900, fontSize: '0.7rem', letterSpacing: '0.05em', color: tieneAlgo ? 'var(--accent)' : 'var(--text-dim)' }}>{cat.toUpperCase()}</div>
                         <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>
-                          {tieneAlgo ? (d.sistema_tactico || 'Sistema sin definir') : 'Sin scouting cargado'}
+                          {tieneAlgo ? (d.sistema_tactico || 'Sin sistema identificado') : 'Sin scouting cargado'}
                           {d.video_url ? <> · <Icono nombre="video" size="1.1em" relleno="propio" /> con video</> : ''}
                         </div>
                       </div>
@@ -509,7 +533,8 @@ function ScoutingRivales() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '15px', marginBottom: '15px' }}>
                 <div style={{ gridColumn: 'span 2' }}>
                   <div className="section-title">SISTEMA TÁCTICO BASE ({catScouting})</div>
-                  <select value={infoTactivaActiva.sistema_tactico || '3-1 Clásico'} onChange={e => handleTacticoChange('sistema_tactico', e.target.value)} style={inputIndustrial}>
+                  <select value={infoTactivaActiva.sistema_tactico || ''} onChange={e => handleTacticoChange('sistema_tactico', e.target.value)} style={inputIndustrial}>
+                    <option value="">Sin sistema identificado</option>
                     <option value="3-1 Clásico">3-1 Clásico</option>
                     <option value="4-0 Universal">4-0 Universal</option>
                     <option value="Arquero Jugador Frecuente">Arquero Jugador Frecuente</option>

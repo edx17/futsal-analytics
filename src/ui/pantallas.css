@@ -86,3 +86,40 @@
   .np-jug .np-toggle { flex: 1; justify-content: center; }
   .np-iniciar { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom)); box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
 }
+
+/* ── rivales ───────────────────────────────────────────────────────────── */
+.rv-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.rv-cats { flex-wrap: wrap; }
+.rv-buscar { position: relative; flex: 1 1 220px; max-width: 360px; display: flex; align-items: center; }
+.rv-buscar svg { position: absolute; left: 14px; color: var(--mut); pointer-events: none; }
+.rv-buscar .m-input { width: 100%; padding-left: 40px; min-height: 44px; }
+.rv-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--m-gap, 16px); }
+.rv-card { display: flex; flex-direction: column; gap: 12px; padding: var(--mb-pad, 20px); }
+.rv-card-cab { display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 0; color: var(--tx); cursor: pointer; text-align: left; font: inherit; }
+.rv-card-cab .m-escudo { width: 46px; height: 52px; }
+.rv-card-nombre { flex: 1; min-width: 0; font: 700 18px/1.15 var(--m-display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; }
+.rv-datos, .rv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-chips .mb-pastilla { cursor: pointer; border: none; }
+.rv-claves { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--alerta) 10%, var(--s2)); font: 500 13px/1.4 var(--m-fuente); color: var(--tx); }
+.rv-claves svg { color: var(--alertat); flex: 0 0 auto; margin-top: 2px; } .rv-claves b { color: var(--alertat); margin-right: 4px; }
+.rv-acciones { display: flex; gap: 8px; margin-top: auto; } .rv-acciones .m-btn { flex: 1; min-height: 40px; }
+.rv-card-cab:focus-visible, .rv-sistemas button:focus-visible { outline: 2px solid var(--pt); outline-offset: 2px; }
+.rv-panel { width: min(100vw, 520px); }
+.rv-panel-cab { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.rv-panel-nombre { font: 700 20px var(--m-display); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-subir { cursor: pointer; align-self: flex-start; }
+.rv-sistemas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rv-sistemas button { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--s2); color: var(--tx); font: 600 13px var(--m-fuente); cursor: pointer; }
+.rv-sistemas button[aria-pressed="true"] { border-color: var(--p); background: color-mix(in srgb, var(--p) 14%, var(--s2)); }
+.rv-claves-input { border-color: color-mix(in srgb, var(--alerta) 50%, var(--line)); }
+.rv-notas { min-height: 120px; padding: 12px 14px; resize: vertical; line-height: 1.45; }
+.rv-video { position: relative; padding-bottom: 56.25%; border-radius: var(--m-radio-chico); overflow: hidden; background: var(--s2); }
+.rv-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rv-h2h { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rv-h2h > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 12px; background: var(--s2); }
+.rv-h2h .m-numero { font-size: 22px; } .rv-h2h small { font: 600 11px var(--m-fuente); color: var(--mut); }
+.rv-h2h .ok, .rv-desglose .ok { color: var(--okt); } .rv-h2h .aviso, .rv-desglose .aviso { color: var(--avisot); } .rv-h2h .alerta, .rv-desglose .alerta { color: var(--alertat); }
+.rv-desglose { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--s2); font: 500 13px var(--m-fuente); }
+.rv-partidos { max-height: 320px; overflow-y: auto; }
+.rv-partidos .mb-fila-ico b { font: 700 14px var(--m-display); }
+.mb-fila-ico.ok b { color: var(--okt); } .mb-fila-ico.alerta b { color: var(--alertat); } .mb-fila-ico.aviso b { color: var(--avisot); }
