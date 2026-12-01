@@ -757,3 +757,84 @@
 .mcm-cargas button { white-space: nowrap; font-size: 11px; padding: 0 4px; }
 .tn-modal button:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 899px) { .mcm-banco { max-height: none; overflow: visible; } }
+
+/* ── Creador táctico (piel moderna, .ct-moderna en pages/CreadorTareas) ──
+   El editor define sus propios tokens con los mismos nombres que el tema
+   (--bg, --s1, --s2...), así que primero se copian los del tema con otro
+   nombre en <html> y adentro del editor se reasignan. La cancha se dibuja
+   igual; cambia todo lo que la rodea. */
+html[data-ui="moderna"] { --tm-bg: var(--bg); --tm-s1: var(--s1); --tm-s2: var(--s2); --tm-tx: var(--tx); --tm-mut: var(--mut); --tm-line: var(--line); --tm-p: var(--p); --tm-onp: var(--onp); --tm-pt: var(--pt); }
+.ct-root.ct-moderna {
+  --bg: var(--tm-bg); --s1: var(--tm-s1); --s2: var(--tm-s2); --s3: color-mix(in srgb, var(--tm-tx) 7%, var(--tm-s2));
+  --border: var(--tm-line); --border2: color-mix(in srgb, var(--tm-tx) 16%, var(--tm-line));
+  --accent: var(--tm-pt); --accentb: var(--tm-pt); --text: var(--tm-tx); --muted: var(--tm-mut); --muted2: var(--tm-mut);
+  --panel: var(--tm-s1); --hover: var(--tm-s2); --text-dim: var(--tm-mut);
+  font-family: var(--m-fuente);
+}
+.ct-moderna, .ct-moderna button, .ct-moderna input, .ct-moderna select, .ct-moderna textarea { font-family: var(--m-fuente) !important; }
+.ct-moderna .ct-status { font-family: ui-monospace, monospace !important; font-size: 11px; }
+/* Cabecera */
+.ct-moderna .ct-header { height: 64px; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--s1); }
+.ct-moderna .ct-header.edit-mode { box-shadow: inset 0 -2px 0 var(--blue); }
+.ct-moderna .ct-input { height: 42px; padding: 0 14px; border-radius: 12px; background: var(--s2); border-color: var(--border); font-size: 15px; font-weight: 600; }
+.ct-moderna .ct-input:focus { border-color: var(--tm-pt); }
+.ct-moderna .ct-tbtn { height: 38px; padding: 0 12px; border-radius: 10px; font-size: 13px; color: var(--muted); }
+.ct-moderna .ct-tbtn:hover { background: var(--s2); border-color: var(--border); color: var(--text); }
+.ct-moderna .ct-save-btn { height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; display: inline-flex; align-items: center; background: var(--tm-p) !important; color: var(--tm-onp) !important; }
+.ct-moderna .ct-header.edit-mode .ct-save-btn { background: var(--blue) !important; color: #fff !important; }
+/* Paneles */
+.ct-moderna .ct-sidebar { width: 232px; padding-bottom: 12px; }
+.ct-moderna .ct-propbar { width: 248px; box-shadow: none; }
+.ct-moderna .ct-sbl, .ct-moderna .ct-sbh, .ct-moderna .ct-prop-title { font-size: 11px; font-weight: 600; letter-spacing: .12em; color: var(--muted); padding: 14px 14px 8px; }
+.ct-moderna .ct-prop-title { background: transparent; }
+.ct-moderna .ct-sbb { padding: 0 10px 8px; }
+.ct-moderna .ct-grid { gap: 6px; }
+.ct-moderna .ct-tool { padding: 10px 4px; border-radius: 12px; font-size: 11px; font-weight: 600; gap: 5px; }
+.ct-moderna .ct-tool .ti { font-size: 19px; }
+.ct-moderna .ct-tool.on, .ct-moderna .ct-tool-sel.on { background: color-mix(in srgb, var(--tm-p) 14%, var(--s2)); border-color: var(--tm-pt); color: var(--tm-pt); }
+.ct-moderna .ct-tool-sel { margin: 12px 10px 6px; padding: 11px 12px; border-radius: 12px; font-size: 13px; }
+.ct-moderna .ct-div { margin: 6px 12px; }
+.ct-moderna .ct-prop-row { padding: 10px 14px; border-bottom-color: var(--border); }
+.ct-moderna .ct-prop-lbl { font-size: 12px; }
+.ct-moderna .ct-pinput { height: 34px; border-radius: 10px; font-size: 12px; padding: 0 10px; }
+.ct-moderna .ct-pinput:focus { border-color: var(--tm-pt); }
+.ct-moderna .ct-psec-title { font-size: 10px; letter-spacing: .12em; color: var(--muted); }
+.ct-moderna .ct-sopt { padding: 5px 9px; border-radius: 8px; font-size: 11px; }
+.ct-moderna .ct-sopt.on, .ct-moderna .ct-mob-sopt.on, .ct-moderna .ct-mob-toggle.on { background: color-mix(in srgb, var(--tm-p) 14%, var(--s2)); border-color: var(--tm-pt); color: var(--tm-pt); }
+.ct-moderna .ct-del-btn, .ct-moderna .ct-mob-del-btn { border-radius: 12px; font-size: 13px; }
+.ct-moderna .ct-empty-prop { font-size: 13px; }
+.ct-moderna .ct-canvas-area { background: #0a0b0f; background-image: none; } /* la cancha pinta su margen en #0a0b0f: el escenario queda oscuro también en claro */
+.ct-moderna .ct-canvas { border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
+/* Línea de tiempo */
+.ct-moderna .ct-bottombar { height: 68px; gap: 10px; padding: 0 16px; }
+.ct-moderna .ct-play-btn { width: 46px; height: 46px; }
+.ct-moderna .ct-frame-chip { min-width: 40px; height: 40px; border-radius: 10px; font-size: 13px; }
+.ct-moderna .ct-frame-chip.on, .ct-moderna .ct-mob-frame-chip.on { background: var(--tm-p); border-color: var(--tm-p); color: var(--tm-onp); }
+/* Celular */
+.ct-moderna .ct-mob-bottom-bar { background: color-mix(in srgb, var(--s1) 96%, transparent); border-top-color: var(--border); }
+.ct-moderna .ct-mob-tab { font-size: 10px; font-weight: 600; border-radius: 12px; }
+.ct-moderna .ct-mob-tab.on { color: var(--tm-pt); background: color-mix(in srgb, var(--tm-p) 12%, transparent); }
+.ct-moderna .ct-mob-tab.on .tab-icon { filter: none; }
+.ct-moderna .ct-mob-sheet { background: var(--s1); border-top-color: var(--border); border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .35); }
+.ct-moderna .ct-mob-sheet-title, .ct-moderna .ct-mob-config-lbl { font-size: 11px; font-weight: 600; letter-spacing: .12em; color: var(--muted); }
+.ct-moderna .ct-mob-tool { border-radius: 14px; font-size: 11px; font-weight: 600; }
+.ct-moderna .ct-mob-tool.on { background: color-mix(in srgb, var(--tm-p) 14%, var(--s2)); border-color: var(--tm-pt); color: var(--tm-pt); }
+.ct-moderna .ct-mob-pinput, .ct-moderna .ct-mob-config-select { border-radius: 10px; font-size: 13px; }
+.ct-moderna .ct-mob-anim-btn, .ct-moderna .ct-mob-play-btn { border-radius: 12px; font-size: 13px; }
+/* Ventanas (ficha técnica y texto) */
+.ct-moderna .ct-overlay { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); z-index: 1100; }
+.ct-moderna .ct-modal { border: 1px solid var(--border); border-radius: var(--m-radio); padding: 24px; background: var(--s1); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.ct-moderna .ct-modal.blue-border { box-shadow: inset 0 3px 0 var(--blue), 0 24px 60px rgba(0, 0, 0, .35); }
+.ct-moderna .ct-modal h2 { color: var(--text); font: 700 24px var(--m-display); letter-spacing: -.02em; text-transform: none; }
+.ct-moderna .ct-modal h2.blue { color: var(--text); }
+.ct-moderna .ct-modal [style*="#333"] { border-color: var(--border) !important; }
+.ct-moderna .campo { min-height: 44px; border-radius: 12px; background: var(--s2); border: 1px solid var(--border); color: var(--text); font-size: 14px; }
+.ct-moderna .campo:focus { border-color: var(--tm-pt); outline: none; }
+.ct-moderna .campo-rotulo { font: 600 11px var(--m-fuente); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) !important; }
+.ct-moderna .ct-btn-primary { border-radius: 12px; background: var(--tm-p); color: var(--tm-onp); font-size: 14px; }
+.ct-moderna .ct-btn-sec { border-radius: 12px; background: var(--s2); border-color: var(--border); font-size: 14px; }
+@media (max-width: 768px) { .ct-moderna .ct-modal { padding: 18px; } }
+.ct-moderna .campo { display: block; width: 100%; padding: 0 12px; box-sizing: border-box; }
+.ct-moderna textarea.campo { padding: 10px 12px; min-height: 96px; line-height: 1.5; }
+.ct-moderna .campo-rotulo { display: block; margin-bottom: 6px; }
+.ct-moderna .ct-modal [style*="1px solid #333"] { border-bottom-color: var(--border) !important; }
