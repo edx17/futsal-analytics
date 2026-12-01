@@ -17,11 +17,15 @@ import { categoriaMasAlta } from '../utils/categorias';
 import { cargaDelPlantel, zonaDe, DIAS_CRONICA } from '../analytics/carga';
 import { construirAgenda, sumarDias, diasEntre, TIPOS } from '../analytics/agenda';
 import { resumenClub } from '../analytics/tutores';
-import { useTablero, MODULOS } from '../ui/tablero';
+import { useTablero, MODULOS, BLOQUES_MODERNOS } from '../ui/tablero';
 import { ordenarAlertas, franjaDeHoy, rankAccesos, leerUso, anotarUso, ACCESOS_VISIBLES } from '../analytics/tablero';
 import FranjaHoy from '../components/FranjaHoy';
 import { useInterfazModerna } from '../ui/interfaz';
+import { mapaDisponibilidad } from '../utils/disponibilidad';
+import { calcularTabla, puestoDe } from '../utils/analisisTorneo';
+import { claveDeTabla } from '../placas/club';
 import HeroPartido from '../ui/HeroPartido';
+import BloqueCentro from '../ui/BloquesCentro';
 import { filtroNoVencidas } from '../utils/novedades';
 import { Icono } from '../iconos';
 
@@ -339,6 +343,8 @@ export default function Inicio() {
   const [triage, setTriage] = useState([]);
   const [pulso, setPulso] = useState({ score: null, registros: 0, enRojo: 0 });
   const [prep, setPrep] = useState(null);
+  const [plantelHoy, setPlantelHoy] = useState(null);
+  const [torneo, setTorneo] = useState(null);
   const [semana, setSemana] = useState([]);
   const [jugadoresBD, setJugadoresBD] = useState([]);
   const [plata, setPlata] = useState(null);
@@ -354,8 +360,9 @@ export default function Inicio() {
      el usuario no acomodó nada, se ve el que el manager definió para su rol
      en el club y, si tampoco hay, el de la app. */
   const tablero = useTablero({ perfilId: perfil?.id, rol, clubId: clubActivo });
-  const widgetsPermitidos = tablero.permitidos;
-  const layout = tablero.orden;
+  /* Los bloques que sólo existen en la interfaz moderna no se ofrecen en la de siempre. */
+  const widgetsPermitidos = moderna ? tablero.permitidos : tablero.permitidos.filter((m) => !m.soloModerna);
+  const layout = moderna ? tablero.orden : tablero.orden.filter((id) => widgetsPermitidos.some((m) => m.id === id));
   const { tamanos, mover, cambiarTamano, cambiarFranja } = tablero;
   const franjaVisible = tablero.franja;
   const toggleWidget = tablero.alternar;
@@ -507,8 +514,10 @@ export default function Inicio() {
            .range() es un OFFSET, asi que el .order() tiene que ser determinista:
            por eso `id` como criterio de desempate. */
         const idUltimo = partidosJug[0] ? partidosJug[0].id : null;
+        // El torneo que se está jugando: el del próximo partido o, si no hay, el del último con torneo.
+        const torneoEnJuego = proximoP?.torneo_id || partidosJug.find((p) => p.torneo_id)?.torneo_id || null;
 
-        const [evsUltimo, tarjetas, sanciones, wellVentana, sesionesSem, deudasSem, lesionesSem, tutores, caja] = await Promise.all([
+        const [evsUltimo, tarjetas, sanciones, wellVentana, sesionesSem, deudasSem, lesionesSem, tutores, caja, lesAbiertas, torneoP] = await Promise.all([
           idUltimo
             ? fetchPaginado(() => supabase.from('eventos').select('*')
                 .eq('id_partido', idUltimo)
@@ -600,6 +609,19 @@ export default function Inicio() {
                   .eq('club_id', club).gte('fecha', mesDesde).lte('fecha', mesHasta).then((r) => r.data || []),
                 supabase.from('tesoreria_deudas').select('jugador_id, monto_original, monto_pagado, fecha_vencimiento')
                   .eq('club_id', club).then((r) => r.data || []),
+              ])
+            : Promise.resolve(null),
+
+          /* Interfaz moderna: las lesiones abiertas (Estado del plantel) y
+             todos los partidos del torneo en juego, cruces entre terceros
+             incluidos, para la tabla (el bloque Torneo). */
+          club && moderna
+            ? supabase.from('lesiones').select('*').eq('club_id', club).neq('estado', 'alta').then((r) => r.data || [])
+            : Promise.resolve([]),
+          club && moderna && torneoEnJuego
+            ? Promise.all([
+                fetchPaginado(() => supabase.from('partidos').select('*').eq('club_id', club).eq('torneo_id', torneoEnJuego).order('id', { ascending: true })),
+                supabase.from('torneos').select('id, nombre').eq('id', torneoEnJuego).maybeSingle().then((r) => r.data || null),
               ])
             : Promise.resolve(null),
         ]);
@@ -766,13 +788,51 @@ export default function Inicio() {
           const enDuda = enRojo.length;
           setPrep({ dias, plantel, susp, enDuda, disponibles: Math.max(0, plantel - susp - enDuda) });
         } else setPrep(null);
-      } else { setTriage([]); setPulso({ score: null, registros: 0, enRojo: 0 }); setPrep(null); setSemana([]); setPlata(null); setTutoresBD([]); setWellnessVentana([]); setJugadoresBD([]); }
+
+        /* ===== ESTADO DEL PLANTEL (interfaz moderna) =====
+           Cada jugador cuenta una sola vez, por lo más grave: de baja,
+           readaptación, suspendido, en duda (wellness en rojo hoy). */
+        if (moderna) {
+          const disp = mapaDisponibilidad(lesAbiertas, jugadores);
+          const baja = new Set(); const readap = new Set(); const sus = new Set(); const duda = new Set();
+          jugadores.forEach((j) => {
+            const k = String(j.id);
+            if (disp[k]?.nivel === 'baja') baja.add(k);
+            else if (disp[k]?.nivel === 'readaptacion') readap.add(k);
+            else if (suspendidosIds.has(k)) sus.add(k);
+            else if (enRojo.some((w) => String(w.jugador_id) === k)) duda.add(k);
+          });
+          setPlantelHoy({
+            plantel: jugadores.length,
+            disponibles: jugadores.length - baja.size - readap.size - sus.size - duda.size,
+            baja: baja.size, readaptacion: readap.size, suspendidos: sus.size, duda: duda.size,
+            wellnessScore: wHoy.length ? Number((wHoy.reduce((a, r) => a + readinessDe(r), 0) / wHoy.length).toFixed(1)) : null,
+            wellnessCargas: wHoy.length,
+            cargaRiesgo: enRiesgo.length, cargaPrecaucion: enPrecaucion.length, conCarga: carga.filter((c) => c.acwr != null).length,
+          });
+
+          /* ===== TORNEO (interfaz moderna) ===== */
+          if (torneoP) {
+            const [delTorneo, infoTorneo] = torneoP;
+            const clave = claveDeTabla(delTorneo, clubNombre);
+            const tabla = calcularTabla(delTorneo, clave);
+            const mio = tabla.find((t) => t.nombre === clave);
+            setTorneo(mio && tabla.length > 1 ? {
+              nombre: infoTorneo?.nombre || '',
+              puesto: puestoDe(tabla, clave), equipos: tabla.length,
+              pts: mio.pts, pj: mio.pj, pg: mio.pg, pe: mio.pe, pp: mio.pp, gf: mio.gf, gc: mio.gc, dif: mio.difGeneral,
+              ultimos: mio.rachaGeneral.slice(-5),
+              lider: tabla[0].nombre === clave ? null : { pts: tabla[0].pts, nombre: tabla[0].nombre },
+            } : null);
+          } else setTorneo(null);
+        }
+      } else { setTriage([]); setPulso({ score: null, registros: 0, enRojo: 0 }); setPrep(null); setPlantelHoy(null); setTorneo(null); setSemana([]); setPlata(null); setTutoresBD([]); setWellnessVentana([]); setJugadoresBD([]); }
 
         setCargando(false);
       } catch (err) { console.error('Error cargando dashboard:', err); setCargando(false); }
     }
     cargar();
-  }, [clubActivo, esSuperUser, rol, categoriaActiva, esCT, verPlata, misCategorias, perfil?.id, perfil?.jugador_id, rama]);
+  }, [clubActivo, esSuperUser, rol, categoriaActiva, esCT, verPlata, misCategorias, perfil?.id, perfil?.jugador_id, rama, moderna]);
 
   /* ---- Selectores ---- */
   const handleCambioCategoria = (e) => { setCategoriaActiva(e.target.value); localStorage.setItem('dash_categoria', e.target.value); };
@@ -824,7 +884,29 @@ export default function Inicio() {
     : { ok: '#10b981', aviso: '#f59e0b', alerta: '#ef4444', q: '#8b5cf6', onq: '#fff' };
   const mono = moderna ? { fontFamily: 'var(--m-display)', letterSpacing: '-0.02em' } : { fontFamily: "'JetBrains Mono', monospace" };
 
+  /* Interfaz moderna: el interior de los bloques sale de ui/BloquesCentro.jsx
+     con estos mismos datos (nada nuevo se consulta). */
+  const irDesdeBloque = (ruta, state) => { if (!modoEdicion && ruta) navigate(ruta, state ? { state } : undefined); };
+  const datosBloques = moderna ? (() => {
+    const todos = rankAccesos(LINKS.filter((l) => l.roles.includes(rol)), usoAccesos);
+    const links = verTodosAccesos ? todos : todos.slice(0, ACCESOS_VISIBLES);
+    return {
+      ir: irDesdeBloque, triage, anual, forma, ultimo, ultAnalisis, pulso, semana, plata, jugadoresBD, tutoresBD, wellnessVentana, novedades,
+      plantelHoy, torneo, prep, proximo, datosWellness, perfil, nombreClub, escudoClub, rol,
+      accesos: {
+        links, total: todos.length, ocultos: todos.length - links.length, verTodos: verTodosAccesos,
+        alternar: () => setVerTodosAccesos((v) => !v),
+        ir: (l) => { if (modoEdicion) return; setUsoAccesos(anotarUso(l.ruta)); navigate(l.ruta); },
+      },
+    };
+  })() : null;
+
   const renderModulo = (id, index) => {
+    if (moderna && BLOQUES_MODERNOS.includes(id)) {
+      if (id === 'm_plata' && !plata) return null;
+      if (id === 'm_plantel' && !plantelHoy) return null;
+      return <Card key={id} id={id} index={index} ctx={ctx} scroll={id === 'm_novedades'}><BloqueCentro id={id} d={datosBloques} /></Card>;
+    }
     /* ESTADO */
     if (id === 'm_estado') {
       const { v, e, d, gf, gc } = anual; const dg = gf - gc; const pts = v * 3 + e;
@@ -1363,8 +1445,17 @@ export default function Inicio() {
       </div>
       )}
 
+      {/* EL PRÓXIMO PARTIDO (interfaz moderna): fijo arriba de todo para los
+          roles que lo tienen, no se mueve con el resto del tablero. Viene
+          prendido; cada uno lo puede apagar en Personalizar → Qué mostrar. */}
+      {moderna && !sinClub && !cargando && tablero.hero && widgetsPermitidos.some((w) => w.id === 'm_proximo') && (
+        <HeroPartido proximo={proximo} escudoRival={escudoRival} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
+          puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
+      )}
+
       {/* LA FRANJA DE HOY — fija arriba, fuera de la grilla. */}
-      {!sinClub && !cargando && franjaVisible && (
+      {/* En la moderna, si el bloque Hoy está prendido, la franja no hace falta. */}
+      {!sinClub && !cargando && franjaVisible && !(moderna && layout.includes('m_hoy')) && (
         <FranjaHoy
           franja={franjaDeHoy({ semana, triage, hoy: new Date().toISOString().slice(0, 10) })}
           hoy={new Date().toISOString().slice(0, 10)}
@@ -1412,12 +1503,6 @@ export default function Inicio() {
               columnas y 1400px da cuatro, sin tocar nada. El `minmax` usa
               min() para que en pantallas angostas la columna no fuerce
               desplazamiento horizontal. */}
-          {/* En la interfaz moderna el próximo partido deja la grilla y pasa a
-              ser el hero, arriba de todo (si el rol lo tiene prendido). */}
-          {moderna && layout.includes('m_proximo') && widgetsPermitidos.some((w) => w.id === 'm_proximo') && (
-            <HeroPartido proximo={proximo} escudoRival={escudoRival} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
-              puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
-          )}
           <div ref={refGrilla} style={{ display: 'grid', gridTemplateColumns: `repeat(${columnas}, 1fr)`, gap: moderna ? 'var(--m-gap, 16px)' : (esMovil ? 12 : 16), alignItems: 'stretch', gridAutoFlow: 'dense' }}>
             {layout.map((id, index) => { const m = widgetsPermitidos.find((w) => w.id === id); if (!m || (moderna && id === 'm_proximo')) return null; return renderModulo(id, index); })}
           </div>

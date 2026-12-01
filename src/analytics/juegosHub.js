@@ -34,7 +34,7 @@ export function mejorCarta(cartas = []) {
   return mejoresCartas(cartas, 1)[0] || null;
 }
 
-const SOBRES_GRATIS = ['diario', 'racha', 'wellness', 'premio', 'premio_especial'];
+export const SOBRES_GRATIS = ['diario', 'racha', 'wellness', 'premio', 'premio_especial'];
 
 export const MODOS = {
   vdraft: { id: 'vdraft', titulo: 'V-DRAFT', bajada: 'Armá tu equipo carta por carta. Desafío del día y torneo semanal con pozo.', imagen: '/juegos/vdraft.jpg', acento: '#00ff88' },

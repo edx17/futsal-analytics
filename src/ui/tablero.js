@@ -29,6 +29,11 @@ export const MODULOS = [
   { id: 'm_ultimo',        titulo: 'Último resultado',     span: 1, roles: ['superuser', 'manager', 'ct', 'admin'] },
   { id: 'm_novedades',     titulo: 'Tablón',               span: 2, roles: ['superuser', 'manager', 'ct', 'admin'] },
   { id: 'm_accesos',       titulo: 'Accesos rápidos',      span: 3, roles: ['superuser', 'manager', 'ct', 'admin', 'tesorero'] },
+  /* Sólo en la interfaz moderna (en la de siempre no tienen diseño y no se ofrecen). */
+  { id: 'm_plantel',       titulo: 'Estado del plantel',   span: 1, roles: ['superuser', 'manager', 'ct'], soloModerna: true },
+  { id: 'm_hoy',           titulo: 'Hoy',                  span: 1, roles: ['superuser', 'manager', 'ct', 'admin'], soloModerna: true },
+  { id: 'm_torneo',        titulo: 'Torneo',               span: 2, roles: ['superuser', 'manager', 'ct', 'admin'], soloModerna: true },
+  { id: 'm_juegos',        titulo: 'Juegos',               span: 1, roles: ['manager', 'ct', 'admin'], soloModerna: true },
   { id: 'm_jug_wellness',  titulo: 'Mi wellness',          span: 2, roles: ['jugador'] },
   { id: 'm_jug_perfil',    titulo: 'Mi perfil',            span: 1, roles: ['jugador'] },
 ];
@@ -42,13 +47,22 @@ export const MODULOS = [
    para cuando bajás. Cada rol abre con lo suyo: el DT con el equipo, el
    tesorero con la plata. */
 export const DEFAULTS = {
-  ct:        ['m_triage', 'm_agenda', 'm_proximo', 'm_wellness_pend', 'm_pulso', 'm_carga', 'm_accesos', 'm_estado', 'm_forma', 'm_protagonistas', 'm_ultimo', 'm_novedades'],
-  manager:   ['m_triage', 'm_agenda', 'm_proximo', 'm_plata', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_forma', 'm_ultimo', 'm_novedades'],
-  superuser: ['m_triage', 'm_agenda', 'm_plata', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_forma', 'm_protagonistas', 'm_ultimo', 'm_novedades'],
-  admin:     ['m_plata', 'm_agenda', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_ultimo', 'm_novedades'],
+  ct:        ['m_triage', 'm_plantel', 'm_hoy', 'm_agenda', 'm_proximo', 'm_torneo', 'm_wellness_pend', 'm_pulso', 'm_carga', 'm_accesos', 'm_estado', 'm_forma', 'm_protagonistas', 'm_ultimo', 'm_novedades', 'm_juegos'],
+  manager:   ['m_triage', 'm_plantel', 'm_hoy', 'm_agenda', 'm_proximo', 'm_torneo', 'm_plata', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_forma', 'm_ultimo', 'm_novedades', 'm_juegos'],
+  superuser: ['m_triage', 'm_hoy', 'm_agenda', 'm_torneo', 'm_plata', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_forma', 'm_protagonistas', 'm_ultimo', 'm_novedades'],
+  admin:     ['m_plata', 'm_hoy', 'm_agenda', 'm_cumplimiento', 'm_accesos', 'm_estado', 'm_torneo', 'm_ultimo', 'm_novedades', 'm_juegos'],
   tesorero:  ['m_plata', 'm_accesos'],
   jugador:   ['m_jug_wellness', 'm_jug_perfil'],
 };
+
+/** Bloques con diseño propio en la interfaz moderna (ui/BloquesCentro.jsx). */
+export const BLOQUES_MODERNOS = ['m_triage', 'm_estado', 'm_ultimo', 'm_forma', 'm_protagonistas', 'm_pulso', 'm_agenda', 'm_plata',
+  'm_cumplimiento', 'm_wellness_pend', 'm_carga', 'm_novedades', 'm_accesos', 'm_plantel', 'm_hoy', 'm_torneo', 'm_juegos',
+  'm_jug_wellness', 'm_jug_perfil'];
+
+/* En la interfaz moderna el próximo partido es el hero fijo de arriba: no se
+   ordena ni cambia de tamaño con los demás bloques (se prende y apaga aparte). */
+export const FIJOS_ARRIBA = ['m_proximo'];
 
 /** Los tamaños que se ofrecen: columnas que ocupa el bloque. */
 export const TAMANOS = [[1, 'S'], [2, 'M'], [3, 'L']];
@@ -102,18 +116,22 @@ export function useTablero({ perfilId, rol, clubId }) {
   const kOrden = `dash_v4_${id}`;
   const kTam = `dash_sizes_v4_${id}`;
   const kFranja = `dash_franja_${id}`;
+  const kHero = `dash_hero_${id}`;
   const tableros = clubId ? leerTema(clubId).tableros : null;
   const guardado = leerJSON(kOrden, null);
   const orden = ordenDelTablero(guardado, rol, tableros);
   const tamanos = leerJSON(kTam, {});
   let franja = true;
   try { franja = localStorage.getItem(kFranja) !== 'off'; } catch { /* sin storage */ }
+  let hero = true;
+  try { hero = localStorage.getItem(kHero) !== 'off'; } catch { /* sin storage */ }
 
   const guardar = (n) => { escribir(kOrden, n); avisar(); };
   return {
     orden,
     tamanos,
     franja,
+    hero,
     personalizado: soloPermitidos(guardado, modulosDelRol(rol)).length > 0,
     permitidos: modulosDelRol(rol),
     alternar: (m) => guardar(alternarModulo(orden, m)),
@@ -121,6 +139,7 @@ export function useTablero({ perfilId, rol, clubId }) {
     moverA: (desde, hasta) => guardar(moverModulo(orden, desde, hasta)),
     cambiarTamano: (m, n) => { escribir(kTam, { ...tamanos, [m]: n }); avisar(); },
     cambiarFranja: (on) => { escribir(kFranja, on ? 'on' : 'off'); avisar(); },
+    cambiarHero: (on) => { escribir(kHero, on ? null : 'off'); avisar(); },
     volverAlDelRol: () => { escribir(kOrden, null); escribir(kTam, null); avisar(); },
   };
 }
