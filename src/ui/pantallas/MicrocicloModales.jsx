@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icono } from '../../iconos';
 import NotasDe from '../../components/notas/NotasDe';
 import FiltrosTareas from '../../components/FiltrosTareas';
@@ -135,8 +135,12 @@ function SesionEditar({ v }) {
     agregarItemFisico, actualizarItemFisico, eliminarItemFisico, tareasOrdenadas, tiempoTotalSesion, tareaArrastrada, setTareaArrastrada, soltarSobreTarea,
     cambiarPosicionTarea, moverTarea, toggleTarea, irACreadorYGuardarBorrador, filtrosTarea, setFiltrosTarea, soloRecomendadas, setSoloRecomendadas,
     tareasFiltradas, setTareaSeleccionadaDetalle, guardarSesion, getIconoTarea, ResumenFisico, esMovil,
+    rutinasFisicas = [], ejerciciosUsados = [], cargarRutinaEnSesion, guardarBloqueComoRutina,
   } = v;
   const set = (k, val) => setNuevaSesion({ ...s, [k]: val });
+  const [panelRutina, setPanelRutina] = useState(null); // 'cargar' | 'guardar' | null
+  const [nombreRutina, setNombreRutina] = useState('');
+  const conNombre = (s.detalle_fisico || []).filter((it) => String(it.ejercicio || '').trim()).length;
   return (
     <Ventana fijo titulo={s.id ? 'Editar sesión' : 'Nueva sesión'} sub={`${diaSeleccionado?.diaNombre || ''} ${diaSeleccionado?.numero || ''} · Microciclo`} ancho={1100} clase="mcm-editor"
       onCerrar={() => setMostrarModal(false)}
@@ -195,12 +199,41 @@ function SesionEditar({ v }) {
                   </Campo>
                   <Campo rotulo="Duración total (min)"><input type="number" className="m-input" placeholder="Ej: 20" value={s.duracion_fisico} onChange={(e) => set('duracion_fisico', e.target.value)} /></Campo>
                 </div>
-                {(s.detalle_fisico || []).length === 0 && <p className="ct-ayuda">Agregá los ejercicios del bloque (tipo, series, reps, peso, pausa…).</p>}
+                <div className="mcm-rutinas">
+                  <button type="button" className="m-btn m-btn-s tn-btn-chico" aria-pressed={panelRutina === 'cargar'} onClick={() => setPanelRutina(panelRutina === 'cargar' ? null : 'cargar')}><Icono nombre="descargar" size={14} />Cargar rutina guardada ({rutinasFisicas.length})</button>
+                  <button type="button" className="m-btn m-btn-s tn-btn-chico" disabled={!conNombre} aria-pressed={panelRutina === 'guardar'} onClick={() => { setNombreRutina(s.objetivo ? `Físico · ${s.objetivo}` : ''); setPanelRutina(panelRutina === 'guardar' ? null : 'guardar'); }}><Icono nombre="guardar" size={14} />Guardar como rutina</button>
+                </div>
+                {panelRutina === 'cargar' && (
+                  <div className="mcm-caja">
+                    {rutinasFisicas.length === 0 ? <span className="ct-ayuda">Todavía no hay rutinas guardadas. Armalas en el Creador físico o guardá este bloque como rutina.</span> : (
+                      <div className="mcm-rutina-lista">
+                        {rutinasFisicas.map((t) => (
+                          <button key={t.id} type="button" className="mcm-rutina" onClick={() => { cargarRutinaEnSesion(t); setPanelRutina(null); }}>
+                            <Icono nombre={t.editor_data?.sub_modo === 'cancha' ? 'fisico' : 'pesas'} size={16} />
+                            <span className="mcm-tarea-txt"><b>{t.titulo}</b><small>{[(t.editor_data?.bloques || []).length + ' ' + (t.editor_data?.sub_modo === 'cancha' ? 'bloques' : 'ejercicios'), t.duracion_estimada && `${t.duracion_estimada}'`, t.categoria_recomendada !== 'Todas' && t.categoria_recomendada].filter(Boolean).join(' · ')}</small></span>
+                            <Icono nombre="agregar" size={15} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {panelRutina === 'guardar' && (
+                  <div className="mcm-caja">
+                    <Campo rotulo={`Nombre de la rutina · ${conNombre} ejercicios`}><input type="text" className="m-input" autoFocus value={nombreRutina} onChange={(e) => setNombreRutina(e.target.value)} placeholder="Ej: Activación + core (prevención)" /></Campo>
+                    <div className="mcm-rutinas">
+                      <button type="button" className="m-btn m-btn-s" onClick={() => setPanelRutina(null)}>Cancelar</button>
+                      <button type="button" className="m-btn m-btn-p" disabled={!nombreRutina.trim()} onClick={async () => { if (await guardarBloqueComoRutina(nombreRutina.trim())) setPanelRutina(null); }}><Icono nombre="guardar" size={15} />Guardar en el Banco</button>
+                    </div>
+                  </div>
+                )}
+                <datalist id="mc-ejercicios">{ejerciciosUsados.slice(0, 300).map((n) => <option key={n} value={n} />)}</datalist>
+                {(s.detalle_fisico || []).length === 0 && <p className="ct-ayuda">Agregá los ejercicios del bloque (tipo, series, reps, peso, pausa…) o cargá una rutina guardada.</p>}
                 {(s.detalle_fisico || []).map((it, i) => (
                   <div key={it.id} className="mcm-ejercicio">
                     <div className="mcm-ejercicio-tit">
                       <span className="mcm-num">{i + 1}</span>
-                      <input type="text" className="m-input" aria-label={`Ejercicio ${i + 1}`} placeholder="Ejercicio (sentadilla, sprint 20 m, plancha…)" value={it.ejercicio} onChange={(e) => actualizarItemFisico(it.id, 'ejercicio', e.target.value)} />
+                      <input type="text" list="mc-ejercicios" className="m-input" aria-label={`Ejercicio ${i + 1}`} placeholder="Ejercicio (sentadilla, sprint 20 m, plancha…)" value={it.ejercicio} onChange={(e) => actualizarItemFisico(it.id, 'ejercicio', e.target.value)} />
                       <button type="button" className="tn-ico peligro" aria-label={`Quitar ejercicio ${i + 1}`} onClick={() => eliminarItemFisico(it.id)}><Icono nombre="borrar" size={15} /></button>
                     </div>
                     <div className="mcm-ejercicio-datos">

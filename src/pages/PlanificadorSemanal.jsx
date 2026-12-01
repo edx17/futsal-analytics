@@ -17,6 +17,8 @@ import PortadaVideo from '../components/PortadaVideo';
 import { useVistaEnPrueba } from '../ui/vista';
 import MicrocicloModerno from '../ui/pantallas/MicrocicloModerno';
 import MicrocicloModales from '../ui/pantallas/MicrocicloModales';
+import { useEjerciciosFisicos } from '../utils/useEjerciciosFisicos';
+import { rutinaASesion, sesionARutina } from '../utils/rutinaFisica';
 
 // =======================================================
 // UTILIDADES PARA TAREAS FÍSICAS Y CÁLCULOS
@@ -919,6 +921,35 @@ const PlanificadorSemanal = () => {
     setNuevaSesion(prev => ({ ...prev, detalle_fisico: (prev.detalle_fisico || []).filter(it => it.id !== id) }));
   };
 
+  /* Rutinas del Creador físico dentro del bloque físico de la sesión:
+     cargar una guardada o guardar este bloque para reusarlo. */
+  const { rutinas: rutinasFisicas, nombres: ejerciciosUsados, recargar: recargarFisicos } = useEjerciciosFisicos(localStorage.getItem('club_id') || perfil?.club_id || null);
+  const cargarRutinaEnSesion = (t) => {
+    setNuevaSesion(prev => ({
+      ...prev,
+      bloque_fisico: true,
+      detalle_fisico: [...(prev.detalle_fisico || []).filter(it => String(it.ejercicio || '').trim()), ...rutinaASesion(t.editor_data)],
+      duracion_fisico: prev.duracion_fisico || t.duracion_estimada || '',
+    }));
+    showToast(`Rutina "${t.titulo}" sumada al bloque físico.`, 'success');
+  };
+  const guardarBloqueComoRutina = async (nombre) => {
+    const rutina = sesionARutina(nuevaSesion.detalle_fisico || []);
+    if (!rutina.bloques.length) { showToast('El bloque físico no tiene ejercicios con nombre.', 'warning'); return false; }
+    const club_id = localStorage.getItem('club_id') || perfil?.club_id;
+    if (!club_id) { showToast('No hay un club elegido.', 'error'); return false; }
+    const { error } = await supabase.from('tareas').insert([{
+      club_id, titulo: nombre, categoria_recomendada: nuevaSesion.categoria_equipo || 'Todas', espacio: 'Gimnasio', url_grafico: null,
+      editor_data: rutina, categoria_ejercicio: 'Físico', fase_juego: 'Fuerza / Prevención',
+      duracion_estimada: parseInt(nuevaSesion.duracion_fisico, 10) || 0, intensidad_rpe: 0, jugadores_involucrados: 'Individual/Grupal',
+      objetivo_principal: nuevaSesion.enfoque_fisico || '', descripcion: '', video_url: '',
+    }]);
+    if (error) { showToast('No se pudo guardar la rutina: ' + error.message, 'error'); return false; }
+    showToast(`Rutina "${nombre}" guardada en el Banco.`, 'success');
+    recargarFisicos();
+    return true;
+  };
+
   const irACreadorYGuardarBorrador = () => {
     const borrador = { ...nuevaSesion, fechaStr: diaSeleccionado.fechaStr, returnTo: window.location.pathname };
     sessionStorage.setItem('borradorSesion', JSON.stringify(borrador));
@@ -1586,6 +1617,7 @@ const PlanificadorSemanal = () => {
           ENFOQUES_FISICOS, agregarItemFisico, actualizarItemFisico, eliminarItemFisico, tareasOrdenadas, tiempoTotalSesion, tareaArrastrada, setTareaArrastrada,
           soltarSobreTarea, cambiarPosicionTarea, moverTarea, toggleTarea, irACreadorYGuardarBorrador, filtrosTarea, setFiltrosTarea, soloRecomendadas, setSoloRecomendadas,
           tareasFiltradas, tareaSeleccionadaDetalle, setTareaSeleccionadaDetalle, guardarSesion, getIconoTarea, ResumenFisico, RenderRutinaFisica, ReproductorLoop, esMovil,
+          rutinasFisicas, ejerciciosUsados, cargarRutinaEnSesion, guardarBloqueComoRutina,
         }} />
       )}
 
