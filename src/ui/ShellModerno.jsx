@@ -9,8 +9,10 @@ import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
 import { menuPara, seccionesPara, buscarSecciones, esActiva, INICIO, RUTAS_CON_CATEGORIA } from './navegacion';
 import { cambiarInterfaz } from './interfaz';
+import { VistaModerna } from './vista';
 import { useRama, useCategoriaElegida } from '../club/useConfigClub';
 import './moderna.css';
+import './pantallas.css';
 
 /* EL ARMAZÓN DE LA INTERFAZ MODERNA: barra lateral, encabezado del club y
  * navegación del celular. Envuelve las mismas rutas de siempre (children).
@@ -363,7 +365,7 @@ export default function ShellModerno({ perfil, permisos, esMovil, esHerramienta,
           {!(esHerramienta && !esMovil) && (
             <Encabezado perfil={perfil} permisos={permisos} clubId={clubId} esMovil={esMovil} onPersonalizar={() => setPersonalizar(true)} />
           )}
-          <main className={`m-contenido${esHerramienta && !esMovil ? ' herramienta' : ''}`}>{children}</main>
+          <main className={`m-contenido${esHerramienta && !esMovil ? ' herramienta' : ''}`}><VistaModerna.Provider value>{children}</VistaModerna.Provider></main>
         </div>
       </div>
 
