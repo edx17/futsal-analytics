@@ -4,10 +4,12 @@ import { variablesTema, TEMA_POR_DEFECTO } from './tema';
 
 /* EL INTERRUPTOR DE LA INTERFAZ MODERNA Y EL TEMA DEL CLUB
  *
- * La interfaz nueva convive con la de siempre: se prende por dispositivo
- * (localStorage 'ui_moderna' = '1') desde el botón que ve el superusuario.
- * Prendida, <html> lleva data-ui="moderna" y las variables del tema del
- * club; apagada, no queda nada (la app se ve exactamente como antes).
+ * La interfaz nueva es la de todos. Sólo el superusuario tiene el botón
+ * para volver a la de siempre en su dispositivo (localStorage
+ * 'ui_moderna' = '0'), para comparar o revisar algo viejo; al resto ese
+ * valor no le cambia nada. Prendida, <html> lleva data-ui="moderna" y las
+ * variables del tema del club; apagada, no queda nada (la app se ve
+ * exactamente como antes).
  *
  * El tema del club (colores, fondo y el tablero de cada rol) vive en
  * clubes.tema y lo ve todo el club; lo cambian el manager y el superusuario
@@ -20,22 +22,24 @@ const CLAVE = 'ui_moderna';
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const escribir = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin storage */ } };
 
-export const interfazModerna = () => leer(CLAVE) === '1';
+/** ¿Este dispositivo ve la interfaz moderna? Para todos sí; el superusuario
+    puede haberla apagado para él. */
+export const interfazModerna = (esSuperUser = false) => !esSuperUser || leer(CLAVE) !== '0';
 
 export function cambiarInterfaz(moderna) {
-  escribir(CLAVE, moderna ? '1' : null);
+  escribir(CLAVE, moderna ? null : '0');
   window.dispatchEvent(new Event('ui:cambio'));
 }
 
-export function useInterfazModerna() {
-  const [moderna, setModerna] = useState(interfazModerna);
+export function useInterfazModerna(esSuperUser = false) {
+  const [apagada, setApagada] = useState(() => leer(CLAVE) === '0');
   useEffect(() => {
-    const f = () => setModerna(interfazModerna());
+    const f = () => setApagada(leer(CLAVE) === '0');
     window.addEventListener('ui:cambio', f);
     window.addEventListener('storage', f);
     return () => { window.removeEventListener('ui:cambio', f); window.removeEventListener('storage', f); };
   }, []);
-  return moderna;
+  return !esSuperUser || !apagada;
 }
 
 /** Densidad del tablero, preferencia de cada dispositivo: 'comoda' o 'compacta'. */
