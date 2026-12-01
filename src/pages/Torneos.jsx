@@ -19,6 +19,10 @@ import PlacaTabla from '../placas/PlacaTabla';
 import PlacaCampana from '../placas/PlacaCampana';
 import { datosDelClub } from '../placas/club';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import { TorneosCabecera, TablaPosicionesModerna } from '../ui/pantallas/TorneosModerno';
+import { LlaveModerna, FixtureModerno, ReporteModerno, CompararModerno, MiEquipoModerno } from '../ui/pantallas/TorneosSolapas';
+import TorneosModales from '../ui/pantallas/TorneosModales';
 import { useEsMovil } from '../utils/useEsMovil';
 
 /* Cuadros por fila en la tira de ESTADO DE FORMA. */
@@ -1422,6 +1426,8 @@ function Torneos() {
     return data;
   }, [fixture, compEq1, compEq2, compMetrica, miClubGlobal]);
 
+  const moderna = useVistaModerna();
+
   if (!clubId) return <div style={{ textAlign: 'center', marginTop: '50px', color: '#ef4444' }}>Debes configurar tu club.</div>;
 
   const valPos = (e, g, l, v) => modoTabla === 'local' ? e[l] : (modoTabla === 'visitante' ? e[v] : e[g]);
@@ -1439,9 +1445,43 @@ function Torneos() {
     { k: 'forma', t: 'ÚLT. 5', g: 'main', r: e => { const rc = valPos(e, 'rachaGeneral', 'rachaLocal', 'rachaVisita') || []; return <span style={{ display: 'inline-flex', gap: 3 }}>{rc.slice(-5).map((r, i) => { let col = 'var(--text-dim)'; if (r === 'V') col = '#00ff88'; if (r === 'D') col = '#ef4444'; return <span key={i} style={{ width: 8, height: 8, borderRadius: '50%', background: col }} />; })}</span>; } },
   ];
 
+  /* Lo que necesitan las solapas y las ventanas de la interfaz moderna. */
+  const vSolapas = moderna ? {
+    rondasLlave, miClubGlobal, actualizarPenales, golDe, escribirGol, guardarGoles, guardadoGoles,
+    soloMiEquipo, setSoloMiEquipo, cantidadMisPartidos, filtroJornada, setFiltroJornada, jornadasUnicas, filtroEquipo, setFiltroEquipo, equiposUnicos, fixtureFiltrado,
+    hayRuedas, ruedaDe, abrirEdicionVideo, partidoEditando, setPartidoEditando, abrirReprogramar, videoEditando, setVideoEditando, videoUrlTemp, setVideoUrlTemp,
+    guardarVideoFixture, guardandoVideo, formReprogramar, setFormReprogramar, guardarReprogramar, guardandoReprogramar, irATrackear, actualizarResultado, eliminarPartido, navigate,
+    reporteLiga, proximoRival, proyeccion, compEq1, setCompEq1, compEq2, setCompEq2, compMetrica, setCompMetrica, chartDataComparativa,
+    modoComparar, setModoComparar, rivalComparar, setRivalComparar, equiposDelTorneo, comparacion, filas: FILAS_COMPARACION, miEquipo,
+  } : null;
+  const vModales = moderna ? {
+    torneoActivo, categoriasUnicas, rivales, miClubGlobal, ID_MI_CLUB,
+    mostrarModalRuedas, setMostrarModalRuedas, formRuedas, setFormRuedas, jornadasOrdenadas, handleGuardarRuedas,
+    mostrarModalTorneo, setMostrarModalTorneo, formTorneo, setFormTorneo, handleGuardarTorneo,
+    mostrarModalFixture, setMostrarModalFixture, formFixture, setFormFixture, handleGuardarFixture, setAvisosImport, avisosImport, setMostrarModalImportar,
+    agregarPartidoMultiple, removerPartidoMultiple, actualizarPartidoMultiple,
+    mostrarModalImportar, textoPegado, setTextoPegado, importarFechasPegadas,
+    mostrarSync, setMostrarSync, ligaCompetencias, ligaElegida, setLigaElegida, traerDeLiga, trayendoLiga, syncArchivo, leerArchivoSync,
+    syncSinResolverOriginal, syncResueltos, setSyncResueltos, syncPlan, syncItems, syncGruposOff, syncElegidos, alternarGrupoSync, alternarItemSync, aplicarSync, sincronizando,
+  } : null;
+
   return (
-    <div style={{ paddingBottom: '80px', maxWidth: '1000px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
-      
+    <div style={{ paddingBottom: '80px', maxWidth: moderna ? 'none' : '1000px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
+
+      {/* Interfaz moderna: cabecera, resumen y solapas nuevas (ui/pantallas/TorneosModerno). */}
+      {moderna && (
+        <TorneosCabecera v={{
+          categoriasUnicas, filtroCategoria, setFiltroCategoria, torneosFiltrados, torneoActivo,
+          elegirTorneo: (id) => setTorneoActivo(torneos.find(t => String(t.id) === String(id))),
+          hayRuedas, filtroRueda, setFiltroRueda, abrirModalRuedas, nuevoTorneo: () => setMostrarModalTorneo(true),
+          ptsTotales, stats, eficacia, vallasInvictas, resumenRacha, ventanaRacha, setVentanaRacha, mejorRacha: calcularMejorRacha(racha),
+          chartDataLocalia, chartDataEvolucion, esCopa, tab: tabMisTorneos, setTab: setTabMisTorneos,
+          hayTabla: tablaPosiciones.length > 0, hayCampana: !!datosPlacaCampana, abrirPlaca: setPlacaAbierta, abrirSync,
+          agregarFecha: () => setMostrarModalFixture(true),
+        }} />
+      )}
+
+      {!moderna && (<>
       <div style={{ display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '30px' }}>
         <div style={{ fontSize: '2.5rem' }}><Icono nombre="trofeo" size="1.2em" relleno="propio" /></div>
         <div className="stat-label" style={{ color: 'var(--accent)', fontSize: '1.2rem' }}>GESTOR DE COMPETICIÓN</div>
@@ -1494,6 +1534,7 @@ function Torneos() {
           <button onClick={() => setMostrarModalTorneo(true)} className="btn-secondary" style={{ padding: '10px 20px', fontSize: '0.8rem', fontWeight: 800 }}>+ NUEVO TORNEO</button>
         </div>
       </div>
+      </>)}
 
       {torneoActivo ? (
         <>
@@ -1507,6 +1548,7 @@ function Torneos() {
             </div>
           )}
 
+          {!moderna && (<>
           <div className="bento-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100px, 100%), 1fr))', gap: '15px', marginBottom: '20px', textAlign: 'center' }}>
             <div><div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--accent)' }}>{ptsTotales}</div><div className="stat-label" style={{ fontSize: '0.65rem' }}>PUNTOS</div></div>
             <div><div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text)' }}>{stats.pj}</div><div className="stat-label" style={{ fontSize: '0.65rem' }}>JUGADOS</div></div>
@@ -1631,7 +1673,10 @@ function Torneos() {
             </div>
           </div>
 
-          <div className="bento-card">
+          </>)}
+
+          <div className={moderna ? 'tn-contenido' : 'bento-card'}>
+            {!moderna && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', background: 'var(--bg)', padding: '5px', borderRadius: '8px', border: '1px solid var(--border)' }}>
                   <button 
@@ -1690,9 +1735,17 @@ function Torneos() {
                 </button>
               </div>
             </div>
+            )}
+
+            {/* Interfaz moderna: una vista por solapa (ui/pantallas/TorneosSolapas). */}
+            {moderna && tabMisTorneos === 'posiciones' && esCopa && <LlaveModerna v={vSolapas} />}
+            {moderna && tabMisTorneos === 'fixture' && <FixtureModerno v={vSolapas} />}
+            {moderna && tabMisTorneos === 'reporte' && <ReporteModerno v={vSolapas} />}
+            {moderna && tabMisTorneos === 'comparar' && <CompararModerno v={vSolapas} />}
+            {moderna && tabMisTorneos === 'miequipo' && <MiEquipoModerno v={vSolapas} />}
 
             {/* 🏆 TAB: LLAVE (COPA) */}
-            {tabMisTorneos === 'posiciones' && esCopa && (
+            {!moderna && tabMisTorneos === 'posiciones' && esCopa && (
               <div style={{ animation: 'fadeIn 0.3s' }}>
                 <div style={{ marginBottom: '15px' }}>
                   <span className="stat-label" style={{ color: 'var(--accent)' }}><Icono nombre="trofeo" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />CUADRO DE LA COPA</span>
@@ -1763,7 +1816,10 @@ function Torneos() {
             )}
 
             {/* 🏆 TAB: POSICIONES */}
-            {tabMisTorneos === 'posiciones' && !esCopa && (
+            {tabMisTorneos === 'posiciones' && !esCopa && moderna && (
+              <TablaPosicionesModerna tabla={tablaPosiciones} modo={modoTabla} setModo={setModoTabla} miClub={miClubGlobal} />
+            )}
+            {tabMisTorneos === 'posiciones' && !esCopa && !moderna && (
               <div style={{ overflowX: 'auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                   <div style={{ display: 'flex', gap: '10px' }}>
@@ -1872,7 +1928,7 @@ function Torneos() {
             )}
 
             {/* 📅 TAB: FIXTURE */}
-            {tabMisTorneos === 'fixture' && (
+            {!moderna && tabMisTorneos === 'fixture' && (
               <>
                 <div style={{ display: 'flex', gap: '15px', marginBottom: '20px', background: 'var(--panel)', padding: '15px', borderRadius: '8px', border: '1px solid var(--border)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
                   <div style={{ flex: '0 0 auto' }}>
@@ -2118,7 +2174,7 @@ function Torneos() {
             )}
 
             {/* 📈 TAB: REPORTE DE LA LIGA */}
-            {tabMisTorneos === 'reporte' && (
+            {!moderna && tabMisTorneos === 'reporte' && (
               !reporteLiga ? (
                  <p style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '30px' }}>No hay suficientes datos procesados para generar el reporte premium. Asegurate de tener partidos finalizados.</p>
               ) : (
@@ -2383,7 +2439,7 @@ function Torneos() {
             )}
 
             {/* ═══════════ SOLAPA: COMPARAR ═══════════ */}
-            {tabMisTorneos === 'comparar' && (
+            {!moderna && tabMisTorneos === 'comparar' && (
               <div style={{ animation: 'fadeIn 0.3s' }}>
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '20px' }}>
                   {[['ruedas', '1ª vs 2ª RUEDA'], ['equipos', 'MI EQUIPO vs OTRO']].map(([id, txt]) => (
@@ -2498,7 +2554,7 @@ function Torneos() {
             )}
 
             {/* ═══════════ SOLAPA: MI EQUIPO ═══════════ */}
-            {tabMisTorneos === 'miequipo' && (
+            {!moderna && tabMisTorneos === 'miequipo' && (
               <div style={{ animation: 'fadeIn 0.3s' }}>
                 {!miEquipo ? (
                   <div className="bento-card" style={{ textAlign: 'center', color: 'var(--text-dim)' }}>
@@ -2600,10 +2656,14 @@ function Torneos() {
           </div>
         </>
       ) : (
-        <div style={{ textAlign: 'center', padding: '50px', color: 'var(--text-dim)' }}>Creá tu primer torneo para empezar.</div>
+        moderna
+          ? <div className="m-card"><div className="mb-vacio"><Icono nombre="trofeo" size={16} />Creá tu primer torneo para empezar.</div></div>
+          : <div style={{ textAlign: 'center', padding: '50px', color: 'var(--text-dim)' }}>Creá tu primer torneo para empezar.</div>
       )}
 
       {/* --- MODALES --- */}
+      {moderna && <TorneosModales v={vModales} />}
+      {!moderna && (<>
       {mostrarModalRuedas && (
         <div className="modal-overlay" onClick={() => setMostrarModalRuedas(false)}>
           <div className="bento-card modal-content" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
@@ -2956,6 +3016,7 @@ function Torneos() {
           </div>
         </div>
       )}
+      </>)}
 
       <ModalPlaca
         abierto={placaAbierta === 'tabla'}

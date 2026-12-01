@@ -21,7 +21,7 @@ export const GRUPOS = [
     items: [
       { id: 'nuevo-partido', ruta: '/nuevo-partido', icono: 'nuevoPartido', nombre: 'Nuevo partido' },
       { id: 'continuar-partido', ruta: '/continuar-partido', icono: 'continuarPartido', nombre: 'Continuar partido' },
-      { id: 'analisis-offline', ruta: '/analisis-offline', icono: 'analisisOffline', nombre: 'Análisis offline' },
+      // Análisis offline quedó en desuso: se saca del menú (la ruta sigue existiendo).
     ],
   },
   {

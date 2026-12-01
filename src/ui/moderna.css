@@ -13,7 +13,11 @@ html[data-ui="moderna"] {
   --border: var(--line);
   --text: var(--tx);
   --text-dim: var(--mut);
-  --accent: var(--pt);
+  /* --accent NO toma el color del club: en las pantallas de siempre se usa
+     como "verde = bien / ganado" (forma G-E-P, ratings, invictos…). Con un
+     club rojo, las victorias salían rojas. Queda en el verde de estado, que
+     no cambia con el club; las pantallas nuevas usan --p / --pt. */
+  --accent: var(--okt);
   --hover: var(--s2);
   --m-radio: 20px;
   --m-radio-chico: 14px;

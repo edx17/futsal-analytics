@@ -344,10 +344,11 @@ useEffect(() => {
     });
   };
 
-  /* INTERFAZ MODERNA (detrás del interruptor; ver src/ui/interfaz.js). Sólo
-     en las pantallas del staff con la barra: login, kiosco, toma de datos y
-     juegos con Gmail siguen como siempre. */
-  const moderna = useInterfazModerna();
+  /* INTERFAZ MODERNA: la de todos (ver src/ui/interfaz.js); el superusuario
+     puede volver a la de siempre en su dispositivo. Sólo en las pantallas
+     con la barra: login, kiosco, toma de datos y juegos con Gmail siguen
+     como siempre. */
+  const moderna = useInterfazModerna(permisos.esSuperUser);
   const rutaSinBarra = ['/', '/login', '/registro', '/toma-datos', '/kiosco'].includes(location.pathname)
     || location.pathname.startsWith('/kiosco/') || location.pathname.startsWith('/unirse/');
   const conBarra = !!perfil && !rutaSinBarra && String(perfil?.rol || '').toLowerCase() !== 'juego' && localStorage.getItem('kiosco_mode') !== 'true';
@@ -502,7 +503,6 @@ useEffect(() => {
               <>
                 <NavLink to="/nuevo-partido" className={({ isActive }) => isActive ? "nav-item active" : "nav-item"} style={linkStyle}><Icono nombre="nuevoPartido" /> <span>NUEVO PARTIDO</span></NavLink>
                 <NavLink to="/continuar-partido" className={({ isActive }) => isActive ? "nav-item active" : "nav-item"} style={linkStyle}><Icono nombre="continuarPartido" /> <span>CONTINUAR PARTIDO</span></NavLink>
-                <NavLink to="/analisis-offline" className={({ isActive }) => isActive ? "nav-item active" : "nav-item"} style={linkStyle}><Icono nombre="analisisOffline" /> <span>ANÁLISIS OFFLINE</span></NavLink>
               </>
             )}
           </>
@@ -645,12 +645,12 @@ useEffect(() => {
           </>
         )}
 
-        {/* Probar la interfaz moderna (sólo el superusuario, mientras se termina). */}
+        {/* Volver a la interfaz moderna: sólo el superusuario puede haberla apagado. */}
         {permisos.esSuperUser && (
-          <button onClick={() => cambiarInterfaz(true)} className="nav-item" title={isCollapsed ? 'Probar interfaz nueva' : ''}
+          <button onClick={() => cambiarInterfaz(true)} className="nav-item" title={isCollapsed ? 'Volver a la interfaz nueva' : ''}
             style={{ marginTop: 'auto', background: 'transparent', color: 'var(--accent)', border: 'none', borderTop: '1px solid var(--border)', textAlign: 'left', cursor: 'pointer',
               padding: isCollapsed ? '16px 0' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'flex-start', gap: isCollapsed ? '0' : '15px' }}>
-            <Icono nombre="estrella" size={22} /> {!isCollapsed && <span style={{ fontWeight: 'bold' }}>PROBAR INTERFAZ NUEVA</span>}
+            <Icono nombre="estrella" size={22} /> {!isCollapsed && <span style={{ fontWeight: 'bold' }}>VOLVER A LA INTERFAZ NUEVA</span>}
           </button>
         )}
 

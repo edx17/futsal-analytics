@@ -270,7 +270,7 @@ export default function Inicio() {
 
   /* ---- ESTADO BASE ---- */
   const esMovil = useEsMovil();
-  const moderna = useInterfazModerna();
+  const moderna = useInterfazModerna(String(perfil?.rol || '').toLowerCase() === 'superuser');
 
   const rol = (perfil?.rol || 'jugador').toLowerCase();
   const esSuperUser = rol === 'superuser';
