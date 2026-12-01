@@ -14,6 +14,8 @@ import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaCumple from '../placas/PlacaCumple';
 import { datosDelClub } from '../placas/club';
+import { useVistaModerna } from '../ui/vista';
+import AgendaModerno from '../ui/pantallas/AgendaModerno';
 
 /* AGENDA ÚNICA
  *
@@ -186,6 +188,8 @@ export default function Agenda() {
   const visibles = useMemo(() => agenda.filter((e) => !ocultos.has(e.tipo)), [agenda, ocultos]);
   const grupos = useMemo(() => porDia(visibles), [visibles]);
 
+  const moderna = useVistaModerna();
+
   const alternarTipo = (t) => setOcultos((prev) => {
     const s = new Set(prev);
     if (s.has(t)) s.delete(t); else s.add(t);
@@ -199,6 +203,38 @@ export default function Agenda() {
   const p1 = partesDeDia(desde);
   const p2 = partesDeDia(hasta);
   const rotuloVentana = `${p1.dia} ${p1.mes} — ${p2.dia} ${p2.mes}`;
+
+  /* Interfaz moderna: misma lógica, otra vista (ui/pantallas/AgendaModerno). */
+  const placaCumple = (
+      <ModalPlaca abierto={!!cumplePlaca} onCerrar={() => setCumplePlaca(null)}
+        nombreArchivo={`cumple-${cumplePlaca?.meta?.jugadorId || ''}`}>
+        {(formato) => {
+          const j = (raw.jugadores || []).find((x) => String(x.id) === String(cumplePlaca?.meta?.jugadorId));
+          const [, m, d] = String(cumplePlaca?.fecha || '').split('-');
+          return (
+            <PlacaCumple formato={formato} datos={j ? {
+              club: datosDelClub(perfil),
+              jugador: { nombre: j.nombre, apellido: j.apellido, foto: j.foto, dorsal: j.dorsal, categoria: (j.categoria || '').toUpperCase() },
+              anios: cumplePlaca?.meta?.anios || 0,
+              fecha: d && m ? `${d}/${m}` : '',
+            } : null} />
+          );
+        }}
+      </ModalPlaca>
+  );
+  if (moderna) {
+    return (
+      <>
+        <AgendaModerno v={{
+          fallaron, RANGOS, dias, elegirRango: (n) => { setDias(n); setDesplazamiento(0); }, desplazamiento,
+          moverVentana: (n) => setDesplazamiento((d) => d + n), volverAHoy: () => setDesplazamiento(0), rotuloVentana,
+          categorias, categoria, setCategoria, TIPOS, ORDEN_TIPOS, conteo, ocultos, alternarTipo,
+          grupos, agenda, hoy, partesDeDia, rotuloRelativo, irA: navigate, abrirPlaca: setCumplePlaca,
+        }} />
+        {placaCumple}
+      </>
+    );
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.3s' }}>
@@ -347,21 +383,7 @@ export default function Agenda() {
         })
       )}
 
-      <ModalPlaca abierto={!!cumplePlaca} onCerrar={() => setCumplePlaca(null)}
-        nombreArchivo={`cumple-${cumplePlaca?.meta?.jugadorId || ''}`}>
-        {(formato) => {
-          const j = (raw.jugadores || []).find((x) => String(x.id) === String(cumplePlaca?.meta?.jugadorId));
-          const [, m, d] = String(cumplePlaca?.fecha || '').split('-');
-          return (
-            <PlacaCumple formato={formato} datos={j ? {
-              club: datosDelClub(perfil),
-              jugador: { nombre: j.nombre, apellido: j.apellido, foto: j.foto, dorsal: j.dorsal, categoria: (j.categoria || '').toUpperCase() },
-              anios: cumplePlaca?.meta?.anios || 0,
-              fecha: d && m ? `${d}/${m}` : '',
-            } : null} />
-          );
-        }}
-      </ModalPlaca>
+      {placaCumple}
     </div>
   );
 }

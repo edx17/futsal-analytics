@@ -137,3 +137,47 @@
 .cp-vacio > div { flex: 1 1 240px; } .cp-vacio strong { font: 700 17px var(--m-display); } .cp-vacio p { margin: 4px 0 0; color: var(--mut); font: 500 14px var(--m-fuente); }
 .cp .mb-pastilla .m-vivo { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
 @media (max-width: 599px) { .cp-cruce { flex-direction: column; align-items: flex-start; gap: 4px; } .cp-cruce .m-hero-vs { padding-left: 50px; } }
+
+/* ── agenda ────────────────────────────────────────────────────────────── */
+.ag-bajada { margin: 8px 0 0; color: var(--mut); font: 500 15px var(--m-fuente); }
+.ag-controles { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.ag-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.ag-ventana { display: flex; align-items: center; gap: 8px; }
+.ag-ventana > span { min-width: 130px; text-align: center; font: 700 15px var(--m-display); color: var(--tx); }
+.ag-cat { min-height: 44px; max-width: 240px; }
+.ag-tipos { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-tipo { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: transparent;
+  color: var(--mut); font: 600 13px var(--m-fuente); cursor: pointer; }
+.ag-tipo b { font: 700 12px var(--m-display); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--s2); display: inline-flex; align-items: center; justify-content: center; color: var(--tx); }
+.ag-tipo svg { color: var(--tipo); }
+.ag-tipo[aria-pressed="true"] { border-color: var(--tipo); color: var(--tx); background: color-mix(in srgb, var(--tipo) 10%, transparent); }
+.ag-tipo[aria-pressed="false"] { opacity: .55; }
+.ag-tipo:focus-visible, .ag-evento-btn:focus-visible { outline: 2px solid var(--pt); outline-offset: 2px; }
+.ag-dias { display: flex; flex-direction: column; gap: 10px; }
+.ag-dia { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 14px 16px; border-radius: var(--m-radio); background: var(--s1); border: 1px solid var(--line); }
+.ag-dia.hoy { border-color: var(--p); box-shadow: inset 4px 0 0 var(--p); }
+.ag-fecha { display: flex; align-items: center; gap: 10px; align-self: start; flex-wrap: wrap; }
+.ag-fecha .m-numero { font-size: 40px; color: var(--tx); width: 52px; }
+.ag-dia.hoy .ag-fecha .m-numero { color: var(--pt); }
+.ag-fecha-txt { display: flex; flex-direction: column; } .ag-fecha-txt strong { font: 700 15px var(--m-fuente); } .ag-fecha-txt small { font: 500 12px var(--m-fuente); color: var(--mut); text-transform: capitalize; }
+.ag-eventos { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ag-evento { display: flex; align-items: center; gap: 8px; }
+.ag-evento-btn { flex: 1; min-width: 0; display: grid; grid-template-columns: 36px 54px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--m-radio-chico);
+  background: var(--s2); border: 1px solid transparent; border-left: 3px solid var(--tipo); color: var(--tx); cursor: pointer; text-align: left; font: inherit; }
+.ag-evento-btn:hover { border-color: var(--line); border-left-color: var(--tipo); }
+.ag-ico { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--tipo); background: color-mix(in srgb, var(--tipo) 14%, transparent); }
+.ag-hora { font-size: 15px; color: var(--mut); }
+.ag-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ag-txt strong { font: 600 14px var(--m-fuente); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-txt small { font: 500 12px var(--m-fuente); color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-placa { min-height: 40px; flex: 0 0 auto; }
+@media (max-width: 699px) {
+  .ag-dia { grid-template-columns: 1fr; gap: 10px; padding: 12px; }
+  .ag-fecha .m-numero { font-size: 30px; width: auto; }
+  .ag-evento-btn { grid-template-columns: 36px minmax(0, 1fr); row-gap: 4px; }
+  .ag-hora { grid-column: 2; grid-row: 1; font-size: 13px; }
+  .ag-txt { grid-column: 2; grid-row: 2; }
+  .ag-evento-btn > .mb-pastilla { grid-column: 2; justify-self: start; }
+  .ag-ico { grid-row: 1 / span 2; }
+  .ag-evento { flex-wrap: wrap; } .ag-placa { width: 100%; }
+}
