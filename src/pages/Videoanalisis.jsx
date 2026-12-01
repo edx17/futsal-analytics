@@ -8,6 +8,8 @@ import { fetchPaginado } from '../utils/supaPaginado';
 import { Icono } from '../iconos';
 import NotasDe from '../components/notas/NotasDe';
 import { useVincularNotas } from '../utils/anotadorContexto';
+import { useVistaModerna } from '../ui/vista';
+import VideoanalisisModerno from '../ui/pantallas/VideoanalisisModerno';
 
 const MONO = 'JetBrains Mono, monospace';
 const PREROLL_DEFAULT = 8; // segundos de colchón hacia atrás al marcar un clip
@@ -65,6 +67,7 @@ export default function Videoanalisis() {
   const esMovil = useEsMovil();
   const clubId = perfil?.club_id || localStorage.getItem('club_id');
   const esModoJugador = perfil?.rol === 'jugador'; // kiosco: solo ve playlists compartidas
+  const moderna = useVistaModerna();
 
   const [vista, setVista] = useState('lista'); // 'lista' | 'trabajo' | 'explorador'
   const [videos, setVideos] = useState([]);
@@ -587,6 +590,9 @@ export default function Videoanalisis() {
     const handleKeyDown = (e) => {
       // Evitamos disparar los clips si estás tipeando el nombre de una playlist, nota del clip, etc.
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      /* Tecla apretada de más: el teclado repite el evento y cada repetición
+         marcaba un clip nuevo (pasó: 45 clips iguales en el mismo segundo). */
+      if (e.repeat) return;
       
       const num = parseInt(e.key);
       if (!isNaN(num) && num >= 1 && num <= 9) {
@@ -976,12 +982,48 @@ export default function Videoanalisis() {
     }
   };
 
+  const alCargarVideo = () => {
+    setVideoNativoListo(true);
+    if (videoElRef.current?.duration) {
+      supabase.from('video_analisis').update({ duracion_total: videoElRef.current.duration }).eq('id', videoActivo.id).then(() => {});
+    }
+  };
+
   // ══════════════════════════════════════════════════════════════════════
   // VISTA: LISTA DE VIDEOS
   // ══════════════════════════════════════════════════════════════════════
   // Kiosco/jugador: pantalla de solo lectura, nada de tagueo ni configuración.
   if (esModoJugador) {
     return <VideoanalisisJugador clubId={clubId} jugadorId={perfil?.jugador_id} />;
+  }
+
+  if (moderna) {
+    return (
+      <VideoanalisisModerno v={{
+        vista, setVista, videos, cargando, abrirVideo, eliminarVideo, abrirExplorador, abrirModalConfig, setModalNuevo,
+        // explorador
+        etiquetasDisponiblesExplor, filtroEtiquetasExplor, toggleEtiquetaExplor, conteoPorEtiquetaExplor,
+        filtroVideoExplor, setFiltroVideoExplor, videosDisponiblesExplor, filtroCategoriaExplor, setFiltroCategoriaExplor, categoriasExplor,
+        filtroPartidoExplor, setFiltroPartidoExplor, partidosDisponiblesExplor, clipsExplorFiltrados, cargandoExplorador, todosLosClips,
+        seleccionExplor, toggleSeleccionExplor, itemsSeleccionExplor, setSeleccionExplor, moverSeleccionExplor,
+        reproducirColaExplorador, nombreNuevaPlaylist, setNombreNuevaPlaylist, guardarPlaylist, guardandoPlaylist,
+        playlistsGuardadas, cargarPlaylist, abrirModalCompartir, eliminarPlaylist,
+        // mesa de trabajo
+        videoActivo, volverALista, modoCine, setModoCine, videoWrapRef, videoElRef, srcActual, alCargarVideo, setErrorReproduccion,
+        errorReproduccion, listoActual, clipActivo, enPantallaCompleta, togglePantallaCompleta, tiempoActual, preroll, setPreroll,
+        presets, presetActivoId, cambiarPreset, etiquetas, conteoPorEtiqueta, marcarClip, clips, clipsFiltrados, seleccionados,
+        reproducirSeleccion, categorias, filtroCategoria, setFiltroCategoria, reproduciendoClipId, toggleSeleccion, editarEtiqueta,
+        eliminarClip, ajustarClip, cambiarNotaLocal, editarNota, reproducirCola, moverClip, tiempoVideo, irAMinuto,
+        // ventanas
+        modalNuevo, cerrarModalNuevo, tabFuente, setTabFuente, setErrorForm, formUrl, setFormUrl, setArchivoElegido, archivoElegido, fmtMB,
+        formTitulo, setFormTitulo, formPartido, setFormPartido, partidos, formCategoria, setFormCategoria, categoriasPartidos,
+        partidoConVideo, usarVideoDelPartido, errorForm, guardandoVideo, crearVideoYoutube, crearVideoSubido, crearVideoDrive,
+        modalConfig, setModalConfig, agregarPreset, presetsEdit, presetIdEdit, setPresetIdEdit, eliminarPresetEdit, presetEnEdicion, renombrarPresetEdit,
+        actualizarEtiquetaEdit, eliminarEtiquetaEdit, agregarEtiquetaEdit, prerollEdit, setPrerollEdit, guardarConfig, guardandoConfig,
+        modalCompartir, setModalCompartir, categoriasClub, catsCompartirEdit, toggleCatCompartir, busquedaJugCompartir, setBusquedaJugCompartir,
+        jugadoresFiltradosCompartir, toggleJugCompartir, jugsCompartirEdit, jugadoresClub, guardarCompartir, guardandoCompartir,
+      }} />
+    );
   }
 
   if (vista === 'lista') {
@@ -1522,12 +1564,7 @@ export default function Videoanalisis() {
                   src={srcActual}
                   controls
                   playsInline
-                  onLoadedMetadata={() => {
-                    setVideoNativoListo(true);
-                    if (videoElRef.current?.duration) {
-                      supabase.from('video_analisis').update({ duracion_total: videoElRef.current.duration }).eq('id', videoActivo.id).then(() => {});
-                    }
-                  }}
+                  onLoadedMetadata={alCargarVideo}
                   onError={() => setErrorReproduccion(true)}
                   style={{ width: '100%', height: '100%', background: 'var(--bg)' }}
                 />
