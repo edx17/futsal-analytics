@@ -21,6 +21,8 @@ import PlacaProximo from '../placas/PlacaProximo';
 import { datosDelClub } from '../placas/club';
 import { useVistaModerna } from '../ui/vista';
 import CitacionModerno from '../ui/pantallas/CitacionModerno';
+import { acumulacionActual, sancionesPendientes, fechasPendientesDe } from '../analytics/disciplina';
+import { useReglasDisciplina } from '../utils/reglasDisciplina';
 
 /* ══════════════════════════════════════════════════════════════════════════
    CITACIÓN AL PRÓXIMO PARTIDO
@@ -38,7 +40,6 @@ const enRojoWell = (w) =>
   Number(w.fatiga ?? 3) >= 4 || Number(w.dolor_muscular ?? 3) >= 4 ||
   Number(w.estres ?? 3) >= 4 || Number(w.sueno ?? 3) <= 2;
 
-const UMBRAL_AMARILLAS = 5;   // cada 5 amarillas, una fecha (igual que Disciplina)
 const PARTIDOS_PARA_RATING = 8;
 const SEMANAS_PRESENTISMO = 6;
 
@@ -118,7 +119,8 @@ function Citacion() {
   const [jugadores, setJugadores] = useState([]);
   const [asistencias, setAsistencias] = useState([]);
   const [sanciones, setSanciones] = useState([]);
-  const [amarillasPorJugador, setAmarillasPorJugador] = useState({});
+  const reglasDisc = useReglasDisciplina(clubId);   // corte de amarillas y reinicios del club
+  const [tarjetasAnio, setTarjetasAnio] = useState([]);   // amarillas del año de esta categoría, con su fecha
   const [wellnessHoy, setWellnessHoy] = useState([]);
   const [lesiones, setLesiones] = useState([]);
   const [ratings, setRatings] = useState({});
@@ -287,7 +289,7 @@ function Citacion() {
         if (ids.length === 0) {
           if (!cancelado) {
             setRatings({});
-            setAmarillasPorJugador({});
+            setTarjetasAnio([]);
             setDiagRating({ partidos: 0, conDatos: 0 });
           }
           return;
@@ -302,18 +304,17 @@ function Citacion() {
         /* Amarillas del año para la suspensión por acumulación. Consulta
            aparte y acotada: sólo las tarjetas, no todos los eventos del año. */
         const { data: partidosAnio } = await supabase.from('partidos')
-          .select('id').eq('club_id', clubId).eq('categoria', partido.categoria)
+          .select('id, fecha').eq('club_id', clubId).eq('categoria', partido.categoria)
           .gte('fecha', `${anio}-01-01`).in('estado', ['Finalizado', 'Jugado']);
-        const idsAnio = (partidosAnio || []).map(p => p.id);
-        let amarillas = {};
+        const fechaDe = new Map((partidosAnio || []).map(p => [p.id, p.fecha]));
+        const idsAnio = [...fechaDe.keys()];
+        let amarillas = [];
         if (idsAnio.length) {
           const tarjetas = await traerPaginado(() => supabase.from('eventos')
-            .select('id_jugador').in('id_partido', idsAnio).eq('accion', 'Tarjeta Amarilla'));
-          tarjetas.forEach(t => {
-            if (t.id_jugador == null) return;
-            const k = String(t.id_jugador);
-            amarillas[k] = (amarillas[k] || 0) + 1;
-          });
+            .select('id_jugador, id_partido').in('id_partido', idsAnio).eq('accion', 'Tarjeta Amarilla'));
+          amarillas = tarjetas.filter(t => t.id_jugador != null).map(t => ({
+            jugadorId: t.id_jugador, categoria: partido.categoria, fecha: fechaDe.get(t.id_partido), accion: 'Tarjeta Amarilla',
+          }));
         }
 
         const porPartido = {};
@@ -344,7 +345,7 @@ function Citacion() {
 
         if (!cancelado) {
           setRatings(acumulado);
-          setAmarillasPorJugador(amarillas);
+          setTarjetasAnio(amarillas);
           /* Para poder decir POR QUÉ no hay ratings, en vez de un "sin
              partidos analizados" que no distingue entre "este jugador no
              jugó" y "no hay un solo partido con datos cargados". */
@@ -411,25 +412,18 @@ function Citacion() {
        se puede tildar a mano: el técnico sabe cosas que la base no. */
     const bloqueos = {};
     const avisos = {};
-    const fechasPendientes = {};
-    const acumulacionesCumplidas = {};
-    sanciones.forEach(s => {
-      const k = String(s.jugador_id);
-      if (s.tipo === 'acumulacion') {
-        acumulacionesCumplidas[k] = (acumulacionesCumplidas[k] || 0) + 1;
-        return;
-      }
-      const total = (s.fechas_tribunal || 0) + (s.fechas_internas || 0);
-      fechasPendientes[k] = (fechasPendientes[k] || 0) + Math.max(0, total - (s.fechas_cumplidas || 0));
-    });
-    Object.entries(fechasPendientes).forEach(([k, f]) => {
+    /* La misma cuenta que Disciplina, el Inicio y el kiosco
+       (analytics/disciplina.js): rojas, internas y arrastres de esta
+       categoría, y las amarillas del período vigente con el corte del club.
+       Antes se contaban las bajas de acumulación de cualquier año y de
+       cualquier categoría, y en enero tapaban suspensiones nuevas. */
+    const pendSanc = sancionesPendientes(sanciones);
+    new Set(pendSanc.map(p => String(p.jugadorId))).forEach(k => {
+      const f = fechasPendientesDe(pendSanc, k, partido?.categoria || null);
       if (f > 0) bloqueos[k] = `Suspendido: ${f} fecha${f > 1 ? 's' : ''} pendiente${f > 1 ? 's' : ''}`;
     });
-    Object.entries(amarillasPorJugador).forEach(([k, n]) => {
-      const ganadas = Math.floor(n / UMBRAL_AMARILLAS);
-      const pendientes = Math.max(0, ganadas - (acumulacionesCumplidas[k] || 0));
-      if (pendientes > 0) bloqueos[k] = `Suspendido por ${n} amarillas`;
-    });
+    acumulacionActual({ tarjetas: tarjetasAnio, sanciones, reinicios: reglasDisc.reinicios, umbral: reglasDisc.umbral, hoy: new Date() })
+      .forEach(f => { if (f.pendientes > 0) bloqueos[String(f.jugadorId)] = `Suspendido por ${f.amarillas} amarillas`; });
 
     /* Lesionados: bloqueo duro en la sugerencia, igual que un suspendido. El
        CT lo puede tildar igual si sabe algo que la base no sabe. Se evalúa a
@@ -465,7 +459,7 @@ function Citacion() {
     const { sugeridos } = sugerirConvocatoria({ ...comun, jugadores: jugadoresPropios });
 
     return { evaluados, sugeridos };
-  }, [jugadoresVisibles, jugadoresPropios, asistencias, sanciones, amarillasPorJugador, wellnessHoy, ratings, lesiones, partido?.competicion, partido?.fecha]);
+  }, [jugadoresVisibles, jugadoresPropios, asistencias, sanciones, tarjetasAnio, reglasDisc.reinicios, reglasDisc.umbral, wellnessHoy, ratings, lesiones, partido?.competicion, partido?.fecha]);
 
   /* ── 5. MENSAJE ───────────────────────────────────────────────────────── */
   /* Del plantel completo y no de la lista visible: si el técnico tilda a dos

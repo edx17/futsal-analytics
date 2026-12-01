@@ -11,8 +11,9 @@
  */
 import { esPartidoPropio, deducirMiClub, normalizarNombre } from '../utils/partidosPropios.js';
 import { calcularTabla, ES_JUGADO } from '../utils/analisisTorneo.js';
+import { UMBRAL_DEFAULT, normalizarUmbral, estadoJugador, dia as diaISO } from './disciplina.js';
 
-export const UMBRAL_AMARILLAS = 5;
+export const UMBRAL_AMARILLAS = UMBRAL_DEFAULT;
 
 const soloDia = (f) => String(f || '').slice(0, 10);
 
@@ -23,43 +24,27 @@ const soloDia = (f) => String(f || '').slice(0, 10);
 /**
  * Tarjetas de la temporada y sanciones → cómo está el jugador.
  *
- * Las amarillas se cuentan por categoría (un jugador que juega en dos
- * categorías acumula por separado). Cada 5 se gana una fecha; las fechas ya
- * cumplidas por acumulación están en disciplina_sanciones con tipo
- * 'acumulacion'. Las rojas y las sanciones internas suman fechas aparte.
+ * La cuenta es la de analytics/disciplina.js, la misma que ve el staff en
+ * Disciplina, el Inicio y la Citación: por categoría, dentro del período
+ * vigente (desde el 1° de enero o el último reinicio del staff), con el
+ * corte que eligió el club. Las rojas, las internas y los arrastres suman
+ * fechas aparte.
  */
-export function disciplinaDe(tarjetas = [], sanciones = [], umbral = UMBRAL_AMARILLAS) {
-  const porCat = new Map();
-  const cat = (c) => {
-    const k = c || 'Sin categoría';
-    if (!porCat.has(k)) porCat.set(k, { categoria: k, amarillas: 0, rojas: 0, cumplidas: 0 });
-    return porCat.get(k);
-  };
+export function disciplinaDe(tarjetas = [], sanciones = [], umbral = UMBRAL_AMARILLAS, { reinicios = [], hoy = new Date() } = {}) {
+  const u = normalizarUmbral(umbral);
+  const hoyISO = diaISO(hoy);
+  /* Una tarjeta sin fecha se toma como de hoy (cae en el período vigente). */
+  const conFecha = (tarjetas || []).map((t) => ({ ...t, fecha: diaISO(t.fecha) || hoyISO }));
+  const { filas, fechasPendientes } = estadoJugador({ jugadorId: 'yo', tarjetas: conFecha, sanciones, reinicios, umbral: u, hoy: hoyISO });
 
-  (tarjetas || []).forEach((t) => {
-    if (t.accion === 'Tarjeta Amarilla') cat(t.categoria).amarillas++;
-    else if (t.accion === 'Tarjeta Roja') cat(t.categoria).rojas++;
-  });
-
-  let fechasPendientes = 0;
-  (sanciones || []).forEach((s) => {
-    if (s.tipo === 'acumulacion') {
-      cat(s.categoria).cumplidas++;
-      return;
-    }
-    const total = (Number(s.fechas_tribunal) || 0) + (Number(s.fechas_internas) || 0);
-    fechasPendientes += Math.max(0, total - (Number(s.fechas_cumplidas) || 0));
-  });
-
-  const categorias = [...porCat.values()].map((c) => {
-    const ganadas = Math.floor(c.amarillas / umbral);
-    const pendientes = Math.max(0, ganadas - c.cumplidas);
-    const resto = c.amarillas % umbral;
+  const rojasPorCat = new Map();
+  conFecha.forEach((t) => { if (t.accion === 'Tarjeta Roja') { const c = t.categoria || 'Sin categoría'; rojasPorCat.set(c, (rojasPorCat.get(c) || 0) + 1); } });
+  const cats = new Set([...filas.map((f) => f.categoria), ...rojasPorCat.keys()]);
+  const categorias = [...cats].map((c) => {
+    const f = filas.find((x) => x.categoria === c) || { amarillas: 0, cumplidas: 0, pendientes: 0, resto: 0, faltan: u, alBorde: false };
     return {
-      ...c,
-      suspendido: pendientes > 0,
-      alBorde: pendientes === 0 && resto === umbral - 1,
-      faltanParaSuspension: umbral - resto,
+      categoria: c, amarillas: f.amarillas, rojas: rojasPorCat.get(c) || 0, cumplidas: f.cumplidas,
+      suspendido: f.pendientes > 0, alBorde: f.alBorde, faltanParaSuspension: f.faltan,
     };
   });
 
@@ -72,7 +57,7 @@ export function disciplinaDe(tarjetas = [], sanciones = [], umbral = UMBRAL_AMAR
   if (suspendido) estado = 'suspendido';
   else if (alBorde) estado = 'alBorde';
 
-  return { amarillas, rojas, fechasPendientes, categorias, suspendido, alBorde, estado, umbral };
+  return { amarillas, rojas, fechasPendientes, categorias, suspendido, alBorde, estado, umbral: u };
 }
 
 /* ══════════════════════════════════════════════════════════════════════════

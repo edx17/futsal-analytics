@@ -5,13 +5,20 @@ import { useAuth } from '../context/AuthContext';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { fetchKeyset } from '../utils/supaPaginado';
 import { Icono } from '../iconos';
+import { useReglasDisciplina } from '../utils/reglasDisciplina';
+import { useVistaModerna } from '../ui/vista';
+import DisciplinaModerno from '../ui/pantallas/DisciplinaModerno';
+import {
+  dia, inicioPeriodo, cuentaPeriodo, sancionesPendientes, fechasPendientesDe, porResolver,
+  pendientesAlReiniciar, resolucion, normalizarUmbral, TIPO_ARRASTRE, TIPO_BAJA,
+} from '../analytics/disciplina';
 
 // ============================================================
 // CONFIG
 // ============================================================
-// Umbral de amarillas que gatilla 1 fecha de suspensión en el torneo.
-// (Reglamento típico AFA/ligas: cada 5 amarillas = 1 fecha → 5, 10, 15...)
-const UMBRAL_AMARILLAS_DEFAULT = 5;
+// El corte de amarillas (5 si el club no eligió otro) y los reinicios de la
+// acumulación viven en disciplina_config y disciplina_reinicios; la cuenta,
+// en analytics/disciplina.js (la misma del Inicio, la Citación y el kiosco).
 
 const ACC = {
   AMARILLA: 'Tarjeta Amarilla',
@@ -46,8 +53,6 @@ const temporadaDe = (fecha) => {
   const m = String(fecha).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 };
-// Año de una sanción: por fecha_sancion, con created_at como respaldo (registros viejos sin fecha).
-const sancAnio = (s) => temporadaDe(s?.fecha_sancion) || (s?.created_at ? new Date(s.created_at).getFullYear() : null);
 
 // ============================================================
 // COMPONENTE
@@ -85,7 +90,13 @@ export default function Disciplina() {
   const [fCategoria, setFCategoria] = useState('');
   const [fTorneo, setFTorneo] = useState('');
   const [fTemporada, setFTemporada] = useState(String(new Date().getFullYear())); // '' = Histórico (todas)
-  const [umbral, setUmbral] = useState(UMBRAL_AMARILLAS_DEFAULT);
+  const reglas = useReglasDisciplina(clubId);
+  const umbral = reglas.umbral;
+  const moderna = useVistaModerna();
+  const rolUsuario = (perfil?.rol || '').toLowerCase();
+  const puedeEditar = ['superuser', 'manager', 'admin', 'ct'].includes(rolUsuario);
+  const hoyISO = dia(new Date());
+  const anioActual = Number(hoyISO.slice(0, 4));
 
   const fTemporadaNum = fTemporada === '' ? null : Number(fTemporada);
 
@@ -174,8 +185,12 @@ export default function Disciplina() {
   // Temporadas disponibles (años presentes en los partidos), de la más reciente a la más vieja
   const temporadasDisponibles = useMemo(() => {
     const set = new Set(partidos.map(p => temporadaDe(p.fecha)).filter(Boolean));
+    /* El año en curso está siempre, aunque todavía no tenga partidos: en
+       enero antes se saltaba solo al año anterior y mostraba como vigentes
+       las suspensiones de la temporada que ya terminó. */
+    set.add(anioActual);
     return [...set].sort((a, b) => b - a);
-  }, [partidos]);
+  }, [partidos, anioActual]);
 
   // Si la temporada por defecto (año actual) no tiene datos, caemos a la más reciente disponible.
   // No tocamos la elección del usuario (incluido "Histórico" = '').
@@ -239,6 +254,15 @@ export default function Disciplina() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventos, mapPar, fCategoria, fTorneo, fTemporada]);
 
+  /* Todas las amarillas del club con la categoría y la fecha de su partido
+     (para la cuenta por período), y el día al que se mira: hoy, o el 31/12
+     si se eligió un año que ya terminó. */
+  const tarjetasDisc = useMemo(() => eventos
+    .filter(ev => ev.accion === ACC.AMARILLA && ev.id_jugador)
+    .map(ev => { const p = mapPar.get(ev.id_partido); return { jugadorId: ev.id_jugador, categoria: p?.categoria || 'Sin categoría', fecha: p?.fecha, accion: ev.accion }; }),
+  [eventos, mapPar]);
+  const hoyRef = fTemporadaNum && fTemporadaNum < anioActual ? `${fTemporadaNum}-12-31` : hoyISO;
+
   // ----------------------------------------------------------
   // AGREGADO POR JUGADOR + CATEGORÍA
   // (las amarillas se acumulan por categoría DENTRO de la temporada; la roja es transversal)
@@ -272,37 +296,31 @@ export default function Disciplina() {
       else if (ev.accion === ACC.FALTA || ev.accion === ACC.PENAL_CONTRA) { r.faltas++; }
     });
 
-    // Fechas de roja por jugador, TRANSVERSAL (solo sanciones de roja, NO las de acumulación).
-    // La roja NO resetea por temporada: arrastra hasta cumplirse.
-    const fechasRojaPorJugador = new Map();
-    // Suspensiones de acumulación ya dadas de baja, por jugador+categoría, DENTRO de la temporada.
-    const bajasAcumPorJugCat = new Map();
-    sanciones.forEach(s => {
-      if (s.tipo === 'acumulacion') {
-        // Las bajas de acumulación se cuentan dentro de su temporada (deriva de fecha_sancion / created_at)
-        if (fTemporadaNum && sancAnio(s) !== fTemporadaNum) return;
-        const key = `${s.jugador_id}|${s.categoria || 'Sin categoría'}`;
-        bajasAcumPorJugCat.set(key, (bajasAcumPorJugCat.get(key) || 0) + 1);
-        return;
-      }
-      const total = (s.fechas_tribunal || 0) + (s.fechas_internas || 0);
-      const rest = Math.max(0, total - (s.fechas_cumplidas || 0));
-      fechasRojaPorJugador.set(s.jugador_id, (fechasRojaPorJugador.get(s.jugador_id) || 0) + rest);
+    /* La suspensión por amarillas se cuenta en el PERÍODO (1° de enero o el
+       último reinicio), con la cuenta compartida. Mirando un año que ya
+       terminó, el último período de ese año. Las rojas, las internas y los
+       arrastres no se reinician: arrastran hasta cumplirse. */
+    const cuentas = new Map();
+    new Set([...acc.values()].map(r => r.categoria)).forEach(c => {
+      cuentaPeriodo({ tarjetas: tarjetasDisc, sanciones, umbral, desde: inicioPeriodo(reglas.reinicios, c, hoyRef), hasta: hoyRef, categoria: c })
+        .forEach(f => cuentas.set(`${f.jugadorId}|${f.categoria}`, f));
     });
+    const pendSanc = sancionesPendientes(sanciones);
 
     return [...acc.values()].map(r => {
       const j = mapJug.get(r.jugadorId);
       const pj = pjPorJugadorCat.get(`${r.jugadorId}|${r.categoria}`) || 0; // PJ en esa categoría
       const partidosConEvento = r.partidosSet.size;
-      // Acumulación de amarillas POR CATEGORÍA (dentro de la temporada filtrada)
-      const suspGanadas = Math.floor(r.amarillas / umbral);       // fechas que otorgó la acumulación
-      const suspCumplidas = bajasAcumPorJugCat.get(`${r.jugadorId}|${r.categoria}`) || 0; // dadas de baja
-      const suspPendientes = Math.max(0, suspGanadas - suspCumplidas);
-      const restanProxima = r.amarillas === 0 ? umbral : umbral - (r.amarillas % umbral || umbral);
+      // Acumulación de amarillas POR CATEGORÍA, en el período vigente
+      const c = cuentas.get(`${r.jugadorId}|${r.categoria}`);
+      const suspGanadas = c?.ganadas || 0;
+      const suspCumplidas = c?.cumplidas || 0;
+      const suspPendientes = c?.pendientes || 0;
+      const restanProxima = c ? c.faltan : umbral;
       const suspendidoActivo = suspPendientes > 0;
-      const alBorde = r.amarillas > 0 && (r.amarillas % umbral) === umbral - 1;
-      // Roja: suspensión transversal del jugador (inhabilita en TODAS las categorías)
-      const fechasRojaJugador = fechasRojaPorJugador.get(r.jugadorId) || 0;
+      const alBorde = !!c?.alBorde;
+      // Roja (en todas las categorías) y arrastres (en la suya)
+      const fechasRojaJugador = fechasPendientesDe(pendSanc, r.jugadorId, r.categoria);
       const tieneRojaActiva = fechasRojaJugador > 0;
       return {
         ...r,
@@ -321,6 +339,8 @@ export default function Disciplina() {
         tieneRojaActiva,
         restanProxima,
         alBorde,
+        amarillasPeriodo: c?.amarillas || 0,
+        desdePeriodo: c?.desde || inicioPeriodo(reglas.reinicios, r.categoria, hoyRef),
       };
     }).sort((a, b) => {
       const { key, dir } = orden;
@@ -340,7 +360,7 @@ export default function Disciplina() {
       return b.faltas - a.faltas;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventosFiltrados, mapJug, mapPar, umbral, sanciones, orden, pjPorJugadorCat, fTemporada]);
+  }, [eventosFiltrados, mapJug, mapPar, umbral, sanciones, orden, pjPorJugadorCat, fTemporada, tarjetasDisc, reglas.reinicios, hoyRef]);
 
   // ----------------------------------------------------------
   // ALERTAS DE SUSPENSIÓN
@@ -469,8 +489,10 @@ export default function Disciplina() {
   // Da de baja UNA fecha de suspensión por acumulación de amarillas (la materializa como cumplida)
   const darDeBajaAmarillas = async (fila) => {
     const nivel = (fila.suspCumplidas + 1) * umbral; // corte: 5, 10, 15...
-    // La baja se atribuye a la temporada que estás viendo (para que el reset anual sea correcto).
-    const anioBaja = fTemporadaNum || new Date().getFullYear();
+    /* La baja cuenta en el período en que se carga (por su created_at). Antes
+       se fechaba el 31/12 del año visto, y con un reinicio a mitad de año
+       habría descontado en el período equivocado. */
+    const anioBaja = Number(hoyISO.slice(0, 4));
     const payload = {
       club_id: clubId,
       jugador_id: fila.jugadorId,
@@ -478,7 +500,7 @@ export default function Disciplina() {
       categoria: fila.categoria,
       nivel,
       torneo_id: fTorneo || null,
-      fecha_sancion: `${anioBaja}-12-31`,
+      fecha_sancion: hoyISO,
       fechas_tribunal: 1,
       fechas_internas: 0,
       fechas_cumplidas: 1,
@@ -495,12 +517,74 @@ export default function Disciplina() {
       .filter(s => s.tipo === 'acumulacion'
         && s.jugador_id === fila.jugadorId
         && (s.categoria || 'Sin categoría') === fila.categoria
-        && (!fTemporadaNum || sancAnio(s) === fTemporadaNum))
-      .sort((a, b) => (b.nivel || 0) - (a.nivel || 0));
+        && (dia(s.created_at) || dia(s.fecha_sancion)) >= fila.desdePeriodo)
+      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     if (candidatas.length === 0) return;
     const { error } = await supabase.from('disciplina_sanciones').delete().eq('id', candidatas[0].id);
     if (!error) cargarTodo();
   };
+
+  // ----------------------------------------------------------
+  // CORTE, REINICIOS Y LO QUE QUEDÓ PENDIENTE AL CERRAR UN PERÍODO
+  // ----------------------------------------------------------
+  const [errorReglas, setErrorReglas] = useState(null);
+
+  /* El corte del club (cada cuántas amarillas, una fecha). */
+  const guardarUmbral = async (valor) => {
+    const n = normalizarUmbral(valor);
+    const { error } = await supabase.from('disciplina_config')
+      .upsert({ club_id: clubId, umbral_amarillas: n, updated_at: new Date().toISOString() }, { onConflict: 'club_id' });
+    setErrorReglas(error ? error.message : null);
+    if (!error) reglas.recargar();
+  };
+
+  /* Lo que quedó sin cumplir al cerrar el período anterior (el 1° de enero o
+     un reinicio) y nadie resolvió todavía. */
+  const sinResolver = useMemo(
+    () => porResolver({ tarjetas: tarjetasDisc, sanciones, reinicios: reglas.reinicios, umbral, hoy: hoyISO }),
+    [tarjetasDisc, sanciones, reglas.reinicios, umbral, hoyISO]);
+
+  /* Lo que queda pendiente si se reinicia ahora (para preguntar). */
+  const pendientesSiReinicio = (categoria) =>
+    pendientesAlReiniciar({ tarjetas: tarjetasDisc, sanciones, reinicios: reglas.reinicios, umbral, hoy: hoyISO, categoria: categoria || null });
+
+  /* decisiones: [{ fila, decision: 'arrastre' | 'anulada' }] */
+  const guardarResoluciones = async (decisiones) => {
+    if (!decisiones.length) return null;
+    const { error } = await supabase.from('disciplina_sanciones')
+      .insert(decisiones.map(({ fila, decision }) => resolucion(fila, decision, { clubId, umbral })));
+    return error;
+  };
+
+  /* Reinicio manual: primero se resuelve lo pendiente (con el período que
+     cierra), después se corta. */
+  const reiniciarAcumulacion = async ({ categoria, desde, motivo, decisiones }) => {
+    const e1 = await guardarResoluciones(decisiones);
+    if (e1) return e1;
+    const { error } = await supabase.from('disciplina_reinicios')
+      .insert([{ club_id: clubId, categoria: categoria || null, desde, motivo: motivo || null }]);
+    if (!error) { reglas.recargar(); cargarTodo(); }
+    return error;
+  };
+
+  const resolverPendientes = async (decisiones) => {
+    const error = await guardarResoluciones(decisiones);
+    if (!error) cargarTodo();
+    return error;
+  };
+
+  const deshacerReinicio = async (reinicio) => {
+    if (!window.confirm('¿Deshacer este reinicio? Las amarillas de antes vuelven a contar. Lo que se arrastró o anuló queda como está.')) return;
+    const { error } = await supabase.from('disciplina_reinicios').delete().eq('id', reinicio.id);
+    setErrorReglas(error ? error.message : null);
+    if (!error) reglas.recargar();
+  };
+
+  /* Fechas arrastradas de un período anterior: se descuentan como las rojas. */
+  const arrastres = useMemo(() => sanciones.filter(s => s.tipo === TIPO_ARRASTRE)
+    .map(s => ({ sancion: s, jugador: mapJug.get(s.jugador_id) }))
+    .sort((a, b) => String(b.sancion.created_at || '').localeCompare(String(a.sancion.created_at || ''))),
+  [sanciones, mapJug]);
 
   // Inserta una tarjeta que no se registró en vivo (mismo formato que TomaDatos)
   const cargarTarjetaManual = async (form) => {
@@ -541,6 +625,20 @@ export default function Disciplina() {
     return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-dim)' }}>No hay un club activo seleccionado.</div>;
   }
 
+  if (moderna) {
+    return (
+      <DisciplinaModerno v={{
+        clubId, puedeEditar, hoyISO, anioActual, umbral, reglas, errorReglas, guardarUmbral,
+        fTemporada, setFTemporada, fTemporadaNum, temporadasDisponibles, fCategoria, setFCategoria, fTorneo, setFTorneo,
+        categorias, torneosFiltrados, filas, alertas, kpis, orden, cambiarOrden, rojasDetectadas, arrastres,
+        jugadorDetalle, setJugadorDetalle, historialInteranual, mapPar, borrarTarjeta, darDeBajaAmarillas, revertirBajaAmarillas,
+        modalRoja, setModalRoja, guardarSancion, saldarSancion, ajustarCumplidasRoja, eliminarSancion,
+        modalCarga, setModalCarga, cargarTarjetaManual, jugadores, partidos, torneos,
+        sinResolver, pendientesSiReinicio, reiniciarAcumulacion, resolverPendientes, deshacerReinicio, mapJug, nombreJug,
+      }} />
+    );
+  }
+
   return (
     <div style={{ padding: '24px 20px', maxWidth: 1100, margin: '0 auto', animation: 'fadeIn 0.3s', paddingBottom: 100 }}>
       {/* HEADER */}
@@ -574,7 +672,7 @@ export default function Disciplina() {
         </select>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, padding: '0 12px' }}>
           <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>Amarillas / fecha</span>
-          <input type="number" min={1} value={umbral} onChange={e => setUmbral(Math.max(1, parseInt(e.target.value, 10) || 1))}
+          <input type="number" min={1} value={umbral} onChange={e => guardarUmbral(e.target.value)}
             style={{ width: 44, background: 'transparent', border: 'none', color: 'var(--accent)', fontWeight: 900, fontFamily: 'JetBrains Mono, monospace', fontSize: '0.95rem' }} />
         </div>
       </div>

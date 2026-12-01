@@ -28,6 +28,8 @@ import HeroPartido from '../ui/HeroPartido';
 import BloqueCentro from '../ui/BloquesCentro';
 import { filtroNoVencidas } from '../utils/novedades';
 import { Icono } from '../iconos';
+import { acumulacionActual, sancionesPendientes } from '../analytics/disciplina';
+import { leerReglasDisciplina } from '../utils/reglasDisciplina';
 
 /* ============================================================================
    CONFIG — Ajustá a tu realidad de datos.
@@ -98,7 +100,6 @@ const NOVEDADES_VERSION = [
   },
 ];
 
-const UMBRAL_AMARILLAS = 5;                                   // 5,10,15... => 1 fecha
 const WELL = { suenoRojo: 2, fatigaRoja: 4, estresRojo: 4, dolorRojo: 4 };
 
 /* Índice de readiness 1-5 (alto = mejor). Defaults 3 si falta el dato. */
@@ -643,57 +644,39 @@ export default function Inicio() {
         } else setUltAnalisis({ xgPropio: 0, xgRival: 0, ranking: [] });
 
       if (club) {
-      /* ===== DISCIPLINA (misma lógica que pantalla Disciplina) ===== */
-        const catDePartido = {}; (rMapPar.data || []).forEach((p) => { catDePartido[p.id] = p.categoria || 'Sin categoría'; });
-        // Las amarillas resetean por temporada (año calendario en curso), igual que el balance anual.
-        const partidosTemporada = new Set((rMapPar.data || []).filter((p) => { const f = parseFecha(p.fecha); return f && f.getFullYear() === Number(anio); }).map((p) => p.id));
+      /* ===== DISCIPLINA (la misma cuenta que Disciplina, Citación y el kiosco: analytics/disciplina.js) =====
+         Por categoría, dentro del período vigente (1° de enero o el último
+         reinicio del staff), con el corte que eligió el club. Antes acá las
+         bajas cumplidas del año anterior seguían descontando en enero. */
+        const catDePartido = {}; const fechaDePartido = {};
+        (rMapPar.data || []).forEach((p) => { catDePartido[p.id] = p.categoria || 'Sin categoría'; fechaDePartido[p.id] = p.fecha; });
+        const reglasDisc = await leerReglasDisciplina(club);
         const nombreJug = (id) => { const j = jugadores.find((x) => String(x.id) === String(id)); return j ? (j.apellido || j.nombre) : 'Jugador'; };
         const jugIdsCat = new Set(jugadores.map((j) => j.id));
 
-        // Amarillas por jugador + categoría (la acumulación corre por categoría)
-        const amarillasCat = {}; // key `${jid}|${cat}` => n
-        (tarjetas || []).forEach((t) => {
-          if (!t.id_jugador || t.accion !== 'Tarjeta Amarilla') return;
-          if (!partidosTemporada.has(t.id_partido)) return; // solo amarillas de la temporada en curso
-          const cat = catDePartido[t.id_partido] || 'Sin categoría';
-          if (catEq && cat !== categoriaActiva) return;
-          if (catsRama && !catsRama.includes(cat)) return;
-          const key = `${t.id_jugador}|${cat}`;
-          amarillasCat[key] = (amarillasCat[key] || 0) + 1;
-        });
-
-        const sanc = sanciones;
-        // Bajas de acumulación ya cumplidas (tipo='acumulacion'), por jugador + categoría
-        const bajasAcum = {}; // key `${jid}|${cat}` => n
-        // Fechas de roja pendientes, TRANSVERSALES (NO incluye las de acumulación)
-        const fechasRoja = {};
-        (sanc || []).forEach((s) => {
-          if (s.tipo === 'acumulacion') {
-            const key = `${s.jugador_id}|${s.categoria || 'Sin categoría'}`;
-            bajasAcum[key] = (bajasAcum[key] || 0) + 1;
-            return;
-          }
-          if ((catEq || catsRama) && !jugIdsCat.has(s.jugador_id)) return;
-          const tot = (s.fechas_tribunal || 0) + (s.fechas_internas || 0);
-          fechasRoja[s.jugador_id] = (fechasRoja[s.jugador_id] || 0) + Math.max(0, tot - (s.fechas_cumplidas || 0));
-        });
+        const tarjetasDisc = (tarjetas || [])
+          .filter((t) => t.id_jugador && t.accion === 'Tarjeta Amarilla')
+          .map((t) => ({ jugadorId: t.id_jugador, categoria: catDePartido[t.id_partido] || 'Sin categoría', fecha: fechaDePartido[t.id_partido], accion: t.accion }))
+          .filter((t) => !(catEq && t.categoria !== categoriaActiva) && !(catsRama && !catsRama.includes(t.categoria)));
+        const filasAcum = acumulacionActual({ tarjetas: tarjetasDisc, sanciones, reinicios: reglasDisc.reinicios, umbral: reglasDisc.umbral, hoy: new Date() });
+        const pendSanc = sancionesPendientes(sanciones).filter((p) => !(catEq || catsRama) || jugIdsCat.has(p.jugadorId));
 
         const alertas = [];
         const suspendidosIds = new Set();
         // Suspensión por acumulación de amarillas: ganadas − dadas de baja, POR CATEGORÍA
-        Object.entries(amarillasCat).forEach(([key, n]) => {
-          const [jid, cat] = key.split('|');
-          const ganadas = Math.floor(n / UMBRAL_AMARILLAS);
-          const cumplidas = bajasAcum[key] || 0;
-          const pendientes = Math.max(0, ganadas - cumplidas);
-          if (pendientes > 0) {
+        filasAcum.forEach((f) => {
+          const jid = String(f.jugadorId);
+          if (f.pendientes > 0) {
             suspendidosIds.add(jid);
-            alertas.push({ nivel: 'danger', ico: 'tarjetaRoja', titulo: `${nombreJug(jid)}: suspendido por amarillas`, sub: `${n} amarillas en ${cat} · ${pendientes} fecha${pendientes > 1 ? 's' : ''} pendiente${pendientes > 1 ? 's' : ''}`, ruta: '/disciplina' });
-          } else if (n % UMBRAL_AMARILLAS === UMBRAL_AMARILLAS - 1) {
-            alertas.push({ nivel: 'warning', ico: 'tarjeta', titulo: `${nombreJug(jid)}, a una del corte`, sub: `${n} amarillas en ${cat}`, ruta: '/disciplina' });
+            alertas.push({ nivel: 'danger', ico: 'tarjetaRoja', titulo: `${nombreJug(jid)}: suspendido por amarillas`, sub: `${f.amarillas} amarillas en ${f.categoria} · ${f.pendientes} fecha${f.pendientes > 1 ? 's' : ''} pendiente${f.pendientes > 1 ? 's' : ''}`, ruta: '/disciplina' });
+          } else if (f.alBorde) {
+            alertas.push({ nivel: 'warning', ico: 'tarjeta', titulo: `${nombreJug(jid)}, a una del corte`, sub: `${f.amarillas} amarillas en ${f.categoria}`, ruta: '/disciplina' });
           }
         });
-        Object.entries(fechasRoja).forEach(([jid, f]) => { if (f > 0) { suspendidosIds.add(jid); alertas.push({ nivel: 'danger', ico: 'prohibido', titulo: `${nombreJug(jid)}: ${f} fecha${f > 1 ? 's' : ''} de sanción`, sub: 'Tribunal de disciplina', ruta: '/disciplina' }); } });
+        // Rojas, sanciones internas y arrastres: fechas pendientes por jugador
+        const fechasPorJug = {};
+        pendSanc.forEach((p) => { if (!catEq || !p.categoria || p.categoria === categoriaActiva) fechasPorJug[p.jugadorId] = (fechasPorJug[p.jugadorId] || 0) + p.fechas; });
+        Object.entries(fechasPorJug).forEach(([jid, f]) => { if (f > 0) { suspendidosIds.add(String(jid)); alertas.push({ nivel: 'danger', ico: 'prohibido', titulo: `${nombreJug(jid)}: ${f} fecha${f > 1 ? 's' : ''} de sanción`, sub: 'Tribunal de disciplina', ruta: '/disciplina' }); } });
 
         /* ===== WELLNESS HOY ===== */
         const wVentana = wellVentana.filter((r) => !(catEq || catsRama) || jugIdsCat.has(r.jugador_id));
