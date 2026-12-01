@@ -14,6 +14,8 @@ import FiltrosTareas from '../components/FiltrosTareas';
 import { pasaFiltros, etiquetaFase, etiquetaFormato, colorFase, leerFase, FILTROS_VACIOS } from '../utils/taxonomiaTareas';
 import { Icono } from '../iconos';
 import PortadaVideo from '../components/PortadaVideo';
+import { useVistaEnPrueba } from '../ui/vista';
+import MicrocicloModerno from '../ui/pantallas/MicrocicloModerno';
 
 // =======================================================
 // UTILIDADES PARA TAREAS FÍSICAS Y CÁLCULOS
@@ -502,6 +504,8 @@ const PlanificadorSemanal = () => {
 
   // --- RESPONSIVE STATE ---
   const esMovil = useEsMovil();
+  /* En prueba: la vista nueva sólo la ve el superusuario (ui/vista.js). */
+  const moderna = useVistaEnPrueba();
 
   // Modal State
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -1224,8 +1228,19 @@ const PlanificadorSemanal = () => {
   const tiempoTotalSesion = tiempoEstimadoTotal + tiempoFisico;
 
   return (
-    <div style={{ paddingBottom: '80px', maxWidth: '1400px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
-      
+    <div style={{ paddingBottom: '80px', maxWidth: moderna ? 'none' : '1400px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
+
+      {/* Interfaz moderna: la semana y el mes (ui/pantallas/MicrocicloModerno). */}
+      {moderna && (
+        <MicrocicloModerno v={{
+          modoVista, setModoVista, filtroCategoria, setFiltroCategoria, misCategorias, categoriasMostrar, diasCalendario, navegarTiempo,
+          irAHoy: () => setFechaReferencia(new Date()), abrirModalCopiar, lunesVisible, temaDeLaSemana, temasDeLaSemana, abrirModalTema, cargando,
+          sesiones, partidosOficiales, noDisponiblesDe, tareasBanco, abrirModal, eliminarSesion, handleDrop, diaSheet, setDiaSheet, fechaReferencia,
+          esMovil, getIconoTarea,
+        }} />
+      )}
+
+      {!moderna && (<>
       {/* HEADER CONTROLES */}
       <div className="bento-card" style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: esMovil ? 'stretch' : 'center', marginBottom: '20px', background: 'var(--panel)', border: '1px solid var(--border)', gap: '15px', padding: esMovil ? '15px' : '20px' }}>
         <div>
@@ -1513,6 +1528,7 @@ const PlanificadorSemanal = () => {
           <style>{`.mes-card:hover { border-color: var(--border) !important; background: var(--panel) !important; }`}</style>
         </div>
       )}
+      </>)}
 
       {/* LAS NOTAS DE LA SEMANA (las del anotador) */}
       <div style={{ marginTop: '20px' }}>
@@ -1521,7 +1537,7 @@ const PlanificadorSemanal = () => {
 
       {/* MODAL PRINCIPAL: DETALLES / EDICIÓN DE SESIÓN */}
       {/* HOJA DE DÍA (vista mensual mobile) */}
-      {diaSheet && (
+      {!moderna && diaSheet && (
         <div onClick={() => setDiaSheet(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'flex-end' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--panel)', borderTop: '2px solid var(--accent)', borderTopLeftRadius: '16px', borderTopRightRadius: '16px', width: '100%', maxHeight: '75vh', overflowY: 'auto', padding: '16px', paddingBottom: 'calc(16px + env(safe-area-inset-bottom))', animation: 'fadeIn 0.2s' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
