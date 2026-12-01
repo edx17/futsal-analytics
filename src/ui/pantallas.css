@@ -945,7 +945,8 @@ html[data-ui="moderna"] { --tm-bg: var(--bg); --tm-s1: var(--s1); --tm-s2: var(-
 .bt-carta:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--nat) 60%, var(--line)); }
 .bt-carta:focus-visible { outline: 2px solid var(--pt); outline-offset: 2px; }
 .bt-media { position: relative; aspect-ratio: 2 / 1; background: #0b0d12; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); border-bottom: 3px solid var(--nat); }
-.bt-media > img { width: 100%; height: 100%; object-fit: cover; }
+.bt-media { overflow: hidden; }
+.bt-media > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .bt-sello { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font: 600 11px var(--m-fuente); backdrop-filter: blur(4px); }
 .bt-cuerpo { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 1; min-width: 0; }
 .bt-nat { display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--m-fuente); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
@@ -985,3 +986,11 @@ html[data-ui="moderna"] { --tm-bg: var(--bg); --tm-s1: var(--s1); --tm-s2: var(-
   .bt-datos { font-size: 12px; gap: 4px 8px; }
   .bt-jug { display: none !important; }
 }
+
+/* ── Libro táctico (ui/pantallas/LibroTacticoModerno; usa las tarjetas bt-*) ── */
+.lt .bt-sello { display: inline-flex; align-items: center; gap: 4px; }
+.lt-objetivo { font: 500 13px/1.4 var(--m-fuente); color: var(--mut); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lt-para { align-self: flex-start; margin-top: auto; padding: 2px 8px; border-radius: 999px; background: var(--s2); border: 1px solid var(--line); font: 600 12px var(--m-fuente); color: var(--tx); }
+.lt-media { aspect-ratio: 2 / 1; background: #0b0d12; }
+.lt-datos { display: flex; flex-wrap: wrap; gap: 8px; }
+.lt-pie { display: grid; grid-template-columns: 1fr 1fr 2fr; }

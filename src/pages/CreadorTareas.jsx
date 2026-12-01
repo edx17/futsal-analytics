@@ -250,6 +250,8 @@ const CreadorTareas = () => {
   const misCategorias = perfil?.categorias_asignadas || []
 
   const tareaAEditar = location.state?.editando
+  /* Desde el Libro táctico ("Nueva jugada") llega con la naturaleza puesta. */
+  const paraLibro = !tareaAEditar && location.state?.libroTactico
   const [tareaIdEditando, setTareaIdEditando] = useState(tareaAEditar?.id || null)
 
   const [categoriasClub, setCategoriasClub] = useState([])
@@ -363,8 +365,8 @@ const CreadorTareas = () => {
 
   const [fichaTecnica, setFichaTecnica] = useState({
     categoria_recomendada: tareaAEditar?.categoria_recomendada || 'Todas',
-    categoria_ejercicio: tareaAEditar?.categoria_ejercicio || 'Táctico',
-    fase_juego:          tareaAEditar?.fase_juego          || 'Ataque',
+    categoria_ejercicio: tareaAEditar?.categoria_ejercicio || (paraLibro ? 'Libro Táctico' : 'Táctico'),
+    fase_juego:          tareaAEditar?.fase_juego          || (paraLibro ? 'Balón Parado' : 'Ataque'),
     subfase_juego:       tareaAEditar?.subfase_juego       || '',
     formato_tarea:       tareaAEditar?.formato_tarea       || 'Reducido',
     duracion_estimada:   tareaAEditar?.duracion_estimada   || 15,
