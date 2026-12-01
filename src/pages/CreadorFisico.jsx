@@ -7,7 +7,7 @@ import { useToast } from '../components/ToastContext';
 import { useAuth } from '../context/AuthContext'; 
 import { useEsMovil } from '../utils/useEsMovil';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import CreadorFisicoModerno from '../ui/pantallas/CreadorFisicoModerno';
 import { useEjerciciosFisicos } from '../utils/useEjerciciosFisicos';
 import { nuevoId, nuevoEjercicioGimnasio, nuevoBloqueCancha, moverEnLista } from '../utils/rutinaFisica';
@@ -27,8 +27,7 @@ const CreadorFisico = () => {
   const clubId = localStorage.getItem('club_id') || perfil?.club_id || null;
   const { nombres: ejerciciosUsados } = useEjerciciosFisicos(clubId);
 
-  /* En prueba: la vista nueva sólo la ve el superusuario (ui/vista.js). */
-  const moderna = useVistaEnPrueba();
+  const moderna = useVistaModerna();
 
   const tareaAEditar = location.state?.editando;
   const tareaIdEditando = tareaAEditar?.id || null;

@@ -14,7 +14,7 @@ import FiltrosTareas from '../components/FiltrosTareas';
 import { pasaFiltros, etiquetaFase, etiquetaFormato, colorFase, leerFase, FILTROS_VACIOS } from '../utils/taxonomiaTareas';
 import { Icono } from '../iconos';
 import PortadaVideo from '../components/PortadaVideo';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import MicrocicloModerno from '../ui/pantallas/MicrocicloModerno';
 import MicrocicloModales from '../ui/pantallas/MicrocicloModales';
 import { useEjerciciosFisicos } from '../utils/useEjerciciosFisicos';
@@ -507,8 +507,7 @@ const PlanificadorSemanal = () => {
 
   // --- RESPONSIVE STATE ---
   const esMovil = useEsMovil();
-  /* En prueba: la vista nueva sólo la ve el superusuario (ui/vista.js). */
-  const moderna = useVistaEnPrueba();
+  const moderna = useVistaModerna();
 
   // Modal State
   const [mostrarModal, setMostrarModal] = useState(false);

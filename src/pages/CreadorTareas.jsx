@@ -22,7 +22,7 @@ import { useToast } from '../components/ToastContext'
 import { useAuth } from '../context/AuthContext' 
 import { NATURALEZAS, FASES, FORMATOS, subfasesDe } from '../utils/taxonomiaTareas';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 
 
 const INIT_BOARD = { elements:[], arrows:[], selected:null, history:[] }
@@ -240,8 +240,8 @@ const CSS = `
 `
 
 const CreadorTareas = () => {
-  /* En prueba: la piel nueva (ui/pantallas.css, .ct-moderna) sólo la ve el superusuario. */
-  const moderna = useVistaEnPrueba();
+  /* La piel nueva (ui/pantallas.css, .ct-moderna) con la interfaz moderna. */
+  const moderna = useVistaModerna();
   const location  = useLocation()
   const navigate  = useNavigate()
   const { showToast } = useToast()

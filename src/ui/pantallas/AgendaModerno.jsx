@@ -18,7 +18,7 @@ export default function AgendaModerno({ v }) {
     grupos, agenda, hoy, partesDeDia, rotuloRelativo, irA, abrirPlaca, personal,
   } = v;
   const total = agenda.length;
-  /* Agenda personal (en prueba): `personal` viene sólo para el superusuario. */
+  /* Agenda personal: `personal` viene con la interfaz moderna. */
   const [editando, setEditando] = useState(null);
   const nuevo = (tipo) => setEditando({ tipo, fecha: tipo === 'tarea' ? null : hoy });
 

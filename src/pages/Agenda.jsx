@@ -14,7 +14,7 @@ import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaCumple from '../placas/PlacaCumple';
 import { datosDelClub } from '../placas/club';
-import { useVistaModerna, useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import { useAgendaPersonal } from '../utils/useAgendaPersonal';
 import { eventosPersonales, pendientes as pendientesDe, TIPOS_PERSONALES, ORDEN_PERSONALES } from '../utils/agendaPersonal';
 import { useToast } from '../components/ToastContext';
@@ -193,9 +193,9 @@ export default function Agenda() {
 
   const moderna = useVistaModerna();
 
-  /* AGENDA PERSONAL (en prueba: sólo el superusuario). Lo que cada uno se
-     anota se mezcla con lo del club, con sus propios filtros. */
-  const enPrueba = useVistaEnPrueba();
+  /* AGENDA PERSONAL (con la interfaz moderna). Lo que cada uno se anota se
+     mezcla con lo del club, con sus propios filtros. */
+  const enPrueba = moderna;
   const { showToast } = useToast();
   const ap = useAgendaPersonal(clubId, enPrueba);
   const personales = useMemo(() => (enPrueba ? eventosPersonales(ap.items, desde, hasta, perfil?.id) : []), [enPrueba, ap.items, desde, hasta, perfil?.id]);

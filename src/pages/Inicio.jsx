@@ -40,49 +40,60 @@ import { Icono } from '../iconos';
    VERSION_ACTUAL en localStorage y no vuelve hasta el próximo release.
    Para publicar novedades: subí VERSION_ACTUAL y editá NOVEDADES_VERSION.
 ============================================================================ */
-const VERSION_ACTUAL = 'v0.00202610191140';
+const VERSION_ACTUAL = 'v0.00202612011040';
 const LS_VERSION_VISTA = 'vc_version_novedades_vista';
 
-const NOVEDADES_TITULO = 'Cargá el partido a tu ritmo';
-const NOVEDADES_BAJADA = 'La toma de datos suma un modo simplificado y uno por voz, llega AFA Stats con toda la liga, MySquad tiene premios y sobres de cartas, y el Resumen corrige los minutos de cada jugador.';
+const NOVEDADES_TITULO = 'Virtual.Club se ve nuevo';
+const NOVEDADES_BAJADA = 'Una interfaz nueva con los colores de tu club, una agenda propia con avisos al celular, y Mis torneos, el Microciclo y los creadores rediseñados.';
 
 const NOVEDADES_VERSION = [
   {
-    grupo: 'Toma de datos (nuevo)',
+    grupo: 'Interfaz nueva',
     color: '#00ff88',
     items: [
-      { t: 'Elegís cómo cargar', d: 'Antes de empezar: TRADICIONAL (la de siempre), SIMPLIFICADA o POR VOZ. Se recuerda por partido y se cambia desde el menú.' },
-      { t: 'Camisetas de hoy', d: 'Para los dos modos rápidos ponés el número con el que juega cada convocado. Arranca con el dorsal y se recuerda para el próximo partido.' },
-      { t: 'Simplificada', d: 'Tocás la cancha, la camiseta (o RIVAL) y la acción: gol, remate atajado, desviado o rebatido, falta, recuperación o pérdida. En los goles, quién asistió. Lateral y córner como siempre, y MÁS… abre la carga completa para ese toque.' },
-      { t: 'Por voz', d: 'Tocás la cancha y decís, por ejemplo: "7 remate desviado", "Central remate atajado", "gol del 10 asistencia del 4", "falta de Cideco al 7" o "amarilla al 21". Si se entiende todo se guarda y te muestra qué registró para deshacer; si falta algo, completás con dos toques.' },
-      { t: 'Minutos de verdad', d: 'El Resumen ya no mezcla el primer y el segundo tiempo: los minutos de cada jugador y de cada quinteto salen del quinteto en cancha de cada evento y del reloj real de cada tiempo.' },
+      { t: 'Con la cara de tu club', d: 'Toda la app toma los colores y el escudo del club, en modo oscuro o claro. Se cambia desde Personalizar.' },
+      { t: 'Centro de mando', d: 'El próximo partido fijo arriba, y bloques que elegís, ordenás y agrandás: forma, torneo, estado del plantel, lo de hoy y más. El manager define con qué arranca cada rol.' },
+      { t: 'Pensada para el celular', d: 'Barra de abajo con acceso rápido, menú completo y los filtros en una hoja que sube.' },
+      { t: 'Colores que no engañan', d: 'Ganado, empatado y perdido son siempre verde, gris y rojo, sea cual sea el color del club.' },
     ],
   },
   {
-    grupo: 'AFA Stats',
-    color: '#3b82f6',
+    grupo: 'Agenda (nuevo)',
+    color: '#22d3ee',
     items: [
-      { t: 'Otras competencias', d: 'Primera A, B, C y D, de 1ra a 8va, con tabla general, local y visitante, fixture por fecha, goleadores y reportes. Primera D separada en Zona 1 y Zona 2.' },
-      { t: 'Para todos', d: 'Lo ve todo el plantel y está en el Kiosco como AFA Stats. El staff lo actualiza con un botón, con vista previa: volver a actualizar no duplica nada.' },
-      { t: 'Tu fixture al día', d: 'En Mis Torneos, el fixture se sincroniza con los datos de la liga y elegís qué traer: resultados, fechas, horarios o partidos nuevos, grupo por grupo o partido por partido.' },
+      { t: 'Tu agenda personal', d: 'Además de partidos, entrenamientos, aptos, cuotas y cumpleaños: tus reuniones, tareas y recordatorios, con fecha, hora, lugar y observaciones.' },
+      { t: 'Avisos', d: 'Elegís cuándo te avisa (a la hora, 10 o 30 minutos antes, una hora o un día). Llega a la campanita y al celular, aunque la app esté cerrada.' },
+      { t: 'Con el staff', d: 'Es privada, pero podés invitar a otros del staff o compartirla con el cuerpo técnico. También se repite cada semana o cada mes.' },
+      { t: 'Mis pendientes', d: 'Anotás una tarea en un segundo y la tildás cuando está hecha. Las vencidas se marcan en rojo.' },
     ],
   },
   {
-    grupo: 'MySquad',
+    grupo: 'Competición',
     color: '#fbbf24',
     items: [
-      { t: 'Premios', d: 'Jugador y equipo de la semana, del mes y del año, con su carta especial y un historial para mirar atrás.' },
-      { t: 'Sobres de cartas', d: 'Un sobre por día, otro por completar el wellness y uno por entrar 7 días seguidos. Las repetidas dan V-Coins.' },
-      { t: 'Mega Sobre Especial', d: '10 cartas, todas especiales, por 500 V-Coins.' },
-      { t: 'Cartas que se giran', d: 'Tocás la carta y se da vuelta con la foto entera. El staff puede ponerle una foto especial a cada carta.' },
+      { t: 'Mis torneos', d: 'Resumen con puntos, forma y gráficos; tabla con escudos; fixture por fecha con el marcador a la vista; reporte, comparar, mi equipo y la llave de la copa.' },
+      { t: 'Otras competencias', d: 'La liga AFA con el diseño nuevo: tabla, fixture, playoff, goleadores y reportes.' },
+      { t: 'Partido', d: 'Nuevo partido, Continuar partido, Citación y Rivales también estrenan diseño. En Rivales, "Sin sistema identificado" cuando todavía no se sabe cómo juega.' },
     ],
   },
   {
-    grupo: 'Más',
+    grupo: 'Planificación',
     color: '#a855f7',
     items: [
-      { t: 'Creador táctico', d: 'Los conos, vallas y arcos se alinean entre sí con guías al moverlos, como en Canva.' },
-      { t: 'Presentismo', d: 'Lee el historial completo de asistencias y ya no cuenta a los lesionados como faltas.' },
+      { t: 'Microciclo', d: 'Resumen de la semana con la carga de cada día, sesiones más claras y un editor de sesión nuevo.' },
+      { t: 'Creador físico', d: 'Plantillas de cancha (15-15, 30-30, RSA, COD) con volumen y duración calculados, y los ejercicios que ya usaste se autocompletan.' },
+      { t: 'Rutinas en la sesión', d: 'Desde el bloque físico de una sesión cargás una rutina guardada, o guardás ese bloque como rutina para reusarlo.' },
+      { t: 'Creador táctico', d: 'El editor toma el diseño nuevo, con textos más grandes y fáciles de leer.' },
+    ],
+  },
+  {
+    grupo: 'También desde la última versión',
+    color: '#94a3b8',
+    items: [
+      { t: 'Reportes de cierre de año', d: 'De jugador, categoría, club, torneo y jugador contra jugador, en PDF.' },
+      { t: 'Pruebas de jugadores', d: 'Candidatos, evaluación por puesto (con rúbrica de arquero) y cierre de la prueba.' },
+      { t: 'Configurador del club', d: 'Ramas, ligas y categorías: todas las listas de la app las siguen.' },
+      { t: 'Anotador y Libro táctico', d: 'Notas rápidas vinculadas a lo que estás mirando, y el playbook del club en PDF.' },
     ],
   },
 ];
