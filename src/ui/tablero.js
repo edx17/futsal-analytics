@@ -60,6 +60,10 @@ export const BLOQUES_MODERNOS = ['m_triage', 'm_estado', 'm_ultimo', 'm_forma', 
   'm_cumplimiento', 'm_wellness_pend', 'm_carga', 'm_novedades', 'm_accesos', 'm_plantel', 'm_hoy', 'm_torneo', 'm_juegos',
   'm_jug_wellness', 'm_jug_perfil'];
 
+/* En la interfaz moderna el próximo partido es el hero fijo de arriba: no se
+   ordena ni cambia de tamaño con los demás bloques (se prende y apaga aparte). */
+export const FIJOS_ARRIBA = ['m_proximo'];
+
 /** Los tamaños que se ofrecen: columnas que ocupa el bloque. */
 export const TAMANOS = [[1, 'S'], [2, 'M'], [3, 'L']];
 
@@ -112,18 +116,22 @@ export function useTablero({ perfilId, rol, clubId }) {
   const kOrden = `dash_v4_${id}`;
   const kTam = `dash_sizes_v4_${id}`;
   const kFranja = `dash_franja_${id}`;
+  const kHero = `dash_hero_${id}`;
   const tableros = clubId ? leerTema(clubId).tableros : null;
   const guardado = leerJSON(kOrden, null);
   const orden = ordenDelTablero(guardado, rol, tableros);
   const tamanos = leerJSON(kTam, {});
   let franja = true;
   try { franja = localStorage.getItem(kFranja) !== 'off'; } catch { /* sin storage */ }
+  let hero = true;
+  try { hero = localStorage.getItem(kHero) !== 'off'; } catch { /* sin storage */ }
 
   const guardar = (n) => { escribir(kOrden, n); avisar(); };
   return {
     orden,
     tamanos,
     franja,
+    hero,
     personalizado: soloPermitidos(guardado, modulosDelRol(rol)).length > 0,
     permitidos: modulosDelRol(rol),
     alternar: (m) => guardar(alternarModulo(orden, m)),
@@ -131,6 +139,7 @@ export function useTablero({ perfilId, rol, clubId }) {
     moverA: (desde, hasta) => guardar(moverModulo(orden, desde, hasta)),
     cambiarTamano: (m, n) => { escribir(kTam, { ...tamanos, [m]: n }); avisar(); },
     cambiarFranja: (on) => { escribir(kFranja, on ? 'on' : 'off'); avisar(); },
+    cambiarHero: (on) => { escribir(kHero, on ? null : 'off'); avisar(); },
     volverAlDelRol: () => { escribir(kOrden, null); escribir(kTam, null); avisar(); },
   };
 }

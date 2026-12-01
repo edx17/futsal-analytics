@@ -1445,6 +1445,14 @@ export default function Inicio() {
       </div>
       )}
 
+      {/* EL PRÓXIMO PARTIDO (interfaz moderna): fijo arriba de todo para los
+          roles que lo tienen, no se mueve con el resto del tablero. Viene
+          prendido; cada uno lo puede apagar en Personalizar → Qué mostrar. */}
+      {moderna && !sinClub && !cargando && tablero.hero && widgetsPermitidos.some((w) => w.id === 'm_proximo') && (
+        <HeroPartido proximo={proximo} escudoRival={escudoRival} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
+          puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
+      )}
+
       {/* LA FRANJA DE HOY — fija arriba, fuera de la grilla. */}
       {/* En la moderna, si el bloque Hoy está prendido, la franja no hace falta. */}
       {!sinClub && !cargando && franjaVisible && !(moderna && layout.includes('m_hoy')) && (
@@ -1495,12 +1503,6 @@ export default function Inicio() {
               columnas y 1400px da cuatro, sin tocar nada. El `minmax` usa
               min() para que en pantallas angostas la columna no fuerce
               desplazamiento horizontal. */}
-          {/* En la interfaz moderna el próximo partido deja la grilla y pasa a
-              ser el hero, arriba de todo (si el rol lo tiene prendido). */}
-          {moderna && layout.includes('m_proximo') && widgetsPermitidos.some((w) => w.id === 'm_proximo') && (
-            <HeroPartido proximo={proximo} escudoRival={escudoRival} prep={prep} forma={forma} escudo={escudoClub} nombreClub={nombreClub} esMovil={esMovil}
-              puedeEscribir={rol !== 'admin'} onIr={(ruta) => !modoEdicion && navigate(ruta)} />
-          )}
           <div ref={refGrilla} style={{ display: 'grid', gridTemplateColumns: `repeat(${columnas}, 1fr)`, gap: moderna ? 'var(--m-gap, 16px)' : (esMovil ? 12 : 16), alignItems: 'stretch', gridAutoFlow: 'dense' }}>
             {layout.map((id, index) => { const m = widgetsPermitidos.find((w) => w.id === id); if (!m || (moderna && id === 'm_proximo')) return null; return renderModulo(id, index); })}
           </div>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Icono } from '../iconos';
 import SelectorRama from '../components/club/SelectorRama';
 import SelectorCategoria from './SelectorCategoria';
-import { useTablero, modulosDelRol, tableroDelRol, alternarModulo, moverModulo, TAMANOS } from './tablero';
+import { useTablero, modulosDelRol, tableroDelRol, alternarModulo, moverModulo, TAMANOS, FIJOS_ARRIBA } from './tablero';
 import { leerTema, guardarTableroDelRol, leerDensidad, cambiarDensidad } from './interfaz';
 
 /* PERSONALIZAR → QUÉ MOSTRAR
@@ -25,8 +25,14 @@ function Interruptor({ prendido, onCambio, etiqueta }) {
 
 /* Una lista de bloques que se prenden, se ordenan (arrastrando o con las
    flechas) y, si se pasa `tamanos`, se agrandan o achican. */
-function ListaBloques({ permitidos, orden, onAlternar, onMoverA, tamanos, onTamano }) {
+function ListaBloques({ permitidos: todos, orden: ordenTodo, onAlternar, onMoverA, tamanos, onTamano }) {
   const [arrastrado, setArrastrado] = useState(null);
+  /* El próximo partido va fijo arriba: no entra en la lista que se ordena.
+     Los índices que se mandan a onMoverA son los del orden completo. */
+  const permitidos = todos.filter((m) => !FIJOS_ARRIBA.includes(m.id));
+  const orden = ordenTodo.filter((id) => !FIJOS_ARRIBA.includes(id));
+  const real = (i) => ordenTodo.indexOf(orden[i]);
+  const mover = (a, b) => onMoverA(real(a), real(b));
   const activos = orden.map((id) => permitidos.find((m) => m.id === id)).filter(Boolean);
   const apagados = permitidos.filter((m) => !orden.includes(m.id));
   return (
@@ -34,7 +40,7 @@ function ListaBloques({ permitidos, orden, onAlternar, onMoverA, tamanos, onTama
       {activos.map((m, i) => (
         <div key={m.id} className={arrastrado === i ? 'm-bloque-fila arrastrando' : 'm-bloque-fila'} draggable
           onDragStart={() => setArrastrado(i)} onDragEnd={() => setArrastrado(null)}
-          onDragOver={(e) => e.preventDefault()} onDrop={() => { if (arrastrado != null) onMoverA(arrastrado, i); setArrastrado(null); }}>
+          onDragOver={(e) => e.preventDefault()} onDrop={() => { if (arrastrado != null) mover(arrastrado, i); setArrastrado(null); }}>
           <span className="m-agarre" aria-hidden="true"><Icono nombre="arrastrar" size={16} /></span>
           <span className="m-bloque-nombre">{m.titulo}</span>
           {tamanos && (
@@ -45,8 +51,8 @@ function ListaBloques({ permitidos, orden, onAlternar, onMoverA, tamanos, onTama
             </div>
           )}
           <span className="m-moverse">
-            <button type="button" className="m-mover" aria-label={`Subir ${m.titulo}`} disabled={i === 0} onClick={() => onMoverA(i, i - 1)}><Icono nombre="contraer" size={12} /></button>
-            <button type="button" className="m-mover" aria-label={`Bajar ${m.titulo}`} disabled={i === activos.length - 1} onClick={() => onMoverA(i, i + 1)}><Icono nombre="expandir" size={12} /></button>
+            <button type="button" className="m-mover" aria-label={`Subir ${m.titulo}`} disabled={i === 0} onClick={() => mover(i, i - 1)}><Icono nombre="contraer" size={12} /></button>
+            <button type="button" className="m-mover" aria-label={`Bajar ${m.titulo}`} disabled={i === activos.length - 1} onClick={() => mover(i, i + 1)}><Icono nombre="expandir" size={12} /></button>
           </span>
           <Interruptor prendido onCambio={() => onAlternar(m.id)} etiqueta={`Mostrar ${m.titulo}`} />
         </div>
@@ -103,9 +109,16 @@ export default function QueMostrar({ perfil, permisos, clubId, puedeEditar }) {
         <div className="m-rotulo">Tu Centro de mando</div>
         <div className="m-bloque-fila">
           <span className="m-agarre" aria-hidden="true" />
-          <span className="m-bloque-nombre">Franja de hoy <small>arriba de todo</small></span>
+          <span className="m-bloque-nombre">Franja de hoy <small>arriba de los bloques</small></span>
           <Interruptor prendido={t.franja} onCambio={t.cambiarFranja} etiqueta="Mostrar la franja de hoy" />
         </div>
+        {t.permitidos.some((m) => m.id === 'm_proximo') && (
+          <div className="m-bloque-fila">
+            <span className="m-agarre" aria-hidden="true" />
+            <span className="m-bloque-nombre">Próximo partido <small>fijo arriba de todo</small></span>
+            <Interruptor prendido={t.hero} onCambio={t.cambiarHero} etiqueta="Mostrar el próximo partido" />
+          </div>
+        )}
         <ListaBloques permitidos={t.permitidos} orden={t.orden} onAlternar={t.alternar} onMoverA={t.moverA} tamanos={t.tamanos} onTamano={t.cambiarTamano} />
         <div style={{ fontSize: 13, color: 'var(--mut)' }}>Arrastrá o usá las flechas para ordenar. S, M y L es el ancho del bloque. Se guarda en este dispositivo.</div>
         {t.personalizado && <button type="button" className="m-btn m-btn-fantasma" onClick={t.volverAlDelRol}>Volver al tablero de mi rol</button>}
