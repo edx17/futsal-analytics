@@ -12,6 +12,8 @@ import { etiquetaFase, etiquetaFormato, pasaFiltros, colorFase, leerFase, FILTRO
          NATURALEZAS, FASES, FORMATOS, subfasesDe } from '../utils/taxonomiaTareas';
 import { Icono } from '../iconos';
 import PortadaVideo from '../components/PortadaVideo';
+import { useVistaModerna } from '../ui/vista';
+import BancoTareasModerno from '../ui/pantallas/BancoTareasModerno';
 
 // =======================================================
 // UTILIDADES PARA TAREAS FÍSICAS Y CÁLCULOS
@@ -265,16 +267,22 @@ const BancoTareas = () => {
 
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const moderna = useVistaModerna();
+  /* Antes caía en 'club_default' si no estaba en localStorage: no traía
+     nada y guardaba tareas con un club que no existe. */
+  const clubId = localStorage.getItem('club_id') || perfil?.club_id || null;
 
   useEffect(() => {
     cargarTareas();
     cargarCategoriasClub();
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clubId]);
 
   const cargarTareas = async () => {
+    if (!clubId) { setCargando(false); return; }
     setCargando(true);
     try {
-      const club_id = localStorage.getItem('club_id') || 'club_default';
+      const club_id = clubId;
       const { data, error } = await supabase
         .from('tareas')
         .select('*')
@@ -292,8 +300,8 @@ const BancoTareas = () => {
 
   const cargarCategoriasClub = async () => {
     try {
-      const club_id = localStorage.getItem('club_id') || 'club_default';
-      if (club_id === 'club_default') return;
+      const club_id = clubId;
+      if (!club_id) return;
       const { data } = await supabase.from('jugadores').select('categoria').eq('club_id', club_id);
       if (data) {
         const unicas = [...new Set(data.map(j => j.categoria).filter(Boolean))].sort();
@@ -343,8 +351,9 @@ const BancoTareas = () => {
   const guardarNuevaTarea = async () => {
     if (!nuevaTarea.titulo.trim()) { showToast("Poné un nombre a la tarea antes de guardar.", "warning"); return; }
     
+    const club_id = clubId;
+    if (!club_id) { showToast("No se encontró tu club. Volvé a entrar e intentá de nuevo.", "error"); return; }
     setIsUploading(true);
-    const club_id = localStorage.getItem('club_id') || 'club_default';
     let url_video_mp4 = null;
 
     try {
@@ -385,7 +394,7 @@ const BancoTareas = () => {
       setShowCrearModal(false);
       setVideoFile(null);
       setVideoPreview(null);
-      setNuevaTarea({ ...nuevaTarea, titulo: '', descripcion: '', objetivo_principal: '' });
+      setNuevaTarea({ ...nuevaTarea, titulo: '', descripcion: '', objetivo_principal: '', jugadores_involucrados: '', video_url: '' });
       
     } catch (err) {
       showToast("Error al guardar: " + err.message, "error");
@@ -488,6 +497,19 @@ const BancoTareas = () => {
       </div>
     );
   };
+
+  if (moderna) {
+    const cerrarCrear = () => { setShowCrearModal(false); setVideoFile(null); setVideoPreview(null); };
+    return (
+      <BancoTareasModerno v={{
+        tareas, tareasFiltradas, filtros, setFiltros, cargando, esMovil, getIconoTarea, RenderRutinaFisica, ReproductorLoop,
+        tareaSeleccionada, setTareaSeleccionada, eliminarTarea,
+        editarTarea: (t) => navigate(t.categoria_ejercicio === 'Físico' ? '/creador-fisico' : '/creador-tareas', { state: { editando: t } }),
+        showCrearModal, abrirCrear: () => setShowCrearModal(true), cerrarCrear, irA: (ruta) => navigate(ruta),
+        nuevaTarea, setNuevaTarea, handleVideoChange, videoFile, videoPreview, guardarNuevaTarea, isUploading, categoriasDisponibles,
+      }} />
+    );
+  }
 
   return (
     <div style={{ paddingBottom: '80px', maxWidth: '1200px', margin: '0 auto', padding: esMovil ? '0 10px 80px' : undefined, animation: 'fadeIn 0.3s' }}>
