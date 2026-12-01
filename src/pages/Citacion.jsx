@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useConfigClub, segunClub } from '../club/useConfigClub';
 import { supabase } from '../supabase';
 import { mismaCategoria as mismaCategoriaTexto } from '../utils/categorias';
@@ -18,6 +19,8 @@ import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaProximo from '../placas/PlacaProximo';
 import { datosDelClub } from '../placas/club';
+import { useVistaModerna } from '../ui/vista';
+import CitacionModerno from '../ui/pantallas/CitacionModerno';
 
 /* ══════════════════════════════════════════════════════════════════════════
    CITACIÓN AL PRÓXIMO PARTIDO
@@ -694,9 +697,39 @@ function Citacion() {
     showToast('Plantilla guardada para todo el club', 'success');
   };
 
+  const moderna = useVistaModerna();
+  const navigate = useNavigate();
+
   /* ── 7. RENDER ────────────────────────────────────────────────────────── */
   if (cargando) {
     return <div className="bento-card" style={{ textAlign: 'center', padding: '50px', color: 'var(--text-dim)' }}>Cargando…</div>;
+  }
+
+  /* Interfaz moderna: misma lógica, otra vista (ui/pantallas/CitacionModerno). */
+  if (moderna) {
+    return (
+      <CitacionModerno v={{
+        partidos, partidoId, partido, form, minutosAntes, partesDeFecha,
+        elegirPartido: (id) => { setPartidoId(String(id)); setMensajeManual(null); },
+        cambiarCampo: (k, val) => { setForm(f => ({ ...f, [k]: val })); setMensajeManual(null); },
+        recalcularCitacion: () => { setForm(f => ({ ...f, horaCitacion: restarMinutos(f.horario, minutosAntes) })); setMensajeManual(null); },
+        aplicarSugerencia, limpiar, calculandoRatings, convocados, limite, excedido, arquerosCitados, refuerzos, diagRating,
+        otrasCategorias, categoriasExtra, alternarCategoria: (cat) => setCategoriasExtra(cs => (cs.includes(cat) ? cs.filter(c => c !== cat) : [...cs, cat])),
+        evaluacion, seleccion, tildar: (id) => { toggle(id); setMensajeManual(null); }, mismaCategoria,
+        verPlantilla, setVerPlantilla, plantilla,
+        cambiarPlantilla: (t) => { setPlantilla(t); setMensajeManual(null); },
+        agregarMarcador: (clave) => { setPlantilla(p => p + clave); setMensajeManual(null); },
+        PLACEHOLDERS, guardarPlantillaClub, restaurarPlantilla: () => { setPlantilla(PLANTILLA_DEFAULT); setMensajeManual(null); },
+        mensajeManual, setMensajeManual, textoFinal, copiar, exportarWhatsApp, publicarEnTablon, publicando,
+        abrirPlaca: () => setPlacaAbierta(true), guardarCitacion, guardando, irA: navigate,
+        placa: (
+            <ModalPlaca abierto={placaAbierta && !!datosPlaca} onCerrar={() => setPlacaAbierta(false)}
+              nombreArchivo={`proximo-vs-${partido?.rival || 'rival'}`}>
+              {(formato) => <PlacaProximo datos={datosPlaca} formato={formato} />}
+            </ModalPlaca>
+        ),
+      }} />
+    );
   }
 
   return (
