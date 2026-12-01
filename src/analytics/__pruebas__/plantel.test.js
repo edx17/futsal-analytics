@@ -17,7 +17,7 @@ import { procesarPlantelAntes } from './plantelAntes';
 const jug = (id, apellido, posicion, categoria = 'Primera') => ({
   id, nombre: 'N' + id, apellido, posicion, categoria,
   dorsal: id, fechanac: '2005-03-14', foto: null,
-  estado_ficha: 'ok', vencimiento_apto: '2026-12-01',
+  estado_ficha: 'ok', vencimiento_apto: '2099-12-01',
 });
 
 const JUGADORES = [
