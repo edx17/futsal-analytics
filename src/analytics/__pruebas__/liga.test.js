@@ -5,7 +5,7 @@ import {
 } from '../liga';
 import { ordenarJornadas, ruedaDeJornada } from '../../utils/ruedas';
 import { crucesDeLiga } from '../../utils/importarFixtureJson';
-import { normalizarPrimera, normalizarInferiores, consultaDe, consultasDe, planificar, bloqueDeFase, etapaInferiores } from '../../../supabase/functions/liga-sync/logica.js';
+import { normalizarPrimera, normalizarInferiores, consultaDe, consultasDe, planificar, bloqueDeFase, etapaInferiores, competenciasDelAnio } from '../../../supabase/functions/liga-sync/logica.js';
 
 const p = (o) => ({ jornada: 1, fecha: '2026-03-28', hora: '20:00', estado: 'Finalizado', goleadores_local: null, goleadores_visitante: null, ...o });
 
@@ -317,5 +317,24 @@ describe('torneos: jornadas de playoff', () => {
     ]);
     expect(avisos).toEqual([]);
     expect(cruces.map((c) => c.jornada)).toEqual(['Fecha 1', 'Cuartos de final · Ida']);
+  });
+});
+
+describe('el año nuevo de la liga', () => {
+  const de2026 = [
+    { id: 'afa-a-1ra-2026', division: 'A', categoria: '1ra', anio: 2026, nombre: 'Primera A · 1ra', fuente: 'primera', fuente_params: { competencia_id: 1 }, activa: true, orden: 11 },
+    { id: 'afa-a-3ra-2026', division: 'A', categoria: '3ra', anio: 2026, nombre: 'Primera A · 3ra', fuente: 'inferiores', fuente_params: { edicion_id: 123, categoria_id: 2, tipo: 1 }, activa: true, orden: 13 },
+  ];
+  it('Primera queda lista con el año cambiado; inferiores, en pausa sin edición', () => {
+    const nuevas = competenciasDelAnio(de2026, 2027);
+    expect(nuevas.map((c) => c.id)).toEqual(['afa-a-1ra-2027', 'afa-a-3ra-2027']);
+    expect(nuevas[0]).toMatchObject({ anio: 2027, activa: true, fuente_params: { competencia_id: 1 } });
+    expect(nuevas[1]).toMatchObject({ anio: 2027, activa: false, fuente_params: { edicion_id: null, edicion_anterior: 123, categoria_id: 2 } });
+  });
+  it('no duplica lo que ya existe ni toca años anteriores', () => {
+    const ya = [...de2026, { ...de2026[0], id: 'afa-a-1ra-2027', anio: 2027 }];
+    expect(competenciasDelAnio(ya, 2027).map((c) => c.id)).toEqual(['afa-a-3ra-2027']);
+    expect(competenciasDelAnio(de2026, 2026)).toEqual([]);
+    expect(competenciasDelAnio([], 2027)).toEqual([]);
   });
 });

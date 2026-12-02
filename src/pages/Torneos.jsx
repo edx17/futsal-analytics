@@ -418,7 +418,7 @@ function Torneos() {
      competencias). Se propone la división donde juega el club y la
      categoría del torneo. */
   const cargarLigaSync = async () => {
-    const { data: comps } = await supabase.from('liga_competencias').select('id, nombre, division, categoria, actualizado_at').eq('activa', true).order('orden');
+    const { data: comps } = await supabase.from('liga_competencias').select('id, nombre, division, categoria, anio, actualizado_at').eq('activa', true).order('anio', { ascending: false }).order('orden');
     const lista = comps || [];
     setLigaCompetencias(lista);
     if (!lista.length) return;
@@ -2936,7 +2936,7 @@ function Torneos() {
               <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
                 <select value={ligaElegida} onChange={(e) => setLigaElegida(e.target.value)} style={{ flex: '1 1 200px', padding: '10px', fontSize: '0.8rem' }}>
                   <option value="">Elegí la competencia de la liga…</option>
-                  {ligaCompetencias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  {ligaCompetencias.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.anio ? ` · ${c.anio}` : ''}</option>)}
                 </select>
                 <button onClick={traerDeLiga} disabled={!ligaElegida || trayendoLiga} className="btn-action" style={{ flex: '0 0 auto', fontSize: '0.75rem', padding: '10px 14px' }}>
                   {trayendoLiga ? 'TRAYENDO…' : 'TRAER DE LA LIGA'}

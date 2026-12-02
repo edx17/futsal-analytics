@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import { filtroNoVencidas } from '../utils/novedades';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import NovedadesModerno from '../ui/pantallas/NovedadesModerno';
 
 const EMOJIS = ['⚽', '🏋️‍♂️', '🏆', '⚠️', '🗓️', '🏥', '📊', '🔥', '🚌', '🍔', '💪', '🧠', '✅', '❌', '😀', '😁', '😂', '🤣', '😃', '😄', '😅', '😆', '😉', '😊', '😋', '😎', '😍', '😘', '🥰', '😗', '😙', '😚', '🙂', '🤗', '🤩', '🤔', '🤨', '😐', '😑', '😶', '🙄', '😏', '😣', '😥', '😮', '🤐', '😯', '😪', '😫', '🥱', '😴', '😌', '😛', '😜', '😝', '🤤', '😒', '😓', '😔', '😕', '🙃', '🫠', '🤑', '😲', '☹️', '🙁', '😖', '😞', '😟', '😤', '😢', '😭', '😦','💀','☠️','👻','👽','🤖','🎃'];
 
@@ -47,6 +49,10 @@ export default function Novedades() {
   const [historial, setHistorial] = useState([]);
   const [mostrarEmojis, setMostrarEmojis] = useState(false);
   const [eliminando, setEliminando] = useState(null);
+  const moderna = useVistaModerna();
+  /* Las vencidas van en su propia consulta: mezcladas con las vigentes, el
+     .limit() de las vigentes se llenaría de vencidas (utils/novedades.js). */
+  const [vencidas, setVencidas] = useState([]);
 
   const club_id = localStorage.getItem('club_id') || 'club_default';
   const esCT = perfil?.rol === 'ct';
@@ -61,7 +67,7 @@ export default function Novedades() {
   useEffect(() => {
     if (!perfil || club_id === 'club_default') return;
     const cargar = async () => {
-      await Promise.all([fetchCategorias(), fetchHistorial()]);
+      await Promise.all([fetchCategorias(), fetchHistorial(), moderna ? fetchVencidas() : null]);
     };
     cargar();
   }, [perfil, club_id]);
@@ -103,6 +109,23 @@ export default function Novedades() {
       );
     }
     setHistorial(resultado);
+  };
+
+  const fetchVencidas = async () => {
+    if (club_id === 'club_default') return;
+    const { data, error } = await supabase
+      .from('novedades')
+      .select('*, perfiles(nombre_completo, rol)')
+      .eq('club_id', club_id)
+      .lte('fecha_vencimiento', new Date().toISOString())
+      .order('fecha_creacion', { ascending: false })
+      .limit(20);
+    if (error) { console.error('fetchVencidas:', error); return; }
+    let resultado = data || [];
+    if (misCategorias.length > 0) {
+      resultado = resultado.filter(h => Array.isArray(h.categorias) && h.categorias.some(c => misCategorias.includes(c)));
+    }
+    setVencidas(resultado);
   };
 
   const toggleCategoria = (cat) => {
@@ -165,11 +188,21 @@ export default function Novedades() {
     }
     showToast('Novedad eliminada.', 'success');
     setHistorial(prev => prev.filter(h => h.id !== id));
+    setVencidas(prev => prev.filter(h => h.id !== id));
   };
 
   const todasSeleccionadas =
     categoriasDisponibles.length > 0 &&
     categoriasDestino.length === categoriasDisponibles.length;
+
+  if (moderna) {
+    return (
+      <NovedadesModerno v={{
+        mensaje, setMensaje, publico, setPublico, categoriasDisponibles, categoriasDestino, toggleCategoria, seleccionarTodas, todasSeleccionadas,
+        diasVencimiento, setDiasVencimiento, enviarNovedad, loading, historial, vencidas, EMOJIS, perfil, puedeEliminarTodo, eliminarNovedad, eliminando,
+      }} />
+    );
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.3s', maxWidth: '800px', margin: '0 auto' }}>

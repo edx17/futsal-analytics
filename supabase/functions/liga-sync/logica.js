@@ -235,3 +235,37 @@ export function planificar(existentes, recibidos) {
 
   return { guardar, resumen };
 }
+
+/* ── EL AÑO NUEVO ────────────────────────────────────────────────────────
+ * El 1° de enero la app abre sola el año nuevo y el anterior queda en el
+ * archivo. Las competencias del año nuevo se arman a partir de las del
+ * último año que haya, la primera vez que alguien actualiza:
+ *   - Primera: segundopalo la consulta por competencia + año, así que la
+ *     del año nuevo es la misma con el año cambiado. Queda activa.
+ *   - Inferiores: segundopalo usa una "edición" distinta cada año. Se crea
+ *     en pausa (activa = false, sin edicion_id) hasta saber la del año
+ *     nuevo; así no se consulta la del año pasado con el año cambiado. */
+export function competenciasDelAnio(existentes = [], anio) {
+  const deEseAnio = new Set(existentes.filter((c) => Number(c.anio) === anio).map((c) => `${c.division}|${c.categoria}`));
+  const anteriores = existentes.filter((c) => Number(c.anio) < anio);
+  if (!anteriores.length) return [];
+  const ultimo = Math.max(...anteriores.map((c) => Number(c.anio)));
+  return anteriores
+    .filter((c) => Number(c.anio) === ultimo && !deEseAnio.has(`${c.division}|${c.categoria}`))
+    .map((c) => {
+      const inferiores = c.fuente === 'inferiores';
+      const params = { ...(c.fuente_params || {}) };
+      if (inferiores) { params.edicion_anterior = params.edicion_id ?? null; params.edicion_id = null; }
+      return {
+        id: String(c.id).endsWith(`-${ultimo}`) ? `${String(c.id).slice(0, -String(ultimo).length)}${anio}` : `${c.id}-${anio}`,
+        division: c.division,
+        categoria: c.categoria,
+        anio,
+        nombre: c.nombre,
+        fuente: c.fuente,
+        fuente_params: params,
+        activa: !inferiores,
+        orden: c.orden,
+      };
+    });
+}
