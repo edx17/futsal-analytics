@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import FichaEmpleado from '../components/FichaEmpleado';
 import { manejaPlata, FICHA_VACIA, fichaDe } from '../analytics/tesoreria';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import EmpleadosModerno from '../ui/pantallas/EmpleadosModerno';
 
 function Empleados() {
   const { perfil } = useAuth();
@@ -12,6 +14,7 @@ function Empleados() {
   const { showToast } = useToast();
 
   const puedeEditar = manejaPlata(perfil?.rol);
+  const moderna = useVistaModerna();
 
   const [empleados, setEmpleados] = useState([]);
   const [jugadores, setJugadores] = useState([]);
@@ -31,6 +34,26 @@ function Empleados() {
     if (!error) setEmpleados(data || []);
     setJugadores(jubs || []);
   };
+
+  const fichaAbierta = ficha && (
+    <FichaEmpleado
+      inicial={ficha}
+      clubId={clubId}
+      jugadores={jugadores}
+      onCerrar={() => setFicha(null)}
+      onGuardado={() => { setFicha(null); fetchEmpleados(); }}
+      showToast={showToast}
+    />
+  );
+
+  if (moderna) {
+    return (
+      <>
+        <EmpleadosModerno v={{ empleados, puedeEditar, nuevo: () => setFicha({ ...FICHA_VACIA }), editar: (emp) => setFicha(fichaDe(emp)) }} />
+        {fichaAbierta}
+      </>
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', animation: 'fadeIn 0.3s', paddingBottom: '80px' }}>
@@ -79,16 +102,7 @@ function Empleados() {
         </div>
       </div>
 
-      {ficha && (
-        <FichaEmpleado
-          inicial={ficha}
-          clubId={clubId}
-          jugadores={jugadores}
-          onCerrar={() => setFicha(null)}
-          onGuardado={() => { setFicha(null); fetchEmpleados(); }}
-          showToast={showToast}
-        />
-      )}
+      {fichaAbierta}
     </div>
   );
 }

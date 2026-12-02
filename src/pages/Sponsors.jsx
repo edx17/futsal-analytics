@@ -4,6 +4,8 @@ import { useToast } from '../components/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { manejaPlata, hoyLocal, faltaColumna } from '../analytics/tesoreria';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import SponsorsModerno from '../ui/pantallas/SponsorsModerno';
 
 function Sponsors() {
   const { perfil } = useAuth();
@@ -13,6 +15,8 @@ function Sponsors() {
   const puedeEditar = manejaPlata(perfil?.rol);
 
   const [sponsors, setSponsors] = useState([]);
+  const [pagos, setPagos] = useState([]);
+  const moderna = useVistaModerna();
   const [jugadores, setJugadores] = useState([]); 
   const [empleados, setEmpleados] = useState([]);
   const [cargando, setCargando] = useState(false);
@@ -32,12 +36,20 @@ function Sponsors() {
     if (clubId) {
       fetchSponsors();
       fetchJugadores();
+      fetchPagos();
     }
   }, [clubId]);
 
   const fetchSponsors = async () => {
     const { data, error } = await supabase.from('sponsors').select('*').eq('club_id', clubId).order('nombre');
     if (!error) setSponsors(data || []);
+  };
+
+  /* Los cobros, del más nuevo al más viejo: la vista moderna muestra lo
+     cobrado en el año y el último cobro de cada sponsor. */
+  const fetchPagos = async () => {
+    const { data, error } = await supabase.from('sponsors_pagos').select('id, sponsor_id, monto, fecha_pago, metodo_pago').eq('club_id', clubId).order('fecha_pago', { ascending: false });
+    if (!error) setPagos(data || []);
   };
 
   const fetchJugadores = async () => {
@@ -128,8 +140,24 @@ function Sponsors() {
 
       showToast("Ingreso de sponsor registrado en Tesorería.", "success");
       setModalPago({ visible: false, sponsor: null });
+      fetchPagos();
     } catch (error) { showToast(error.message || "Error al registrar pago.", "error"); } finally { setCargando(false); }
   };
+
+  const nuevoSponsor = () => { setFormSponsor({ id: null, nombre: '', contacto_nombre: '', monto_aporte: '', periodicidad: 'mensual', estado: 'activo', fecha_vencimiento: '' }); setModalSponsor(true); };
+  const editarSponsor = (sp) => { setFormSponsor(sp); setModalSponsor(true); };
+  const cobrarSponsor = (sp) => { setFormPago({ monto: sp.monto_aporte, metodo_pago: 'Transferencia', fecha_pago: hoyLocal(), descripcion: '', aplicaComision: false, porcentajeComision: '', tipoReferido: 'jugador', jugadorReferidoId: '', nombreReferidoExterno: '' }); setModalPago({ visible: true, sponsor: sp }); };
+
+  if (moderna) {
+    return (
+      <SponsorsModerno v={{
+        sponsors, pagos, jugadores, puedeEditar, cargando,
+        nuevo: nuevoSponsor, editar: editarSponsor, cobrar: cobrarSponsor,
+        modalSponsor, setModalSponsor, formSponsor, setFormSponsor, guardarSponsor,
+        modalPago, setModalPago, formPago, setFormPago, registrarPago,
+      }} />
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', animation: 'fadeIn 0.3s', paddingBottom: '80px' }}>
