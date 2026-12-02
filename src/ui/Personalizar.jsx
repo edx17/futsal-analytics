@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Icono } from '../iconos';
 import { PALETAS, TEMA_POR_DEFECTO, ESTADOS, paletaDePixeles, variablesTema, esHex } from './tema';
-import { guardarTema } from './interfaz';
+import { guardarTema, elegirFondoDispositivo } from './interfaz';
 import { EscudoClub } from './ShellModerno';
 import QueMostrar from './QueMostrar';
 
@@ -132,7 +132,7 @@ export default function Personalizar({ perfil, permisos, clubId, tema, onCerrar 
                 <div className="m-rotulo">Fondo</div>
                 <div className="m-seg">
                   {[['oscuro', 'Oscuro'], ['claro', 'Claro'], ['auto', 'Automático']].map(([v, t]) => (
-                    <button key={v} type="button" style={{ flex: 1 }} aria-pressed={(actual.fondo || 'oscuro') === v} disabled={!puedeEditar} onClick={() => poner({ fondo: v })}>{t}</button>
+                    <button key={v} type="button" style={{ flex: 1 }} aria-pressed={(actual.fondo || 'oscuro') === v} disabled={!puedeEditar} onClick={() => { elegirFondoDispositivo(null); poner({ fondo: v }); }}>{t}</button>
                   ))}
                 </div>
               </section>
