@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabase';
 import { FICHA_VACIA } from '../analytics/tesoreria';
+import { useVistaModerna } from '../ui/vista';
+import { Icono } from '../iconos';
 
 /* ══════════════════════════════════════════════════════════════════════════
    FICHA DE EMPLEADO
@@ -17,6 +19,7 @@ export default function FichaEmpleado({ inicial, clubId, jugadores = [], color =
   const [form, setForm] = useState(() => ({ ...FICHA_VACIA, ...inicial }));
   const [guardando, setGuardando] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const moderna = useVistaModerna();
 
   const elegirJugador = (e) => {
     const id = e.target.value;
@@ -57,6 +60,65 @@ export default function FichaEmpleado({ inicial, clubId, jugadores = [], color =
   };
 
   const esViatico = !!form.jugador_id;
+
+  /* Interfaz moderna: los mismos campos y el mismo guardado. */
+  if (moderna) {
+    const campo = (k, rotulo, props = {}, ancho) => (
+      <label className="np-campo" style={ancho ? { gridColumn: '1 / -1' } : undefined}>
+        <span className="m-rotulo">{rotulo}</span>
+        <input className="m-input" value={form[k]} onChange={set(k)} {...props} />
+      </label>
+    );
+    return (
+      <div className="tn-modal-fondo" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && !guardando && onCerrar?.()}>
+        <div className="tn-modal" style={{ maxWidth: 620 }}>
+          <div className="tn-modal-cab">
+            <div><div className="m-rotulo">{esViatico ? 'Viático de jugador' : 'Personal'}</div><h2>{form.id ? 'Editar ficha' : 'Nueva ficha'}</h2></div>
+            <button type="button" className="tn-ico" aria-label="Cerrar" onClick={onCerrar} disabled={guardando}><Icono nombre="cerrar" size={16} /></button>
+          </div>
+          <div className="tn-modal-cuerpo">
+            <label className="np-campo">
+              <span className="m-rotulo">¿Es jugador del club?</span>
+              <select className="m-input" value={form.jugador_id} onChange={elegirJugador}>
+                <option value="">No, es staff o personal externo</option>
+                {jugadores.map((j) => <option key={j.id} value={j.id}>{j.apellido}, {j.nombre}</option>)}
+              </select>
+              <small className="ct-ayuda">Si es jugador, cobra viático y aparece en la pestaña Viáticos de Tesorería.</small>
+            </label>
+            <div className="np-campos">
+              {campo('nombre_completo', 'Nombre completo', { type: 'text' }, true)}
+              {campo('rol', 'Rol o cargo', { type: 'text', placeholder: esViatico ? 'Jugador' : 'Ej: Preparador físico' })}
+              {campo('sueldo_base', esViatico ? 'Viático mensual ($)' : 'Sueldo mensual ($)', { type: 'number', inputMode: 'decimal' })}
+              {campo('fecha_ingreso', 'Fecha de ingreso', { type: 'date' })}
+              <label className="np-campo">
+                <span className="m-rotulo">Estado</span>
+                <select className="m-input" value={form.estado} onChange={set('estado')}>
+                  <option value="Activo">Activo</option>
+                  <option value="Inactivo">Inactivo o baja</option>
+                </select>
+              </label>
+            </div>
+            <div className="m-rotulo em-sep"><Icono nombre="candado" size={13} />Datos personales</div>
+            <div className="np-campos">
+              {campo('dni', 'DNI', { type: 'text', inputMode: 'numeric' })}
+              {campo('telefono', 'Teléfono', { type: 'tel' })}
+              {campo('direccion', 'Dirección', { type: 'text' }, true)}
+            </div>
+            <div className="m-rotulo em-sep"><Icono nombre="banco" size={13} />Datos bancarios</div>
+            <div className="np-campos">
+              {campo('banco', 'Banco', { type: 'text', placeholder: 'Ej: Galicia o Mercado Pago' })}
+              {campo('alias', 'Alias', { type: 'text' })}
+              {campo('cbu', 'CBU o CVU', { type: 'text', inputMode: 'numeric' }, true)}
+            </div>
+          </div>
+          <div className="tn-modal-pie">
+            <button type="button" className="m-btn m-btn-s" onClick={onCerrar} disabled={guardando}>Cancelar</button>
+            <button type="button" className="m-btn m-btn-p" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar ficha'}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '12px' }}>

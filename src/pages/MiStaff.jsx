@@ -4,6 +4,8 @@ import { useConfigClub, segunClub } from '../club/useConfigClub';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastContext';
 import { useEsMovil } from '../utils/useEsMovil';
+import { useVistaModerna } from '../ui/vista';
+import MiStaffModerno from '../ui/pantallas/MiStaffModerno';
 
 // --- Iconos ---
 const IconEdit = () => (
@@ -36,6 +38,7 @@ export default function MiStaff() {
   const [guardando, setGuardando] = useState(false);
 
   const esMovil = useEsMovil();
+  const moderna = useVistaModerna();
 
   // 🔥 REGLA DE ORO: Determinar el clubID objetivo
   const clubIdObjetivo = perfil?.rol === 'superuser' 
@@ -117,6 +120,15 @@ export default function MiStaff() {
   };
 
   if (loading) return <div style={{ color: 'var(--text-dim)', padding: '20px' }}>Cargando staff...</div>;
+
+  if (moderna) {
+    return (
+      <MiStaffModerno v={{
+        staff, categorias: segunClub(categoriasClub, configClub), categoriasModal: segunClub(categoriasClub, configClub),
+        abrirModalEdicion, modalAbierto, setModalAbierto, usuarioEditando, categoriasSeleccionadas, toggleCategoria, guardarCambios, guardando,
+      }} />
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto', paddingBottom: '40px' }}>
