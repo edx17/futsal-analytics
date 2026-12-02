@@ -89,7 +89,15 @@ export async function cargarFichaKiosco() {
     if (funcionInexistente(error)) return { noDisponible: true };
     return { error };
   }
-  return { ficha: data };
+  /* El corte de amarillas del club y sus reinicios (migración 20261202120000),
+     para que el kiosco cuente igual que el staff. Si la función todavía no
+     está, sigue con el corte de 5 y sin reinicios. */
+  let disciplina = { umbral: 5, reinicios: [] };
+  try {
+    const r = await supabase.rpc('kiosco_disciplina', { p_token: token });
+    if (!r.error && r.data) disciplina = r.data;
+  } catch { /* sin la función: valores de siempre */ }
+  return { ficha: { ...data, disciplina } };
 }
 
 /* ── MIS DATOS (migración 20260925120000) ─────────────────────────────── */

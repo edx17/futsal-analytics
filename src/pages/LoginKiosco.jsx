@@ -476,7 +476,7 @@ export default function LoginKiosco() {
       historial: historialWellness(ficha.wellness, hoy, 7),
       proximo,
       sesiones: ficha.sesiones || [],
-      disciplina: disciplinaDe(ficha.tarjetas, ficha.sanciones),
+      disciplina: disciplinaDe(ficha.tarjetas, ficha.sanciones, ficha.disciplina?.umbral, { reinicios: ficha.disciplina?.reinicios || [], hoy: ficha.hoy || new Date() }),
     };
   }, [ficha]);
 

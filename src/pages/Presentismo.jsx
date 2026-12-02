@@ -14,6 +14,8 @@ import {
   CartesianGrid, Tooltip, ResponsiveContainer, Cell 
 } from 'recharts';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import PresentismoModerno from '../ui/pantallas/PresentismoModerno';
 
 function Presentismo() {
   const { perfil } = useAuth();
@@ -21,6 +23,7 @@ function Presentismo() {
   
   const clubId = perfil?.club_id || localStorage.getItem('club_id');
   const esJugador = perfil?.rol?.toLowerCase() === 'jugador';
+  const moderna = useVistaModerna();
 
   // --- VARIABLES DEL GRAN FILTRO ---
   const esCT = perfil?.rol === 'ct';
@@ -241,7 +244,7 @@ function Presentismo() {
         porc: asistJ.length > 0 ? Math.round((pres / asistJ.length) * 100) : 0,
         estadoGral: asistJ.slice(-3).every(a => a.estado === 'ausente') && asistJ.length >= 3 ? 'desertor' : 'ok'
       };
-    }).sort((a, b) => b.nombre.localeCompare(a.nombre));
+    }).sort((a, b) => a.nombre.localeCompare(b.nombre));   // A→Z (antes quedaba al revés)
 
     const computablesMes = histMensual.filter(h => cuentaParaPresentismo(h.estado));
     const presentesMes = computablesMes.filter(cuentaComoPresente2).length;
@@ -287,6 +290,15 @@ function Presentismo() {
 
   if (esJugador) return <div style={{ textAlign: 'center', padding: '50px' }}><Icono nombre="prohibido" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />ACCESO RESTRINGIDO</div>;
 
+
+  if (moderna) {
+    return (
+      <PresentismoModerno v={{
+        categoria, setCategoria, categoriasMostrar, fecha, setFecha, vista, setVista, cargando, jugadores, asistenciasHoy, setAsistenciasHoy,
+        notasHoy, setNotasHoy, guardarAsistencia, stats, resumenMes, claveMes, esMovil, fisicoDe: (j) => disponibilidadDe(lesiones, j.id, fecha),
+      }} />
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', animation: 'fadeIn 0.3s', paddingBottom: '80px' }}>

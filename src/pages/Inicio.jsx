@@ -28,6 +28,8 @@ import HeroPartido from '../ui/HeroPartido';
 import BloqueCentro from '../ui/BloquesCentro';
 import { filtroNoVencidas } from '../utils/novedades';
 import { Icono } from '../iconos';
+import { acumulacionActual, sancionesPendientes } from '../analytics/disciplina';
+import { leerReglasDisciplina } from '../utils/reglasDisciplina';
 
 /* ============================================================================
    CONFIG — Ajustá a tu realidad de datos.
@@ -40,65 +42,61 @@ import { Icono } from '../iconos';
    VERSION_ACTUAL en localStorage y no vuelve hasta el próximo release.
    Para publicar novedades: subí VERSION_ACTUAL y editá NOVEDADES_VERSION.
 ============================================================================ */
-const VERSION_ACTUAL = 'v0.00202612011040';
+const VERSION_ACTUAL = 'v0.00202612011602';
 const LS_VERSION_VISTA = 'vc_version_novedades_vista';
 
-const NOVEDADES_TITULO = 'Virtual.Club se ve nuevo';
-const NOVEDADES_BAJADA = 'Una interfaz nueva con los colores de tu club, una agenda propia con avisos al celular, y Mis torneos, el Microciclo y los creadores rediseñados.';
+const NOVEDADES_TITULO = 'Planificación y Disciplina, renovadas';
+const NOVEDADES_BAJADA = 'Banco de tareas, Libro táctico y Videoanálisis con el diseño nuevo, y Disciplina con una sola cuenta de amarillas para toda la app, que ahora se reinicia por período.';
 
 const NOVEDADES_VERSION = [
+  {
+    grupo: 'Planificación',
+    color: '#a855f7',
+    items: [
+      { t: 'Banco de tareas', d: 'Tarjetas con la pizarra de cada tarea, filtros por naturaleza y orden. Nueva tarea desde la pizarra, una rutina física o un video.' },
+      { t: 'Libro táctico', d: 'Las jugadas por situación, arrancando en "Todas". "Nueva jugada" abre la pizarra lista para el libro, y el PDF sale de lo que estás viendo.' },
+      { t: 'Videoanálisis', d: 'Tus videos con miniatura, botonera con colores y atajos de teclado, modo cine, y el explorador para armar playlists y compartirlas con los jugadores.' },
+      { t: 'Microciclo y creadores', d: 'Resumen de la semana con la carga de cada día, creador físico con plantillas de cancha y rutinas que se cargan en la sesión.' },
+    ],
+  },
+  {
+    grupo: 'Disciplina',
+    color: '#facc15',
+    items: [
+      { t: 'Una sola cuenta', d: 'Disciplina, el Inicio, la Citación y el kiosco cuentan igual las amarillas y las suspensiones. Antes, en enero, podían no coincidir.' },
+      { t: 'Reinicio por período', d: 'Las amarillas vuelven a cero el 1° de enero, o cuando el staff reinicia (por ejemplo, al empezar el Clausura), de una categoría o de todas.' },
+      { t: 'Lo pendiente se decide', d: 'Si alguien termina el período con una fecha sin cumplir, elegís jugador por jugador si la cumple igual o se anula. Las rojas siguen hasta cumplirse.' },
+      { t: 'El corte del club', d: 'Elegís cada cuántas amarillas se gana una fecha, y vale en toda la app.' },
+    ],
+  },
   {
     grupo: 'Interfaz nueva',
     color: '#00ff88',
     items: [
       { t: 'Con la cara de tu club', d: 'Toda la app toma los colores y el escudo del club, en modo oscuro o claro. Se cambia desde Personalizar.' },
-      { t: 'Centro de mando', d: 'El próximo partido fijo arriba, y bloques que elegís, ordenás y agrandás: forma, torneo, estado del plantel, lo de hoy y más. El manager define con qué arranca cada rol.' },
-      { t: 'Pensada para el celular', d: 'Barra de abajo con acceso rápido, menú completo y los filtros en una hoja que sube.' },
+      { t: 'Centro de mando', d: 'El próximo partido fijo arriba, y bloques que elegís, ordenás y agrandás. El manager define con qué arranca cada rol.' },
       { t: 'Colores que no engañan', d: 'Ganado, empatado y perdido son siempre verde, gris y rojo, sea cual sea el color del club.' },
     ],
   },
   {
-    grupo: 'Agenda (nuevo)',
+    grupo: 'Agenda',
     color: '#22d3ee',
     items: [
-      { t: 'Tu agenda personal', d: 'Además de partidos, entrenamientos, aptos, cuotas y cumpleaños: tus reuniones, tareas y recordatorios, con fecha, hora, lugar y observaciones.' },
-      { t: 'Avisos', d: 'Elegís cuándo te avisa (a la hora, 10 o 30 minutos antes, una hora o un día). Llega a la campanita y al celular, aunque la app esté cerrada.' },
-      { t: 'Con el staff', d: 'Es privada, pero podés invitar a otros del staff o compartirla con el cuerpo técnico. También se repite cada semana o cada mes.' },
-      { t: 'Mis pendientes', d: 'Anotás una tarea en un segundo y la tildás cuando está hecha. Las vencidas se marcan en rojo.' },
+      { t: 'Tu agenda personal', d: 'Tus reuniones, tareas y recordatorios junto a partidos, entrenamientos, aptos, cuotas y cumpleaños.' },
+      { t: 'Avisos', d: 'Elegís cuándo te avisa. Llega a la campanita y al celular, aunque la app esté cerrada.' },
+      { t: 'Con el staff', d: 'Es privada, pero podés invitar a otros del staff o compartirla con el cuerpo técnico.' },
     ],
   },
   {
     grupo: 'Competición',
     color: '#fbbf24',
     items: [
-      { t: 'Mis torneos', d: 'Resumen con puntos, forma y gráficos; tabla con escudos; fixture por fecha con el marcador a la vista; reporte, comparar, mi equipo y la llave de la copa.' },
-      { t: 'Otras competencias', d: 'La liga AFA con el diseño nuevo: tabla, fixture, playoff, goleadores y reportes.' },
-      { t: 'Partido', d: 'Nuevo partido, Continuar partido, Citación y Rivales también estrenan diseño. En Rivales, "Sin sistema identificado" cuando todavía no se sabe cómo juega.' },
-    ],
-  },
-  {
-    grupo: 'Planificación',
-    color: '#a855f7',
-    items: [
-      { t: 'Microciclo', d: 'Resumen de la semana con la carga de cada día, sesiones más claras y un editor de sesión nuevo.' },
-      { t: 'Creador físico', d: 'Plantillas de cancha (15-15, 30-30, RSA, COD) con volumen y duración calculados, y los ejercicios que ya usaste se autocompletan.' },
-      { t: 'Rutinas en la sesión', d: 'Desde el bloque físico de una sesión cargás una rutina guardada, o guardás ese bloque como rutina para reusarlo.' },
-      { t: 'Creador táctico', d: 'El editor toma el diseño nuevo, con textos más grandes y fáciles de leer.' },
-    ],
-  },
-  {
-    grupo: 'También desde la última versión',
-    color: '#94a3b8',
-    items: [
-      { t: 'Reportes de cierre de año', d: 'De jugador, categoría, club, torneo y jugador contra jugador, en PDF.' },
-      { t: 'Pruebas de jugadores', d: 'Candidatos, evaluación por puesto (con rúbrica de arquero) y cierre de la prueba.' },
-      { t: 'Configurador del club', d: 'Ramas, ligas y categorías: todas las listas de la app las siguen.' },
-      { t: 'Anotador y Libro táctico', d: 'Notas rápidas vinculadas a lo que estás mirando, y el playbook del club en PDF.' },
+      { t: 'Mis torneos y Otras competencias', d: 'Resumen, tabla con escudos, fixture por fecha, reportes y la llave de la copa, con el diseño nuevo.' },
+      { t: 'Partido', d: 'Nuevo partido, Continuar partido, Citación y Rivales también estrenan diseño.' },
     ],
   },
 ];
 
-const UMBRAL_AMARILLAS = 5;                                   // 5,10,15... => 1 fecha
 const WELL = { suenoRojo: 2, fatigaRoja: 4, estresRojo: 4, dolorRojo: 4 };
 
 /* Índice de readiness 1-5 (alto = mejor). Defaults 3 si falta el dato. */
@@ -643,57 +641,39 @@ export default function Inicio() {
         } else setUltAnalisis({ xgPropio: 0, xgRival: 0, ranking: [] });
 
       if (club) {
-      /* ===== DISCIPLINA (misma lógica que pantalla Disciplina) ===== */
-        const catDePartido = {}; (rMapPar.data || []).forEach((p) => { catDePartido[p.id] = p.categoria || 'Sin categoría'; });
-        // Las amarillas resetean por temporada (año calendario en curso), igual que el balance anual.
-        const partidosTemporada = new Set((rMapPar.data || []).filter((p) => { const f = parseFecha(p.fecha); return f && f.getFullYear() === Number(anio); }).map((p) => p.id));
+      /* ===== DISCIPLINA (la misma cuenta que Disciplina, Citación y el kiosco: analytics/disciplina.js) =====
+         Por categoría, dentro del período vigente (1° de enero o el último
+         reinicio del staff), con el corte que eligió el club. Antes acá las
+         bajas cumplidas del año anterior seguían descontando en enero. */
+        const catDePartido = {}; const fechaDePartido = {};
+        (rMapPar.data || []).forEach((p) => { catDePartido[p.id] = p.categoria || 'Sin categoría'; fechaDePartido[p.id] = p.fecha; });
+        const reglasDisc = await leerReglasDisciplina(club);
         const nombreJug = (id) => { const j = jugadores.find((x) => String(x.id) === String(id)); return j ? (j.apellido || j.nombre) : 'Jugador'; };
         const jugIdsCat = new Set(jugadores.map((j) => j.id));
 
-        // Amarillas por jugador + categoría (la acumulación corre por categoría)
-        const amarillasCat = {}; // key `${jid}|${cat}` => n
-        (tarjetas || []).forEach((t) => {
-          if (!t.id_jugador || t.accion !== 'Tarjeta Amarilla') return;
-          if (!partidosTemporada.has(t.id_partido)) return; // solo amarillas de la temporada en curso
-          const cat = catDePartido[t.id_partido] || 'Sin categoría';
-          if (catEq && cat !== categoriaActiva) return;
-          if (catsRama && !catsRama.includes(cat)) return;
-          const key = `${t.id_jugador}|${cat}`;
-          amarillasCat[key] = (amarillasCat[key] || 0) + 1;
-        });
-
-        const sanc = sanciones;
-        // Bajas de acumulación ya cumplidas (tipo='acumulacion'), por jugador + categoría
-        const bajasAcum = {}; // key `${jid}|${cat}` => n
-        // Fechas de roja pendientes, TRANSVERSALES (NO incluye las de acumulación)
-        const fechasRoja = {};
-        (sanc || []).forEach((s) => {
-          if (s.tipo === 'acumulacion') {
-            const key = `${s.jugador_id}|${s.categoria || 'Sin categoría'}`;
-            bajasAcum[key] = (bajasAcum[key] || 0) + 1;
-            return;
-          }
-          if ((catEq || catsRama) && !jugIdsCat.has(s.jugador_id)) return;
-          const tot = (s.fechas_tribunal || 0) + (s.fechas_internas || 0);
-          fechasRoja[s.jugador_id] = (fechasRoja[s.jugador_id] || 0) + Math.max(0, tot - (s.fechas_cumplidas || 0));
-        });
+        const tarjetasDisc = (tarjetas || [])
+          .filter((t) => t.id_jugador && t.accion === 'Tarjeta Amarilla')
+          .map((t) => ({ jugadorId: t.id_jugador, categoria: catDePartido[t.id_partido] || 'Sin categoría', fecha: fechaDePartido[t.id_partido], accion: t.accion }))
+          .filter((t) => !(catEq && t.categoria !== categoriaActiva) && !(catsRama && !catsRama.includes(t.categoria)));
+        const filasAcum = acumulacionActual({ tarjetas: tarjetasDisc, sanciones, reinicios: reglasDisc.reinicios, umbral: reglasDisc.umbral, hoy: new Date() });
+        const pendSanc = sancionesPendientes(sanciones).filter((p) => !(catEq || catsRama) || jugIdsCat.has(p.jugadorId));
 
         const alertas = [];
         const suspendidosIds = new Set();
         // Suspensión por acumulación de amarillas: ganadas − dadas de baja, POR CATEGORÍA
-        Object.entries(amarillasCat).forEach(([key, n]) => {
-          const [jid, cat] = key.split('|');
-          const ganadas = Math.floor(n / UMBRAL_AMARILLAS);
-          const cumplidas = bajasAcum[key] || 0;
-          const pendientes = Math.max(0, ganadas - cumplidas);
-          if (pendientes > 0) {
+        filasAcum.forEach((f) => {
+          const jid = String(f.jugadorId);
+          if (f.pendientes > 0) {
             suspendidosIds.add(jid);
-            alertas.push({ nivel: 'danger', ico: 'tarjetaRoja', titulo: `${nombreJug(jid)}: suspendido por amarillas`, sub: `${n} amarillas en ${cat} · ${pendientes} fecha${pendientes > 1 ? 's' : ''} pendiente${pendientes > 1 ? 's' : ''}`, ruta: '/disciplina' });
-          } else if (n % UMBRAL_AMARILLAS === UMBRAL_AMARILLAS - 1) {
-            alertas.push({ nivel: 'warning', ico: 'tarjeta', titulo: `${nombreJug(jid)}, a una del corte`, sub: `${n} amarillas en ${cat}`, ruta: '/disciplina' });
+            alertas.push({ nivel: 'danger', ico: 'tarjetaRoja', titulo: `${nombreJug(jid)}: suspendido por amarillas`, sub: `${f.amarillas} amarillas en ${f.categoria} · ${f.pendientes} fecha${f.pendientes > 1 ? 's' : ''} pendiente${f.pendientes > 1 ? 's' : ''}`, ruta: '/disciplina' });
+          } else if (f.alBorde) {
+            alertas.push({ nivel: 'warning', ico: 'tarjeta', titulo: `${nombreJug(jid)}, a una del corte`, sub: `${f.amarillas} amarillas en ${f.categoria}`, ruta: '/disciplina' });
           }
         });
-        Object.entries(fechasRoja).forEach(([jid, f]) => { if (f > 0) { suspendidosIds.add(jid); alertas.push({ nivel: 'danger', ico: 'prohibido', titulo: `${nombreJug(jid)}: ${f} fecha${f > 1 ? 's' : ''} de sanción`, sub: 'Tribunal de disciplina', ruta: '/disciplina' }); } });
+        // Rojas, sanciones internas y arrastres: fechas pendientes por jugador
+        const fechasPorJug = {};
+        pendSanc.forEach((p) => { if (!catEq || !p.categoria || p.categoria === categoriaActiva) fechasPorJug[p.jugadorId] = (fechasPorJug[p.jugadorId] || 0) + p.fechas; });
+        Object.entries(fechasPorJug).forEach(([jid, f]) => { if (f > 0) { suspendidosIds.add(String(jid)); alertas.push({ nivel: 'danger', ico: 'prohibido', titulo: `${nombreJug(jid)}: ${f} fecha${f > 1 ? 's' : ''} de sanción`, sub: 'Tribunal de disciplina', ruta: '/disciplina' }); } });
 
         /* ===== WELLNESS HOY ===== */
         const wVentana = wellVentana.filter((r) => !(catEq || catsRama) || jugIdsCat.has(r.jugador_id));
