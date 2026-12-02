@@ -12,6 +12,9 @@ import {
 import { REHAB_LIB } from '../utils/rehab';
 import { volverDesde, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import { useCategorias } from '../utils/useCategorias';
+import FisiologiaModerno from '../ui/pantallas/FisiologiaModerno';
 
 const ELITE = { musc: 48.5, adip: 9.0, sum6: 45.0, cmj: 55, abk: 62, broad: 2.60, yoyo: 21.0, visc: 4, imc: 23.0 };
 
@@ -95,6 +98,9 @@ export default function Rendimiento() {
   const [wellness, setWellness] = useState([]);
   const clubId = localStorage.getItem('club_id') || perfil?.club_id || localStorage.getItem('kiosco_club_id');
   const misCategorias = perfil?.categorias_asignadas || [];
+  /* El jugador y el kiosco siguen con la pantalla de siempre. */
+  const moderna = useVistaModerna() && !esJugador;
+  const { categorias } = useCategorias({ asignadas: misCategorias });
 
   useEffect(() => {
     const handleResize = () => setEsMovil(window.innerWidth <= 800);
@@ -206,6 +212,17 @@ export default function Rendimiento() {
       <span style={{ fontSize: '0.8rem', letterSpacing: 3, textTransform: 'uppercase' }}>Cargando datos...</span>
     </div>
   );
+
+  if (moderna) {
+    return (
+      <>
+        <FisiologiaModerno v={{ jugadores: jugadoresBD, ultimosDatos, historial, wellness, categorias, esMovil, abrirNueva: () => setModalOpen(true) }} />
+        {modalOpen && (
+          <ModalIngreso jugadores={jugadoresBD} clubId={clubId} onClose={() => setModalOpen(false)} onSuccess={() => { setModalOpen(false); cargarDatos(); }} showToast={showToast} />
+        )}
+      </>
+    );
+  }
 
   const TABS = [
     { id: 'resumen', ico: 'grafico', lbl: 'RESUMEN',  col: null },

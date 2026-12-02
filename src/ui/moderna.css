@@ -6,7 +6,10 @@
    La MARCA (Marca.jsx) no usa nada de esto. */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap');
 
-html[data-ui="moderna"] {
+/* Con [data-theme] en el selector para ganarle a :root[data-theme='light']
+   del modo claro viejo (App.css): si no, su --panel blanco y su --text se
+   mezclaban con las superficies de la interfaz nueva. */
+html[data-ui="moderna"], html[data-ui="moderna"][data-theme] {
   /* Las variables de siempre apuntan al tema: las pantallas que todavía no se
      rediseñaron toman igual los colores del club y del fondo elegido. */
   --panel: var(--s1);

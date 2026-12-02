@@ -49,6 +49,29 @@ export function cambiarDensidad(d) {
   window.dispatchEvent(new Event('tema:cambio'));
 }
 
+/* EL FONDO DE ESTE DISPOSITIVO
+ *
+ * El club elige su fondo en Personalizar (lo ven todos). Cada usuario puede
+ * cambiarlo para su dispositivo con el botón de Configuración ("Claro" /
+ * "Oscuro"): antes ese botón prendía el modo claro VIEJO encima de la
+ * interfaz nueva y se mezclaban los dos (tarjetas blancas con filas negras
+ * sobre fondo oscuro). Ahora es una sola cosa: cambia el fondo de la
+ * interfaz nueva en este dispositivo.
+ *
+ * 'fondo_dispositivo': 'claro' | 'oscuro' | 'club' (seguir al club). Sin
+ * valor, se respeta el modo claro que se haya elegido antes con el botón
+ * viejo ('virtualpro-theme' = 'light'). */
+export function fondoDelDispositivo() {
+  const f = leer('fondo_dispositivo');
+  if (f === 'claro' || f === 'oscuro') return f;
+  if (f === 'club') return null;
+  return leer('virtualpro-theme') === 'light' ? 'claro' : null;
+}
+export function elegirFondoDispositivo(fondo) {
+  escribir('fondo_dispositivo', fondo === 'claro' || fondo === 'oscuro' ? fondo : 'club');
+  window.dispatchEvent(new Event('tema:cambio'));
+}
+
 const claveTema = (clubId) => `tema_club_${clubId || 'sin_club'}`;
 
 export function leerTema(clubId) {
@@ -109,11 +132,12 @@ function traerTemaDeLaBase(clubId) {
 /** Aplica (o saca) el tema en <html>. Devuelve el tema vigente y el resultado de variablesTema. */
 export function useTemaAplicado(activo, clubId) {
   const [tema, setTema] = useState(() => leerTema(clubId));
+  const [fondoDisp, setFondoDisp] = useState(fondoDelDispositivo);
   const [densidad, setDensidad] = useState(leerDensidad);
   const [sistemaOscuro, setSistemaOscuro] = useState(() => (typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia('(prefers-color-scheme: dark)').matches));
 
   useEffect(() => {
-    const f = () => { setTema(leerTema(clubId)); setDensidad(leerDensidad()); };
+    const f = () => { setTema(leerTema(clubId)); setDensidad(leerDensidad()); setFondoDisp(fondoDelDispositivo()); };
     f();
     if (activo) traerTemaDeLaBase(clubId);
     window.addEventListener('tema:cambio', f);
@@ -123,7 +147,7 @@ export function useTemaAplicado(activo, clubId) {
     return () => { window.removeEventListener('tema:cambio', f); mq?.removeEventListener?.('change', g); };
   }, [clubId, activo]);
 
-  const calculado = variablesTema(tema, { sistemaOscuro });
+  const calculado = variablesTema(fondoDisp ? { ...tema, fondo: fondoDisp } : tema, { sistemaOscuro });
 
   useEffect(() => {
     const raiz = document.documentElement;
@@ -131,10 +155,17 @@ export function useTemaAplicado(activo, clubId) {
       raiz.removeAttribute('data-ui');
       raiz.removeAttribute('data-fondo');
       raiz.removeAttribute('data-densidad');
+      raiz.setAttribute('data-theme', leer('virtualpro-theme') === 'light' ? 'light' : 'dark');
+      window.dispatchEvent(new Event('tema:aplicado'));
       return undefined;
     }
     raiz.setAttribute('data-ui', 'moderna');
     raiz.setAttribute('data-fondo', calculado.modo);
+    /* El modo de las pantallas de siempre va con el de la interfaz nueva:
+       sus colores de estado (claros para fondo oscuro, oscuros para fondo
+       claro) tienen que coincidir con el fondo que se ve. */
+    raiz.setAttribute('data-theme', calculado.modo === 'claro' ? 'light' : 'dark');
+    window.dispatchEvent(new Event('tema:aplicado'));
     raiz.setAttribute('data-densidad', densidad);
     Object.entries(calculado.vars).forEach(([k, v]) => raiz.style.setProperty(k, v));
     return () => Object.keys(calculado.vars).forEach((k) => raiz.style.removeProperty(k));
