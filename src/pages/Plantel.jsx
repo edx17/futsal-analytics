@@ -17,6 +17,8 @@ import { descargarPlanilla } from '../utils/planillaExcel';
 import { coincideBusqueda } from '../utils/buscarJugador';
 import { linkWhatsApp } from '../utils/telefono';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import PlantelModerno from '../ui/pantallas/PlantelModerno';
 
 /* Centinela del selector: no es una categoría, es "quiero escribir una". */
 const OTRA = '__otra__';
@@ -50,6 +52,7 @@ function Plantel() {
   const puedeAdministrar = ['superuser', 'manager', 'admin'].includes(String(perfil?.rol || '').toLowerCase());
 
   const clubId = localStorage.getItem('club_id');
+  const moderna = useVistaModerna();
 
   /* Correcciones que los jugadores mandaron desde "Mis datos" del kiosco. */
   const { pendientes: solicitudes, recargar: recargarSolicitudes } = useSolicitudesPendientes(clubId, puedeAdministrar);
@@ -436,6 +439,41 @@ function Plantel() {
 
   if (!clubId) {
     return <div style={{ color: '#ef4444', textAlign: 'center', marginTop: '50px' }}>Debes configurar tu club primero.</div>;
+  }
+
+  const bajarPlanilla = async () => {
+    setBajandoPlanilla(true);
+    try {
+      await descargarPlanilla(jugadores.filter(estaActivo), localStorage.getItem('mi_club') || 'club');
+    } catch (err) {
+      console.error('Bajando planilla:', err);
+      showToast('No se pudo generar la planilla.', 'error');
+    } finally {
+      setBajandoPlanilla(false);
+    }
+  };
+
+  if (moderna) {
+    return (
+      <>
+        <PlantelModerno v={{
+          jugadores, jugadoresOrdenados, busqueda, setBusqueda, categoriasExistentes, filtroCategoria, setFiltroCategoria, verBajas, setVerBajas,
+          cantidadBajas, abrirNuevo, abrirEdicion, setJugadorSeleccionado, jugadorSeleccionado, enviarPorWhatsApp, copiarPinIndividual,
+          copiarTodosLosPINs, copiarTodosSeparados, puedeAdministrar, bajarPlanilla, bajandoPlanilla, setMostrarPlanilla, solicitudes,
+          setVerSolicitudes, bajaEnCurso, setBajaEnCurso, motivoBaja, setMotivoBaja, confirmarBaja, abrirBaja, reactivarJugador, eliminarJugador,
+          clubId, misCategorias, fetchJugadores, mostrarModalAlta, setMostrarModalAlta, formData, setFormData, handleSubirFoto, subiendoFoto,
+          opcionesCategoria, categoriaLibre, setCategoriaLibre, OTRA, handleGuardarJugador, ordenColumna, ordenAscendente,
+          manejarOrden: (k) => { if (k === ordenColumna) setOrdenAscendente(!ordenAscendente); else { setOrdenColumna(k); setOrdenAscendente(true); } },
+        }} />
+        {verSolicitudes && (
+          <SolicitudesCambio key={solicitudes.map((x) => x.id).join('-')} pendientes={solicitudes} jugadores={jugadores} showToast={showToast}
+            onResuelta={() => { recargarSolicitudes(); fetchJugadores(); }} onCerrar={() => setVerSolicitudes(false)} />
+        )}
+        {mostrarPlanilla && (
+          <CargaPlanilla jugadores={jugadores} clubId={clubId} showToast={showToast} onGuardado={fetchJugadores} onCerrar={() => setMostrarPlanilla(false)} />
+        )}
+      </>
+    );
   }
 
   const GRUPOS_PLANTEL = { gen: 'var(--text-dim)', acc: 'var(--text-dim)' };

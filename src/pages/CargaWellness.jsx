@@ -7,6 +7,9 @@ import { useNavigate } from 'react-router-dom';
 import { volverDesde, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
 
+import { useVistaModerna } from '../ui/vista';
+import WellnessModerno from '../ui/pantallas/WellnessModerno';
+
 const CargaWellness = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -20,6 +23,8 @@ const CargaWellness = () => {
 
   // --- VARIABLES DEL GRAN FILTRO ---
   const esCT = perfil?.rol === 'ct';
+  /* El kiosco y el jugador cargando lo suyo siguen con la vista de siempre. */
+  const moderna = useVistaModerna() && !esJugador;
   const misCategorias = useMemo(() => perfil?.categorias_asignadas || [], [JSON.stringify(perfil?.categorias_asignadas)]);
 
   const [jugadores, setJugadores] = useState([]);
@@ -44,6 +49,13 @@ const CargaWellness = () => {
   const [readiness, setReadiness] = useState({ sueno: 3, estres: 3, fatiga: 3, dolor_muscular: 3 });
   const [cargaPost, setCargaPost] = useState({ tipo_sesion: 'Entrenamiento', rpe: 5, minutos_actividad: 90 });
   const [mental, setMental] = useState({ animo: 3, motivacion: 3, ansiedad: 3, confianza: 3, notas: '' });
+  /* Qué partes se completaron de verdad (pre, mental, post). Antes se
+     guardaban las tres siempre, con los valores por defecto en las que nadie
+     tocó: el que sólo cargaba el PRE dejaba anotada una sesión de RPE 5 y 90
+     minutos que no existió (en Libertadores, 449 de 676 registros), y esa
+     carga falsa entraba en el ACWR. */
+  const [tocados, setTocados] = useState(() => new Set());
+  const tocar = (parte) => setTocados((t) => (t.has(parte) ? t : new Set([...t, parte])));
 
   const [fechaReferenciaReporte, setFechaReferenciaReporte] = useState(new Date());
   const [diasReporte, setDiasReporte] = useState([]);
@@ -111,7 +123,9 @@ const CargaWellness = () => {
     if (vistaActiva === 'reporte') {
       calcularPeriodoYTraerDatos();
     }
-  }, [fechaReferenciaReporte, filtroCategoria, vistaActiva, modoVistaReporte]);
+  /* `jugadores` también: el reporte filtra por ellos, y en el primer render
+     todavía no llegaron (el manager abría el reporte vacío). */
+  }, [fechaReferenciaReporte, filtroCategoria, vistaActiva, modoVistaReporte, jugadores]);
 
   const verificarDatosDelDia = async () => {
     try {
@@ -122,6 +136,11 @@ const CargaWellness = () => {
         throw error;
       }
 
+      const ya = new Set();
+      if (data?.sueno != null) ya.add('pre');
+      if (data?.animo != null) ya.add('mental');
+      if (data?.rpe != null) ya.add('post');
+      setTocados(ya);
       if (data) {
         setReadiness({ sueno: data.sueno || 3, estres: data.estres || 3, fatiga: data.fatiga || 3, dolor_muscular: data.dolor_muscular || 3 });
         setCargaPost({ tipo_sesion: data.tipo_sesion || 'Entrenamiento', rpe: data.rpe || 5, minutos_actividad: data.minutos_actividad || 90 });
@@ -145,12 +164,13 @@ const CargaWellness = () => {
         ? (localStorage.getItem('kiosco_club_id') || localStorage.getItem('club_id')) 
         : (perfil?.club_id || localStorage.getItem('club_id') || 'club_default');
 
-      const payload = {
-        club_id, jugador_id: jugadorSeleccionado, fecha,
-        sueno: readiness.sueno, estres: readiness.estres, fatiga: readiness.fatiga, dolor_muscular: readiness.dolor_muscular,
-        tipo_sesion: cargaPost.tipo_sesion, rpe: parseInt(cargaPost.rpe), minutos_actividad: parseInt(cargaPost.minutos_actividad),
-        animo: mental.animo, motivacion: mental.motivacion, ansiedad: mental.ansiedad, confianza: mental.confianza, notas_mentales: mental.notas
-      };
+      /* Sólo las partes que se completaron (y la que está abierta al guardar):
+         el upsert deja como estaban las columnas que no van en el payload. */
+      const partes = new Set([...tocados, modo]);
+      const payload = { club_id, jugador_id: jugadorSeleccionado, fecha };
+      if (partes.has('pre')) Object.assign(payload, { sueno: readiness.sueno, estres: readiness.estres, fatiga: readiness.fatiga, dolor_muscular: readiness.dolor_muscular });
+      if (partes.has('post')) Object.assign(payload, { tipo_sesion: cargaPost.tipo_sesion, rpe: parseInt(cargaPost.rpe), minutos_actividad: parseInt(cargaPost.minutos_actividad) });
+      if (partes.has('mental')) Object.assign(payload, { animo: mental.animo, motivacion: mental.motivacion, ansiedad: mental.ansiedad, confianza: mental.confianza, notas_mentales: mental.notas });
       const { error } = await supabase.from('wellness').upsert(payload, { onConflict: 'jugador_id, fecha' });
       if (error) throw error;
       showToast("Datos guardados con éxito", "success");
@@ -327,6 +347,20 @@ const CargaWellness = () => {
           <span style={{ fontWeight: 'bold', color: color, width: '20px', textAlign: 'right' }}>{valor}</span>
         </div>
       </div>
+    );
+  }
+
+  if (moderna) {
+    return (
+      <WellnessModerno v={{
+        vistaActiva, setVistaActiva, modoVistaReporte, setModoVistaReporte, categoriasMostrar, filtroCategoria, setFiltroCategoria,
+        navegarPeriodo, getTextoPeriodo, setFechaReferenciaReporte, cargandoReporte, jugadoresFiltrados, diasReporte, datosReporte,
+        calcularScoreReadiness, detalleRegistro, setDetalleRegistro, hoy: obtenerFechaLocal(), jugadores, jugadorSeleccionado,
+        setJugadorSeleccionado, fecha, setFecha, modo, setModo, readiness, mental, cargaPost, guardarWellness, cargando,
+        setReadiness: (x) => { tocar('pre'); setReadiness(x); },
+        setMental: (x) => { tocar('mental'); setMental(x); },
+        setCargaPost: (x) => { tocar('post'); setCargaPost(x); },
+      }} />
     );
   }
 
@@ -707,10 +741,10 @@ const CargaWellness = () => {
               <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px' }}>
                 ¿Cómo te levantaste hoy? Evalúa tu cuerpo antes de iniciar la actividad.
               </p>
-              <EscalaBotones label="Calidad de Sueño" icon="😴" valor={readiness.sueno} setValor={(v) => setReadiness({...readiness, sueno: v})} labelBajo="Mala" labelAlto="Excelente" />
-              <EscalaBotones label="Nivel de Estrés" icon="💆‍♂️" valor={readiness.estres} setValor={(v) => setReadiness({...readiness, estres: v})} invertido={true} labelBajo="Poco / Nada" labelAlto="Mucho Estrés" />
-              <EscalaBotones label="Fatiga General" icon="🥱" valor={readiness.fatiga} setValor={(v) => setReadiness({...readiness, fatiga: v})} invertido={true} labelBajo="Fresco / Nada" labelAlto="Mucha Fatiga" />
-              <EscalaBotones label="Dolor Muscular (DOMS)" icon="🦵" valor={readiness.dolor_muscular} setValor={(v) => setReadiness({...readiness, dolor_muscular: v})} invertido={true} labelBajo="Sin Dolor" labelAlto="Mucho Dolor" />
+              <EscalaBotones label="Calidad de Sueño" icon="😴" valor={readiness.sueno} setValor={(v) => (tocar('pre'), setReadiness)({...readiness, sueno: v})} labelBajo="Mala" labelAlto="Excelente" />
+              <EscalaBotones label="Nivel de Estrés" icon="💆‍♂️" valor={readiness.estres} setValor={(v) => (tocar('pre'), setReadiness)({...readiness, estres: v})} invertido={true} labelBajo="Poco / Nada" labelAlto="Mucho Estrés" />
+              <EscalaBotones label="Fatiga General" icon="🥱" valor={readiness.fatiga} setValor={(v) => (tocar('pre'), setReadiness)({...readiness, fatiga: v})} invertido={true} labelBajo="Fresco / Nada" labelAlto="Mucha Fatiga" />
+              <EscalaBotones label="Dolor Muscular (DOMS)" icon="🦵" valor={readiness.dolor_muscular} setValor={(v) => (tocar('pre'), setReadiness)({...readiness, dolor_muscular: v})} invertido={true} labelBajo="Sin Dolor" labelAlto="Mucho Dolor" />
             </div>
           )}
 
@@ -719,16 +753,16 @@ const CargaWellness = () => {
               <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px' }}>
                 ¿Cómo está tu cabeza hoy? Recordá que esta info es confidencial para el Cuerpo Técnico.
               </p>
-              <EscalaBotones label="Estado de Ánimo (Mood)" icon="🎭" valor={mental.animo} setValor={(v) => setMental({...mental, animo: v})} labelBajo="Triste / Apagado" labelAlto="Feliz / Positivo" />
-              <EscalaBotones label="Motivación y Ganas" icon="🔥" valor={mental.motivacion} setValor={(v) => setMental({...mental, motivacion: v})} labelBajo="Desganado / Apatía" labelAlto="A Tope / Entusiasmado" />
-              <EscalaBotones label="Nivel de Ansiedad" icon="🌬️" valor={mental.ansiedad} setValor={(v) => setMental({...mental, ansiedad: v})} invertido={true} labelBajo="Relajado / Nada" labelAlto="Nervioso / Presionado" />
-              <EscalaBotones label="Confianza y Foco" icon="🎯" valor={mental.confianza} setValor={(v) => setMental({...mental, confianza: v})} labelBajo="Dudoso / Distraído" labelAlto="Confiado / 100% Foco" />
+              <EscalaBotones label="Estado de Ánimo (Mood)" icon="🎭" valor={mental.animo} setValor={(v) => (tocar('mental'), setMental)({...mental, animo: v})} labelBajo="Triste / Apagado" labelAlto="Feliz / Positivo" />
+              <EscalaBotones label="Motivación y Ganas" icon="🔥" valor={mental.motivacion} setValor={(v) => (tocar('mental'), setMental)({...mental, motivacion: v})} labelBajo="Desganado / Apatía" labelAlto="A Tope / Entusiasmado" />
+              <EscalaBotones label="Nivel de Ansiedad" icon="🌬️" valor={mental.ansiedad} setValor={(v) => (tocar('mental'), setMental)({...mental, ansiedad: v})} invertido={true} labelBajo="Relajado / Nada" labelAlto="Nervioso / Presionado" />
+              <EscalaBotones label="Confianza y Foco" icon="🎯" valor={mental.confianza} setValor={(v) => (tocar('mental'), setMental)({...mental, confianza: v})} labelBajo="Dudoso / Distraído" labelAlto="Confiado / 100% Foco" />
               
               <div style={{ marginTop: '20px' }}>
                 <label style={{...labelStyle, color: '#c084fc'}}>¿Algo externo que te esté afectando? (Opcional)</label>
                 <textarea 
                   value={mental.notas} 
-                  onChange={e => setMental({...mental, notas: e.target.value})} 
+                  onChange={e => (tocar('mental'), setMental)({...mental, notas: e.target.value})} 
                   style={{ ...inputStyle, minHeight: '80px', resize: 'vertical', border: '1px solid rgba(168, 85, 247, 0.4)' }} 
                   placeholder="Ej: Problemas en casa, estrés por exámenes, dormí mal por ruidos, etc."
                 />
@@ -744,7 +778,7 @@ const CargaWellness = () => {
               
               <div style={{ marginBottom: '20px' }}>
                 <label style={labelStyle}>Tipo de Sesión</label>
-                <select value={cargaPost.tipo_sesion} onChange={e => setCargaPost({...cargaPost, tipo_sesion: e.target.value})} style={inputStyle}>
+                <select value={cargaPost.tipo_sesion} onChange={e => (tocar('post'), setCargaPost)({...cargaPost, tipo_sesion: e.target.value})} style={inputStyle}>
                   <option value="Entrenamiento">Entrenamiento</option>
                   <option value="Gimnasio">Gimnasio</option>
                   <option value="Partido">Partido</option>
@@ -755,7 +789,7 @@ const CargaWellness = () => {
               <div style={{ display: 'flex', gap: '20px', marginBottom: '20px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={labelStyle}>Minutos de Actividad</label>
-                  <input type="number" min="0" value={cargaPost.minutos_actividad} onChange={e => setCargaPost({...cargaPost, minutos_actividad: e.target.value})} style={{...inputStyle, fontSize: '1.5rem', textAlign: 'center', fontWeight: '900'}} />
+                  <input type="number" min="0" value={cargaPost.minutos_actividad} onChange={e => (tocar('post'), setCargaPost)({...cargaPost, minutos_actividad: e.target.value})} style={{...inputStyle, fontSize: '1.5rem', textAlign: 'center', fontWeight: '900'}} />
                 </div>
               </div>
 
@@ -770,7 +804,7 @@ const CargaWellness = () => {
                 <input 
                   type="range" min="1" max="10" 
                   value={cargaPost.rpe} 
-                  onChange={e => setCargaPost({...cargaPost, rpe: e.target.value})} 
+                  onChange={e => (tocar('post'), setCargaPost)({...cargaPost, rpe: e.target.value})} 
                   style={{ width: '100%', accentColor: cargaPost.rpe > 7 ? '#ef4444' : cargaPost.rpe > 4 ? '#eab308' : '#10b981', height: '8px' }} 
                 />
                 
