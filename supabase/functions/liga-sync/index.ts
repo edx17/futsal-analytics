@@ -15,7 +15,8 @@
 // clubes). Leer los datos lo puede todo el mundo (ver la migración liga_afa).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { consultasDe, planificar, TIPOS_INFERIORES, competenciasDelAnio } from "./logica.js";
+import { consultasDe, planificar, TIPOS_INFERIORES, competenciasDelAnio,
+  pendientesDeEdicion, edicionesAProbar, edicionesPorDivision, abrirConEdicion } from "./logica.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -105,6 +106,7 @@ Deno.serve(async (req) => {
      del año anterior (logica.js, competenciasDelAnio): Primera queda lista,
      inferiores en pausa hasta saber su edición. Sólo al aplicar. */
   let abiertas: string[] = [];
+  const ediciones: { id: string; edicion: number }[] = [];
   if (aplicar) {
     const anio = Number(new Intl.DateTimeFormat("en", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric" }).format(new Date()));
     const { data: todas } = await admin.from("liga_competencias").select("*");
@@ -112,6 +114,33 @@ Deno.serve(async (req) => {
     if (nuevas.length) {
       const { error } = await admin.from("liga_competencias").upsert(nuevas, { onConflict: "id", ignoreDuplicates: true });
       if (!error) abiertas = nuevas.map((c) => c.id);
+    }
+
+    /* Inferiores en pausa: se busca su edición del año en segundopalo
+       (logica.js, edicionesPorDivision). Las que aparecen se activan y se
+       bajan en esta misma actualización; las que no, se prueban la próxima. */
+    const { data: actuales } = await admin.from("liga_competencias").select("*");
+    const pendientes = pendientesDeEdicion(actuales || [], anio);
+    if (pendientes.length) {
+      const divisiones = [...new Set(pendientes.map((c) => c.division))];
+      const categoria = pendientes[0].fuente_params?.categoria_id;
+      const probadas = [];
+      for (const edicion of edicionesAProbar(actuales || [])) {
+        await dormir(PAUSA_MS);
+        try {
+          const res = await fetch(SEGUNDOPALO_URL + "get_partidos_inferiores_por_edicion_categoria_tipo_inferiores", {
+            method: "POST", headers: CABECERAS,
+            body: JSON.stringify({ p_edicion_id: edicion, p_categoria_id: categoria, p_tipo_torneo_inferiores_id: 1 }),
+          });
+          probadas.push({ edicion, filas: res.ok ? await res.json() : [] });
+        } catch { /* se prueba de nuevo en la próxima */ }
+        const halladas = edicionesPorDivision(probadas, divisiones, anio);
+        if (divisiones.every((d) => halladas[d] != null)) break;
+      }
+      for (const c of abrirConEdicion(pendientes, edicionesPorDivision(probadas, divisiones, anio))) {
+        const { error } = await admin.from("liga_competencias").update({ activa: c.activa, fuente_params: c.fuente_params }).eq("id", c.id);
+        if (!error) ediciones.push({ id: c.id, edicion: c.fuente_params.edicion_id });
+      }
     }
   }
 
@@ -162,5 +191,5 @@ Deno.serve(async (req) => {
     resultado.push(fila);
   }
 
-  return responder({ modo: aplicar ? "aplicar" : "previa", competencias: resultado, abiertas });
+  return responder({ modo: aplicar ? "aplicar" : "previa", competencias: resultado, abiertas, ediciones });
 });

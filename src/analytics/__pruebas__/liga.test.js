@@ -5,7 +5,7 @@ import {
 } from '../liga';
 import { ordenarJornadas, ruedaDeJornada } from '../../utils/ruedas';
 import { crucesDeLiga } from '../../utils/importarFixtureJson';
-import { normalizarPrimera, normalizarInferiores, consultaDe, consultasDe, planificar, bloqueDeFase, etapaInferiores, competenciasDelAnio } from '../../../supabase/functions/liga-sync/logica.js';
+import { normalizarPrimera, normalizarInferiores, consultaDe, consultasDe, planificar, bloqueDeFase, etapaInferiores, competenciasDelAnio, pendientesDeEdicion, edicionesAProbar, edicionesPorDivision, abrirConEdicion } from '../../../supabase/functions/liga-sync/logica.js';
 
 const p = (o) => ({ jornada: 1, fecha: '2026-03-28', hora: '20:00', estado: 'Finalizado', goleadores_local: null, goleadores_visitante: null, ...o });
 
@@ -336,5 +336,37 @@ describe('el año nuevo de la liga', () => {
     expect(competenciasDelAnio(ya, 2027).map((c) => c.id)).toEqual(['afa-a-3ra-2027']);
     expect(competenciasDelAnio(de2026, 2026)).toEqual([]);
     expect(competenciasDelAnio([], 2027)).toEqual([]);
+  });
+});
+
+describe('liga-sync · edición de inferiores del año nuevo', () => {
+  const comps = [
+    { id: 'afa-a-3ra-2026', division: 'A', anio: 2026, fuente: 'inferiores', activa: true, fuente_params: { edicion_id: 123, categoria_id: 2 } },
+    { id: 'afa-d-3ra-2026', division: 'D', anio: 2026, fuente: 'inferiores', activa: true, fuente_params: { edicion_id: 130, categoria_id: 2 } },
+    { id: 'afa-a-3ra-2027', division: 'A', anio: 2027, fuente: 'inferiores', activa: false, fuente_params: { edicion_id: null, edicion_anterior: 123, categoria_id: 2 } },
+    { id: 'afa-d-3ra-2027', division: 'D', anio: 2027, fuente: 'inferiores', activa: false, fuente_params: { edicion_id: null, edicion_anterior: 130, categoria_id: 2 } },
+    { id: 'afa-a-1ra-2027', division: 'A', anio: 2027, fuente: 'primera', activa: true, fuente_params: { competencia_id: 1 } },
+  ];
+  it('sólo esperan edición las inferiores del año en pausa', () => {
+    expect(pendientesDeEdicion(comps, 2027).map((c) => c.id)).toEqual(['afa-a-3ra-2027', 'afa-d-3ra-2027']);
+  });
+  it('prueba los números que siguen al último conocido', () => {
+    expect(edicionesAProbar(comps, 3)).toEqual([131, 132, 133]);
+    expect(edicionesAProbar([], 3)).toEqual([]);
+  });
+  it('elige por división la primera edición de ese año, y la D aunque venga en zonas', () => {
+    const f = (division, fecha) => ({ division, fecha });
+    const probadas = [
+      { edicion: 133, filas: [f('A', '2027-03-20')] },
+      { edicion: 131, filas: [] },
+      { edicion: 132, filas: [f('A', '2026-11-01')] },
+      { edicion: 134, filas: [f('A', '2027-03-19')] },
+      { edicion: 140, filas: [f('D1', '2027-04-10'), f('D2', '2027-04-11')] },
+    ];
+    expect(edicionesPorDivision(probadas, ['A', 'D'], 2027)).toEqual({ A: 133, D: 140 });
+  });
+  it('abre sólo las que encontraron edición', () => {
+    const abiertas = abrirConEdicion(pendientesDeEdicion(comps, 2027), { A: 133 });
+    expect(abiertas).toEqual([{ id: 'afa-a-3ra-2027', activa: true, fuente_params: { edicion_id: 133, edicion_anterior: 123, categoria_id: 2 } }]);
   });
 });

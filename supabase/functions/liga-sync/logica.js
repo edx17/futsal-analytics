@@ -269,3 +269,49 @@ export function competenciasDelAnio(existentes = [], anio) {
       };
     });
 }
+
+/* ── LA EDICIÓN DE INFERIORES DEL AÑO NUEVO ──────────────────────────────
+ * segundopalo numera las ediciones correlativas (2026: A 123, B 125, C 127,
+ * D 130) y cada partido trae su división y su fecha. Para encontrar la del
+ * año nuevo se prueban los números que siguen al último conocido y se toma,
+ * por división, la primera cuyos partidos sean de esa división y de ese año
+ * (la primera es la del torneo regular: la que sigue suele ser otra copa). */
+
+/** Inferiores del año que todavía esperan su edición. */
+export function pendientesDeEdicion(competencias = [], anio) {
+  return competencias.filter((c) => c.fuente === 'inferiores' && Number(c.anio) === anio && !c.activa && c.fuente_params?.edicion_id == null);
+}
+
+/** Los números de edición a probar: los que siguen al último conocido. */
+export function edicionesAProbar(competencias = [], cuantas = 40) {
+  const conocidas = competencias
+    .flatMap((c) => [c.fuente_params?.edicion_id, c.fuente_params?.edicion_anterior])
+    .map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!conocidas.length) return [];
+  const desde = Math.max(...conocidas) + 1;
+  return Array.from({ length: cuantas }, (_, i) => desde + i);
+}
+
+/* "D" en la app; en segundopalo la D viene partida en zonas "D1", "D2". */
+const mismaDivision = (deLaFuente, nuestra) => String(deLaFuente || '').toUpperCase().startsWith(String(nuestra || '').toUpperCase());
+
+/** De lo que devolvió cada edición probada ({ edicion, filas }), la de cada división en ese año: { A: 140, … }. */
+export function edicionesPorDivision(probadas = [], divisiones = [], anio) {
+  const elegidas = {};
+  for (const { edicion, filas } of [...probadas].sort((a, b) => a.edicion - b.edicion)) {
+    if (!Array.isArray(filas) || !filas.length) continue;
+    const delAnio = filas.filter((f) => String(f?.fecha || '').startsWith(String(anio)));
+    if (!delAnio.length) continue;
+    for (const d of divisiones) {
+      if (elegidas[d] == null && delAnio.every((f) => mismaDivision(f?.division, d))) elegidas[d] = edicion;
+    }
+  }
+  return elegidas;
+}
+
+/** Las competencias que se abren con su edición encontrada (lo que se guarda). */
+export function abrirConEdicion(pendientes = [], elegidas = {}) {
+  return pendientes
+    .filter((c) => elegidas[c.division] != null)
+    .map((c) => ({ id: c.id, activa: true, fuente_params: { ...(c.fuente_params || {}), edicion_id: elegidas[c.division] } }));
+}
