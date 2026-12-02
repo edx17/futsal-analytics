@@ -7,6 +7,8 @@ import { useCategorias } from '../utils/useCategorias';
 import InfoBox from '../components/InfoBox';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import TransferenciasModerno from '../ui/pantallas/TransferenciasModerno';
 
 const MONO = 'JetBrains Mono, monospace';
 
@@ -17,6 +19,7 @@ function Transferencias() {
   const { perfil } = useAuth();
 
   const misCategorias = perfil?.categorias_asignadas || [];
+  const moderna = useVistaModerna();
 
   const [transferencias, setTransferencias] = useState([]);
   const [jugadores, setJugadores] = useState([]);
@@ -295,6 +298,16 @@ function Transferencias() {
 
   const GRUPOS_TRANS = { gen: 'var(--text-dim)', eco: '#00ff88' };
   const GRUPOS_TRANS_LABEL = { gen: 'DATOS', eco: 'ECONÓMICO' };
+  if (moderna) {
+    return (
+      <TransferenciasModerno v={{
+        loading, transferencias, transFiltradas, prestamosActivos, historial, tab, setTab, filtroCategoria, setFiltroCategoria,
+        filtroTipo, setFiltroTipo, categoriasDisponibles, infoJugador, diasHasta, jugadores, form, setForm, modalAbierto, setModalAbierto,
+        abrirModal, seleccionarJugador, handleGuardar, handleRetornar, handleComprado, handleEliminar,
+      }} />
+    );
+  }
+
   const COLS_TRANS = [
     { k: 'tipo', t: 'TIPO', g: 'gen', r: t => chipTipo(t) },
     { k: 'destino', t: 'DESTINO / ORIGEN', g: 'gen', r: t => <><Icono nombre={t.direccion === 'Entrante' ? 'volver' : 'avanzar'} size="1em" style={{ marginRight: 4 }} />{t.club_destino || '—'}</> },
