@@ -12,6 +12,9 @@ import {
   disponibilidadDe, resumenPlantel,
 } from '../utils/disponibilidad';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import { useCategorias } from '../utils/useCategorias';
+import EnfermeriaModerno from '../ui/pantallas/EnfermeriaModerno';
 
 /* ══════════════════════════════════════════════════════════════════════════
    ENFERMERÍA
@@ -215,6 +218,9 @@ function Enfermeria() {
   const esCT = rol === 'ct';
   const misCategorias = useMemo(() => perfil?.categorias_asignadas || [], [perfil?.categorias_asignadas]);
   const miJugadorId = isKiosco ? kioscoJugadorId : perfil?.jugador_id;
+  /* El jugador y el kiosco siguen con la vista de siempre. */
+  const moderna = useVistaModerna() && !esJugador;
+  const { categorias } = useCategorias({ asignadas: misCategorias });
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -540,6 +546,17 @@ function Enfermeria() {
   /* ══════════════════════════════════════════════════════════════════════
      VISTA DEL CUERPO TÉCNICO
      ══════════════════════════════════════════════════════════════════════ */
+  if (moderna) {
+    return (
+      <EnfermeriaModerno v={{
+        perfil, puedeEditar, cargando, jugadores, lesiones, partidos, hoy, categorias, nombreDe,
+        form, setForm, editando, abrirNueva, abrirEdicion, cambiarGravedad, guardar, guardando,
+        cerrarForm: () => { setEditando(false); setForm(FORM_VACIO); },
+        darDeAlta, pasarAReadaptacion, agregarNota, notaNueva, setNotaNueva, publicarParte, partidosParaLesion,
+      }} />
+    );
+  }
+
   const ejerciciosForm = ejerciciosParaZona(form.zona);
 
   return (
