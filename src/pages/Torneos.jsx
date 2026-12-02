@@ -226,12 +226,20 @@ function Torneos() {
         setTorneoActivo(torneosFiltrados[0]);
       }
     } else {
+      pedidoFixture.current += 1; // lo que esté en camino ya no vale
       setTorneoActivo(null);
       setFixture([]);
     }
   }, [torneosFiltrados]);
 
+  /* Sólo vale la respuesta del último torneo pedido. Un torneo largo (300
+     cruces) tarda más que una copa de 2 partidos: si el usuario cambia de
+     torneo mientras el largo carga, su respuesta llegaba después y pisaba
+     la de la copa (la pantalla mostraba el torneo con la copa elegida). */
+  const pedidoFixture = React.useRef(0);
   const fetchFixture = async (idTorneo, categoriaTorneo) => {
+    const pedido = ++pedidoFixture.current;
+    const vigente = () => pedido === pedidoFixture.current;
     // Paginado: un torneo largo con muchos cruces ajenos pasa las 1000 filas
     // que PostgREST devuelve como maximo, y las recorta sin avisar.
     // SIN EMBED de `rivales`: desde que `partidos` tiene DOS claves foraneas
@@ -249,12 +257,14 @@ function Torneos() {
         .eq('categoria', categoriaTorneo)
         .order('id')
     ).catch((e) => {
+      if (!vigente()) return null;
       // Antes esto se tragaba el error y el fixture aparecia vacio como si no
       // hubiera partidos cargados. Si falla, que se vea en la consola.
       console.error('[Torneos] fetchFixture fallo:', e?.message || e, { idTorneo, categoriaTorneo });
       return null;
     });
 
+    if (!vigente()) return;
     if (!partidosData) {
       showToast("No se pudo cargar el fixture. Mirá la consola para el detalle.", "error");
       setFixture([]);
@@ -306,7 +316,7 @@ function Torneos() {
       };
     });
 
-    setFixture(partidosConStatus);
+    if (vigente()) setFixture(partidosConStatus);
   };
 
   useEffect(() => {
@@ -1063,10 +1073,9 @@ function Torneos() {
   /* ══════════════════════════════════════════════════════════════════════
      SOLAPAS COMPARAR Y MI EQUIPO
 
-     Las dos trabajan sobre `fixture` completo y NO sobre `fixtureRueda`: el
-     sentido de comparar rueda 1 con rueda 2 se pierde si arriba hay un filtro
-     que ya dejó una sola rueda, y el resumen de mi equipo es del torneo
-     entero.
+     Regla de la pantalla: si hay un filtro arriba, filtra todo. Mi equipo y
+     la comparación entre equipos usan `fixtureRueda`. La única excepción es
+     comparar 1ª contra 2ª rueda, que necesita las dos por definición.
      ══════════════════════════════════════════════════════════════════════ */
 
   const equiposDelTorneo = useMemo(
@@ -1109,15 +1118,15 @@ function Torneos() {
     if (!rivalComparar) return null;
     return {
       tipo: 'equipos',
-      a: armarLado(miClubGlobal || 'MI EQUIPO', fixture, miClubGlobal),
-      b: armarLado(rivalComparar, fixture, rivalComparar),
+      a: armarLado(miClubGlobal || 'MI EQUIPO', fixtureRueda, miClubGlobal),
+      b: armarLado(rivalComparar, fixtureRueda, rivalComparar),
     };
-  }, [modoComparar, fixture, hayRuedas, ruedaDe, miClubGlobal, rivalComparar, armarLado]);
+  }, [modoComparar, fixture, fixtureRueda, hayRuedas, ruedaDe, miClubGlobal, rivalComparar, armarLado]);
 
-  /* El torneo entero de mi equipo, sin el filtro de rueda de arriba. */
+  /* Mi equipo en lo que está filtrado arriba (si se eligió una rueda, esa rueda). */
   const miEquipo = useMemo(() => {
     if (!miClubGlobal) return null;
-    const resultados = resultadosDe(fixture, miClubGlobal, miClubGlobal);
+    const resultados = resultadosDe(fixtureRueda, miClubGlobal, miClubGlobal);
     if (resultados.length === 0) return null;
     const deLocal = resultados.filter(r => r.condicion === 'Local');
     const deVisita = resultados.filter(r => r.condicion === 'Visitante');
@@ -1127,17 +1136,17 @@ function Torneos() {
       rachas: rachasDe(resultados),
       local: statsDe(deLocal),
       visitante: statsDe(deVisita),
-      puesto: puestoDe(calcularTabla(fixture, miClubGlobal), miClubGlobal),
-      totalEquipos: calcularTabla(fixture, miClubGlobal).length,
+      puesto: puestoDe(calcularTabla(fixtureRueda, miClubGlobal), miClubGlobal),
+      totalEquipos: calcularTabla(fixtureRueda, miClubGlobal).length,
       ...mejorYPeor(resultados),
     };
-  }, [fixture, miClubGlobal]);
+  }, [fixtureRueda, miClubGlobal]);
 
   /* ══ LAS PLACAS DEL TORNEO ══
      La de tabla sale de la vista que el usuario está mirando (rueda y modo
      local/visitante incluidos): si filtró la segunda rueda, la placa es de la
-     segunda rueda. La de campaña es del torneo entero, que es de lo que se
-     habla cuando se publica el recorrido.
+     segunda rueda. La de campaña sale de "Mi equipo", que también respeta el
+     filtro de rueda (sin filtro, es el torneo entero).
 
      `miClubGlobal` es la CLAVE con la que mi equipo aparece en la tabla (viene
      con el sufijo de categoría). El nombre que se imprime sale de

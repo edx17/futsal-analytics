@@ -398,6 +398,7 @@ export default function Inicio() {
 
   /* ---- Carga principal ---- */
   useEffect(() => {
+    let cancelado = false;
     async function cargar() {
       try {
         setCargando(true);
@@ -414,6 +415,7 @@ export default function Inicio() {
         let clubNombre = localStorage.getItem('mi_club') || '';
         if (club) {
           const { data: c } = await supabase.from('clubes').select('nombre, escudo_url').eq('id', club).maybeSingle();
+          if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
           if (c) { setNombreClub(c.nombre); setEscudoClub(c.escudo_url); clubNombre = c.nombre || clubNombre; }
         } else if (esSuperUser) { setNombreClub('VISTA GLOBAL MASTER'); setEscudoClub(''); }
 
@@ -421,9 +423,11 @@ export default function Inicio() {
         let catsClub = [];
         if (club) {
           const cfgClub = vistaPorRama(await leerConfigClub(club), rama);
+          if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
           if (misCategorias.length > 0) catsClub = segunClub(misCategorias, cfgClub, { soloLasDeDatos: true });
           else {
             const { data: cats } = await supabase.from('partidos').select('categoria').eq('club_id', club);
+            if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
             // Con el configurador del club: sus categorías activas, en su orden (más las que tengan partidos sin configurar).
             catsClub = segunClub(cats ? [...new Set(cats.map((x) => x.categoria).filter(Boolean))] : [], cfgClub);
           }
@@ -438,6 +442,7 @@ export default function Inicio() {
         if (club && rol !== 'jugador') {
           const { data: nov } = await supabase.from('novedades').select('*, perfiles(nombre_completo, rol)')
             .eq('club_id', club).in('publico_objetivo', ['CT', 'Ambos']).or(filtroNoVencidas()).order('fecha_creacion', { ascending: false }).limit(4);
+          if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
           if (nov) setNovedades(catEq ? nov.filter((n) => (n.categorias || []).includes(categoriaActiva)) : nov);
         }
 
@@ -445,6 +450,7 @@ export default function Inicio() {
         if (rol === 'jugador') {
           if (miJug) {
             const { data: w } = await supabase.from('wellness').select('*').eq('jugador_id', miJug).order('fecha', { ascending: false }).limit(7);
+            if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
             if (w) setDatosWellness(w);
           }
           setCargando(false);
@@ -482,6 +488,7 @@ export default function Inicio() {
         else if (catsRama) { qUlt = qUlt.in('categoria', catsRama); qPro = qPro.in('categoria', catsRama); qAnual = qAnual.in('categoria', catsRama); qJug = qJug.in('categoria', catsRama); }
 
         const [rUlt, rPro, rAnual, rJug, rMapPar] = await Promise.all([qUlt, qPro, qAnual, qJug, qMapPar]);
+        if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
         // Solo MIS partidos: descarto los cruces del fixture entre otros equipos
         // (mismo club_id, pero condicion 'Neutral' y nombre_propio = otro equipo).
         const _norm = (s) => String(s || '').trim().toLowerCase();
@@ -634,6 +641,7 @@ export default function Inicio() {
               ])
             : Promise.resolve(null),
         ]);
+        if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
 
         // Engine sobre el último partido (xG + figuras)
         if (partidosJug[0]) {
@@ -648,6 +656,7 @@ export default function Inicio() {
         const catDePartido = {}; const fechaDePartido = {};
         (rMapPar.data || []).forEach((p) => { catDePartido[p.id] = p.categoria || 'Sin categoría'; fechaDePartido[p.id] = p.fecha; });
         const reglasDisc = await leerReglasDisciplina(club);
+        if (cancelado) return; // cambió el club o la categoría: esta carga ya no vale
         const nombreJug = (id) => { const j = jugadores.find((x) => String(x.id) === String(id)); return j ? (j.apellido || j.nombre) : 'Jugador'; };
         const jugIdsCat = new Set(jugadores.map((j) => j.id));
 
@@ -820,9 +829,10 @@ export default function Inicio() {
       } else { setTriage([]); setPulso({ score: null, registros: 0, enRojo: 0 }); setPrep(null); setPlantelHoy(null); setTorneo(null); setSemana([]); setPlata(null); setTutoresBD([]); setWellnessVentana([]); setJugadoresBD([]); }
 
         setCargando(false);
-      } catch (err) { console.error('Error cargando dashboard:', err); setCargando(false); }
+      } catch (err) { console.error('Error cargando dashboard:', err); if (!cancelado) setCargando(false); }
     }
     cargar();
+    return () => { cancelado = true; };
   }, [clubActivo, esSuperUser, rol, categoriaActiva, esCT, verPlata, misCategorias, perfil?.id, perfil?.jugador_id, rama, moderna]);
 
   /* ---- Selectores ---- */

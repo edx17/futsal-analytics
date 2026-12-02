@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import { Icono } from '../iconos';
 import { useVistaModerna } from '../ui/vista';
+import { useUltimoPedido } from '../utils/ultimoPedido';
 import PresentismoModerno from '../ui/pantallas/PresentismoModerno';
 
 function Presentismo() {
@@ -39,6 +40,7 @@ function Presentismo() {
 
   const [vista, setVista] = useState('tomar'); 
   const [categoria, setCategoria] = useState('Primera');
+  const nuevoPedido = useUltimoPedido();
   const [fecha, setFecha] = useState(obtenerFechaLocal());
   const [cargando, setCargando] = useState(false);
 
@@ -101,6 +103,10 @@ function Presentismo() {
     // Seguridad adicional: Si es CT y trata de forzar una categoría no permitida, abortamos
     if (esCT && misCategorias.length > 0 && !misCategorias.includes(categoria)) return;
 
+    /* Si se cambia de categoría mientras carga, la respuesta de la anterior
+       no puede quedar en pantalla: se guardaría la lista de Primera como
+       asistencia de Tercera. */
+    const vigente = nuevoPedido();
     setCargando(true);
     try {
       // 1) roster principal
@@ -121,6 +127,7 @@ function Presentismo() {
       const { data: les, error: errLes } = await supabase
         .from('lesiones').select('*').eq('club_id', clubId);
       if (errLes) console.warn('Presentismo sin datos de lesiones:', errLes.message);
+      if (!vigente()) return;
       setLesiones(les || []);
 
       /* PostgREST corta toda respuesta en 1000 filas sin avisar, y el
@@ -139,6 +146,7 @@ function Presentismo() {
           .order('id', { ascending: true })
       );
 
+      if (!vigente()) return;
       setHistorial(histAll);
 
       // 3) asistencias del día actual
@@ -165,11 +173,12 @@ function Presentismo() {
         jugadoresLista = jugadoresLista.concat(extras || []);
       }
 
+      if (!vigente()) return;
       setJugadores(jugadoresLista);
     } catch {
-      showToast("Error al cargar datos", "error");
+      if (vigente()) showToast("Error al cargar datos", "error");
     } finally {
-      setCargando(false);
+      if (vigente()) setCargando(false);
     }
   };
 
