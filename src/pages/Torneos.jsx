@@ -226,12 +226,20 @@ function Torneos() {
         setTorneoActivo(torneosFiltrados[0]);
       }
     } else {
+      pedidoFixture.current += 1; // lo que esté en camino ya no vale
       setTorneoActivo(null);
       setFixture([]);
     }
   }, [torneosFiltrados]);
 
+  /* Sólo vale la respuesta del último torneo pedido. Un torneo largo (300
+     cruces) tarda más que una copa de 2 partidos: si el usuario cambia de
+     torneo mientras el largo carga, su respuesta llegaba después y pisaba
+     la de la copa (la pantalla mostraba el torneo con la copa elegida). */
+  const pedidoFixture = React.useRef(0);
   const fetchFixture = async (idTorneo, categoriaTorneo) => {
+    const pedido = ++pedidoFixture.current;
+    const vigente = () => pedido === pedidoFixture.current;
     // Paginado: un torneo largo con muchos cruces ajenos pasa las 1000 filas
     // que PostgREST devuelve como maximo, y las recorta sin avisar.
     // SIN EMBED de `rivales`: desde que `partidos` tiene DOS claves foraneas
@@ -249,12 +257,14 @@ function Torneos() {
         .eq('categoria', categoriaTorneo)
         .order('id')
     ).catch((e) => {
+      if (!vigente()) return null;
       // Antes esto se tragaba el error y el fixture aparecia vacio como si no
       // hubiera partidos cargados. Si falla, que se vea en la consola.
       console.error('[Torneos] fetchFixture fallo:', e?.message || e, { idTorneo, categoriaTorneo });
       return null;
     });
 
+    if (!vigente()) return;
     if (!partidosData) {
       showToast("No se pudo cargar el fixture. Mirá la consola para el detalle.", "error");
       setFixture([]);
@@ -306,7 +316,7 @@ function Torneos() {
       };
     });
 
-    setFixture(partidosConStatus);
+    if (vigente()) setFixture(partidosConStatus);
   };
 
   useEffect(() => {
