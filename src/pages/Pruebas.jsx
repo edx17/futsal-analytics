@@ -11,6 +11,7 @@ import ConfiguradorPruebas from '../components/pruebas/ConfiguradorPruebas';
 import { dim, input, chip, botonSec } from '../components/pruebas/estilos';
 import VisorManual from '../components/VisorManual';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
 
 /* PLANTEL · PRUEBAS DE JUGADORES (/pruebas)
  *
@@ -45,6 +46,7 @@ export default function Pruebas() {
   const categoria = categorias?.includes(elegida) ? elegida : (categorias?.[0] || '');
   const elegirCategoria = (c) => { setElegida(c); guardarLS('vc_pruebas_categoria', c); };
 
+  const moderna = useVistaModerna();
   const [pestana, setPestana] = useState('candidatos');
   const [verManual, setVerManual] = useState(false);
   const [datos, setDatos] = useState(null);
@@ -88,24 +90,51 @@ export default function Pruebas() {
 
   const listo = datos && datos.categoria === categoria;
   return (
-    <div style={{ maxWidth: 1300, margin: '0 auto', padding: '0 0 90px', animation: 'fadeIn 0.3s' }}>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-        <Icono nombre="objetivo" size={32} style={{ color: 'var(--accent)' }} />
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <div className="stat-label" style={{ color: 'var(--accent)', fontSize: '1.2rem' }}>PRUEBAS DE JUGADORES</div>
-          <div style={dim}>Evaluá candidatos con la misma rúbrica y cerrá con una recomendación.</div>
+    <div className={moderna ? 'pb' : undefined} style={moderna ? undefined : { maxWidth: 1300, margin: '0 auto', padding: '0 0 90px', animation: 'fadeIn 0.3s' }}>
+      {moderna ? (
+        <>
+          <div className="m-centro-tit">
+            <div>
+              <div className="m-rotulo">Plantel · candidatos, evaluación y cierre</div>
+              <h1 className="m-titulo m-titulo-punto">Pruebas</h1>
+            </div>
+            <div className="cf-cab-acciones">
+              <button type="button" className="m-btn m-btn-s" onClick={() => setVerManual(true)} title="Qué se analiza y cómo se aplica el método"><Icono nombre="manual" size={15} />Manual</button>
+            </div>
+          </div>
+          <div className="m-card fs-barra pr-pruebas-barra">
+            {(categorias || []).length > 1 && (
+              <div className="bt-chips" role="group" aria-label="Categoría">
+                {(categorias || []).map((c) => <button key={c} type="button" className="mc-chip" aria-pressed={categoria === c} onClick={() => elegirCategoria(c)}>{c}</button>)}
+              </div>
+            )}
+            <div className="m-seg" role="tablist" aria-label="Etapa">
+              {[['candidatos', 'Candidatos', 'usuarios'], ['evaluar', 'Evaluar', 'nota'], ['cierre', 'Cierre', 'listo'], ['config', 'Configurador', 'ajustes']].map(([id, t, ico]) => <button key={id} type="button" role="tab" aria-selected={pestana === id} aria-pressed={pestana === id} onClick={() => setPestana(id)}><Icono nombre={ico} size={15} />{t}</button>)}
+            </div>
+            <span className="ct-ayuda">Siempre dentro de una categoría: no se mezclan candidatos ni pruebas de categorías distintas.</span>
+          </div>
+        </>
+      ) : (
+        <>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
+          <Icono nombre="objetivo" size={32} style={{ color: 'var(--accent)' }} />
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div className="stat-label" style={{ color: 'var(--accent)', fontSize: '1.2rem' }}>PRUEBAS DE JUGADORES</div>
+            <div style={dim}>Evaluá candidatos con la misma rúbrica y cerrá con una recomendación.</div>
+          </div>
+          <button style={botonSec} onClick={() => setVerManual(true)} title="Qué se analiza y cómo se aplica el método">
+            <Icono nombre="manual" size="1.1em" style={{ marginRight: 6 }} />MANUAL
+          </button>
+          <select value={categoria} onChange={(e) => elegirCategoria(e.target.value)} style={{ ...input, width: 'auto', minWidth: 160, fontWeight: 800 }} aria-label="Categoría">
+            {(categorias || []).map((c) => <option key={c} value={c}>{String(c).toUpperCase()}</option>)}
+          </select>
         </div>
-        <button style={botonSec} onClick={() => setVerManual(true)} title="Qué se analiza y cómo se aplica el método">
-          <Icono nombre="manual" size="1.1em" style={{ marginRight: 6 }} />MANUAL
-        </button>
-        <select value={categoria} onChange={(e) => elegirCategoria(e.target.value)} style={{ ...input, width: 'auto', minWidth: 160, fontWeight: 800 }} aria-label="Categoría">
-          {(categorias || []).map((c) => <option key={c} value={c}>{String(c).toUpperCase()}</option>)}
-        </select>
-      </div>
 
-      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 14, paddingBottom: 4 }} role="tablist">
-        {PESTANAS.map(([id, t]) => <button key={id} role="tab" aria-selected={pestana === id} style={chip(pestana === id)} onClick={() => setPestana(id)}>{t}</button>)}
-      </div>
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 14, paddingBottom: 4 }} role="tablist">
+          {PESTANAS.map(([id, t]) => <button key={id} role="tab" aria-selected={pestana === id} style={chip(pestana === id)} onClick={() => setPestana(id)}>{t}</button>)}
+        </div>
+        </>
+      )}
 
       {aviso && <div role="status" style={{ marginBottom: 10, fontSize: 13, color: aviso.error ? '#ef4444' : 'var(--accent)' }}>{aviso.texto}</div>}
       {error && <div role="alert" style={{ marginBottom: 10, fontSize: 13, color: '#ef4444' }}>{error}</div>}

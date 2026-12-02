@@ -1660,3 +1660,36 @@ html[data-fondo="claro"] .tr-dir.entra { color: #1d4ed8; }
   .tr-lista li .dc-estado { grid-column: 2; justify-self: start; }
   .tr-form { grid-template-columns: 1fr 1fr; }
 }
+
+/* ═══ NOVEDADES ═══ */
+.nv { display: flex; flex-direction: column; gap: 16px; }
+.nv-grilla { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.nv-nueva { position: sticky; top: 16px; }
+.nv-nueva .np-campo { display: flex; flex-direction: column; gap: 8px; }
+.nv-seg button { flex: 1; }
+.nv-cats { flex-wrap: wrap; overflow: visible; }
+.nv-texto { position: relative; }
+.nv-texto textarea { width: 100%; resize: vertical; min-height: 150px; padding-right: 48px; }
+.nv-emo { position: absolute; top: 8px; right: 8px; font-size: 18px; }
+.nv-emojis { position: absolute; z-index: 5; top: 48px; right: 8px; width: min(320px, 90vw); max-height: 220px; overflow: auto; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 8px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.nv-emojis button { background: none; border: 0; font-size: 20px; padding: 4px; border-radius: 8px; cursor: pointer; }
+.nv-emojis button:hover { background: var(--s2); }
+.nv-previa { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: var(--s2); }
+.nv-lista { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nv-lista .fs-barra .m-seg { align-self: flex-start; }
+.nv-aviso { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.nv-cab { display: flex; gap: 10px; align-items: center; }
+.nv-autor { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.nv-autor b { font: 600 14px var(--m-fuente); color: var(--tx); }
+.nv-autor small { font: 500 12px var(--m-fuente); color: var(--mut); }
+.nv-msj { font: 500 14px/1.55 var(--m-fuente); color: var(--tx); overflow-wrap: anywhere; }
+.nv-msj.corto { max-height: 12.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.nv-pub { color: var(--pt); }
+.nv-aviso .dc-estado { gap: 4px; }
+.nv-aviso .dc-estado:not(.borde) { color: var(--mut); background: var(--s2); }
+@media (max-width: 1099px) { .nv-grilla { grid-template-columns: 1fr; } .nv-nueva { position: static; } }
+
+/* ═══ PRUEBAS (marco) ═══ */
+.pb { display: flex; flex-direction: column; gap: 14px; padding-bottom: 90px; }
+.pr-pruebas-barra .m-seg { align-self: flex-start; flex-wrap: wrap; }
+@media (max-width: 799px) { .pr-pruebas-barra .m-seg { width: 100%; } .pr-pruebas-barra .m-seg button { flex: 1 1 45%; } }
