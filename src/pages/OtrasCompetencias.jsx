@@ -33,7 +33,8 @@ const LS_CATEGORIA = 'liga_categoria';
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin storage */ } };
 
-const ROLES_SIN_ACTUALIZAR = ['jugador', 'kiosco'];
+/* Bajar los datos de la liga (y abrir el año nuevo) es sólo del superusuario:
+   la liga es una sola para todos los clubes. La función liga-sync lo exige igual. */
 
 const traerPartidos = (competenciaId) => fetchPaginado(() => supabase
   .from('liga_partidos').select('*').eq('competencia_id', competenciaId).order('id_externo'));
@@ -78,9 +79,14 @@ export default function OtrasCompetencias({ kiosco = false }) {
   const { perfil } = useAuth() || {};
   const { showToast } = useToast();
   const miClub = leer('mi_club') || perfil?.clubes?.nombre || '';
-  const puedeActualizar = !kiosco && perfil && !ROLES_SIN_ACTUALIZAR.includes(String(perfil.rol || '').toLowerCase());
+  const puedeActualizar = !kiosco && String(perfil?.rol || '').toLowerCase() === 'superuser';
 
   const [competencias, setCompetencias] = useState([]);
+  /* EL AÑO. Se abre siempre el año en curso: el 1° de enero el anterior pasa
+     al archivo (se sigue viendo, eligiéndolo) y el nuevo arranca solo, con
+     las competencias que arma la primera actualización del año (liga-sync). */
+  const anioHoy = new Date().getFullYear();
+  const [anio, setAnio] = useState(anioHoy);
   const [division, setDivision] = useState(leer(LS_DIVISION));
   const [miDivision, setMiDivision] = useState(null);
   const [categoria, setCategoria] = useState(leer(LS_CATEGORIA) || '1ra');
@@ -109,13 +115,14 @@ export default function OtrasCompetencias({ kiosco = false }) {
   }, [miClub, recarga]);
 
   const competencia = useMemo(
-    () => competencias.find((c) => c.division === division && c.categoria === categoria) || null,
-    [competencias, division, categoria]
+    () => competencias.find((c) => c.division === division && c.categoria === categoria && Number(c.anio) === anio) || null,
+    [competencias, division, categoria, anio]
   );
 
   /* Inferiores no trae la zona: se deduce con la Primera de la misma división
      (son los mismos clubes), así que también se baja esa. */
-  const idPrimera = competencias.find((c) => c.division === division && c.categoria === '1ra')?.id;
+  const idPrimera = competencias.find((c) => c.division === division && c.categoria === '1ra' && Number(c.anio) === anio)?.id;
+  const anios = useMemo(() => [...new Set([anioHoy, ...competencias.map((c) => Number(c.anio)).filter(Boolean)])].sort((a, b) => b - a), [competencias, anioHoy]);
 
   // Cada competencia se baja una vez; volver a una ya vista es instantáneo.
   const idComp = competencia?.id;
@@ -143,6 +150,7 @@ export default function OtrasCompetencias({ kiosco = false }) {
   const salirDeEtapa = () => setTab((t) => (t.startsWith('etapa:') ? 'tabla' : t));
   const elegirDivision = (d) => { setDivision(d); guardar(LS_DIVISION, d); setEquipoAbierto(null); setJornadaVista(null); setZonaElegida(null); salirDeEtapa(); };
   const elegirCategoria = (c) => { setCategoria(c); guardar(LS_CATEGORIA, c); setEquipoAbierto(null); setJornadaVista(null); salirDeEtapa(); };
+  const elegirAnio = (a) => { setAnio(a); setEquipoAbierto(null); setJornadaVista(null); setZonaElegida(null); salirDeEtapa(); };
   const elegirZona = (z) => { setZonaElegida(z); setEquipoAbierto(null); setJornadaVista(null); };
 
   /* Zonas (Primera D se juega en dos). Por defecto, la de mi club. */
@@ -195,6 +203,7 @@ export default function OtrasCompetencias({ kiosco = false }) {
       <OtrasCompetenciasModerno v={{
         titulo: 'Otras competencias', actualizado: haceCuanto(competencia?.actualizado_at), puedeActualizar, abrirSync: () => setMostrarSync(true),
         DIVISIONES, CATEGORIAS_LIGA, division, miDivision, elegirDivision, categoria, elegirCategoria,
+        anio, anios, anioHoy, elegirAnio, hayCompetencia: !!competencia,
         zonas, zonaActiva, elegirZona, esMiEquipo, miClub,
         tabs: [['tabla', 'Tabla'], ['fixture', 'Fixture'], ...etapas.map((e) => [`etapa:${e.nombre}`, e.nombre]), ['goleadores', 'Goleadores'], ['reportes', 'Reportes']],
         tab, setTab, estado, partidos, ambito, setAmbito, tabla, equipoAbierto, setEquipoAbierto,

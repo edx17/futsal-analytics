@@ -1693,3 +1693,8 @@ html[data-fondo="claro"] .tr-dir.entra { color: #1d4ed8; }
 .pb { display: flex; flex-direction: column; gap: 14px; padding-bottom: 90px; }
 .pr-pruebas-barra .m-seg { align-self: flex-start; flex-wrap: wrap; }
 @media (max-width: 799px) { .pr-pruebas-barra .m-seg { width: 100%; } .pr-pruebas-barra .m-seg button { flex: 1 1 45%; } }
+
+/* Otras competencias: temporada y archivo */
+.oc-archivo { margin-left: 6px; font: 600 10px var(--m-fuente); letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.oc-anio-nuevo { flex-wrap: wrap; align-items: center; gap: 10px; }
+.oc-anio-nuevo span { flex: 1; min-width: 220px; }

@@ -225,7 +225,7 @@ export default function TorneosModales({ v }) {
             <div className="tn-sync-liga">
               <select className="m-input" aria-label="Competencia de la liga" value={ligaElegida} onChange={(e) => setLigaElegida(e.target.value)}>
                 <option value="">Elegí la competencia de la liga…</option>
-                {ligaCompetencias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {ligaCompetencias.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.anio ? ` · ${c.anio}` : ''}</option>)}
               </select>
               <button type="button" className="m-btn m-btn-p" onClick={traerDeLiga} disabled={!ligaElegida || trayendoLiga}><Icono nombre="descargar" size={15} />{trayendoLiga ? 'Trayendo…' : 'Traer de la liga'}</button>
             </div>

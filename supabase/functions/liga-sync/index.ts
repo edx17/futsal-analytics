@@ -11,11 +11,11 @@
 //              partido se identifica por su id en segundopalo.
 //   Sin `competencias`, van todas las activas.
 //
-// Quién puede: cualquier perfil que no sea jugador ni kiosco. Leer los datos
-// lo puede todo el mundo (ver la migración liga_afa).
+// Quién puede: sólo el superusuario (la liga es una sola para todos los
+// clubes). Leer los datos lo puede todo el mundo (ver la migración liga_afa).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { consultasDe, planificar, TIPOS_INFERIORES } from "./logica.js";
+import { consultasDe, planificar, TIPOS_INFERIORES, competenciasDelAnio } from "./logica.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -92,13 +92,28 @@ Deno.serve(async (req) => {
   const { data: usuario } = token ? await admin.auth.getUser(token) : { data: null };
   if (!usuario?.user) return responder({ error: "Tenés que iniciar sesión" }, 401);
   const { data: perfil } = await admin.from("perfiles").select("rol").eq("id", usuario.user.id).maybeSingle();
-  if (!perfil || ["jugador", "kiosco"].includes(String(perfil.rol))) {
-    return responder({ error: "Tu usuario no puede actualizar los datos de la liga" }, 403);
+  if (!perfil || String(perfil.rol).toLowerCase() !== "superuser") {
+    return responder({ error: "Sólo el superusuario actualiza los datos de la liga" }, 403);
   }
 
   let pedido: { modo?: string; competencias?: string[] } = {};
   try { pedido = await req.json(); } catch { /* cuerpo vacío: previa de todo */ }
   const aplicar = pedido.modo === "aplicar";
+
+  // ── El año nuevo ────────────────────────────────────────────────────────
+  /* La primera actualización del año arma sus competencias a partir de las
+     del año anterior (logica.js, competenciasDelAnio): Primera queda lista,
+     inferiores en pausa hasta saber su edición. Sólo al aplicar. */
+  let abiertas: string[] = [];
+  if (aplicar) {
+    const anio = Number(new Intl.DateTimeFormat("en", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric" }).format(new Date()));
+    const { data: todas } = await admin.from("liga_competencias").select("*");
+    const nuevas = competenciasDelAnio(todas || [], anio);
+    if (nuevas.length) {
+      const { error } = await admin.from("liga_competencias").upsert(nuevas, { onConflict: "id", ignoreDuplicates: true });
+      if (!error) abiertas = nuevas.map((c) => c.id);
+    }
+  }
 
   // ── Qué se baja ─────────────────────────────────────────────────────────
   let consulta = admin.from("liga_competencias").select("*").eq("activa", true).order("orden");
@@ -147,5 +162,5 @@ Deno.serve(async (req) => {
     resultado.push(fila);
   }
 
-  return responder({ modo: aplicar ? "aplicar" : "previa", competencias: resultado });
+  return responder({ modo: aplicar ? "aplicar" : "previa", competencias: resultado, abiertas });
 });

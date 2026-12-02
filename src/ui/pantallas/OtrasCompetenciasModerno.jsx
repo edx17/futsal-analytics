@@ -51,6 +51,7 @@ function Partido({ p, esMio, conGoleadores, esFinalizado, fechaCorta, parsearGol
 export default function OtrasCompetenciasModerno({ v }) {
   const {
     titulo, actualizado, puedeActualizar, abrirSync, DIVISIONES, CATEGORIAS_LIGA, division, miDivision, elegirDivision, categoria, elegirCategoria,
+    anio, anios, anioHoy, elegirAnio, hayCompetencia,
     zonas, zonaActiva, elegirZona, esMiEquipo, miClub, tabs, tab, setTab, estado, partidos, ambito, setAmbito, tabla, equipoAbierto, setEquipoAbierto,
     partidosDeEquipo, etiquetaCorta, fixture, fechaVista, idxFecha, jornadaHoy, setJornadaVista, etapaVista, renderEtapa, conGoleadores,
     goleadores, filtroGol, setFiltroGol, reportes, esMio, utilidades, modalSync,
@@ -64,13 +65,18 @@ export default function OtrasCompetenciasModerno({ v }) {
         <div>
           <div className="m-rotulo"><Icono nombre="trofeo" size={13} /> Liga AFA · Futsal</div>
           <h1 className="m-titulo m-titulo-punto">{titulo}</h1>
-          <p className="ag-bajada">Datos de AFA Futsal · actualizado {actualizado}</p>
+          <p className="ag-bajada">Datos de AFA Futsal · {anio === anioHoy ? `temporada ${anio}` : `archivo ${anio}`} · actualizado {actualizado}</p>
         </div>
         {puedeActualizar && <button type="button" className="m-btn m-btn-s" onClick={abrirSync}><Icono nombre="actualizar" size={16} />Actualizar datos de AFA Futsal</button>}
       </div>
 
       <div className="m-card ag-controles">
         <div className="oc-selectores">
+          {anios.length > 1 && (
+            <div className="m-seg oc-seg" role="group" aria-label="Temporada">
+              {anios.map((a) => <button key={a} type="button" aria-pressed={anio === a} onClick={() => elegirAnio(a)}>{a === anioHoy ? `${a}` : <>{a}<small className="oc-archivo">archivo</small></>}</button>)}
+            </div>
+          )}
           <div className="m-seg oc-seg" role="group" aria-label="División">
             {DIVISIONES.map((d) => (
               <button key={d} type="button" aria-pressed={division === d} onClick={() => elegirDivision(d)}>Primera {d}{miDivision === d && <span className="oc-mia" title="Tu división" />}</button>
@@ -95,7 +101,13 @@ export default function OtrasCompetenciasModerno({ v }) {
 
       {estado === 'cargando' && vacio('Cargando…')}
       {estado === 'error' && vacio('No se pudieron cargar los datos de la liga.')}
-      {estado === 'ok' && !partidos.length && vacio(`Todavía no hay partidos de Primera ${division} · ${categoria}.${puedeActualizar ? ' Tocá "Actualizar datos de AFA Futsal" para bajarlos.' : ''}`)}
+      {estado === 'ok' && !partidos.length && anio === anioHoy && !hayCompetencia && anios.includes(anioHoy - 1) ? (
+        <div className="mb-vacio oc-anio-nuevo" style={{ marginTop: 4 }}>
+          <Icono nombre="calendario" size={16} />
+          <span>Arrancó {anioHoy}: la liga todavía no publicó Primera {division} · {categoria} de este año. Apenas lo publique, aparece acá{puedeActualizar ? ' (tocá "Actualizar datos de AFA Futsal")' : ''}. Lo de {anioHoy - 1} quedó en el archivo.</span>
+          <button type="button" className="m-btn m-btn-s" onClick={() => elegirAnio(anioHoy - 1)}>Ver {anioHoy - 1}</button>
+        </div>
+      ) : estado === 'ok' && !partidos.length && vacio(`Todavía no hay partidos de Primera ${division} · ${categoria}.${puedeActualizar ? ' Tocá "Actualizar datos de AFA Futsal" para bajarlos.' : ''}`)}
 
       {estado === 'ok' && partidos.length > 0 && tab === 'tabla' && (
         <section className="m-card oc-card">
