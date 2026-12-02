@@ -19,6 +19,7 @@ import MicrocicloModerno from '../ui/pantallas/MicrocicloModerno';
 import MicrocicloModales from '../ui/pantallas/MicrocicloModales';
 import { useEjerciciosFisicos } from '../utils/useEjerciciosFisicos';
 import { rutinaASesion, sesionARutina } from '../utils/rutinaFisica';
+import { useUltimoPedido } from '../utils/ultimoPedido';
 
 // =======================================================
 // UTILIDADES PARA TAREAS FÍSICAS Y CÁLCULOS
@@ -504,6 +505,8 @@ const PlanificadorSemanal = () => {
   const [partidosOficiales, setPartidosOficiales] = useState([]);
   const [tareasBanco, setTareasBanco] = useState([]);
   const [cargando, setCargando] = useState(true);
+  /* Semana, mes o categoría cambiados rápido: sólo vale la última carga. */
+  const nuevoPedido = useUltimoPedido();
 
   // --- RESPONSIVE STATE ---
   const esMovil = useEsMovil();
@@ -666,6 +669,7 @@ const PlanificadorSemanal = () => {
   }, [diasCalendario]);
 
   const cargarDatos = async () => {
+    const vigente = nuevoPedido();
     setCargando(true);
     try {
       const club_id = localStorage.getItem('club_id') || 'club_default';
@@ -694,6 +698,7 @@ const PlanificadorSemanal = () => {
         supabase.from('lesiones').select('*').eq('club_id', club_id).neq('estado', 'alta'),
       ]);
       if (rLesiones.error) console.warn('Microciclo sin datos de lesiones:', rLesiones.error.message);
+      if (!vigente()) return;
       setJugadoresPlantel((rJugPlantel.data || []).filter(j => j.activo !== false));
       setLesiones(rLesiones.data || []);
 
@@ -753,6 +758,7 @@ const PlanificadorSemanal = () => {
         
       if (errTareas) throw errTareas;
 
+      if (!vigente()) return;
       setSesiones(dataSesiones || []);
       setPartidosOficiales(dataPartidos || []); 
       setTareasBanco(dataTareas || []);
@@ -776,16 +782,16 @@ const PlanificadorSemanal = () => {
 
         const { data: dataTemas, error: errTemas } = await queryTemas;
         if (errTemas) throw errTemas;
-        setTemasSemana(dataTemas || []);
+        if (vigente()) setTemasSemana(dataTemas || []);
       } catch (errTemas) {
         console.warn('Temas de la semana no disponibles:', errTemas.message);
-        setTemasSemana([]);
+        if (vigente()) setTemasSemana([]);
       }
 
     } catch (error) {
       console.error("Error cargando datos:", error.message);
     } finally {
-      setCargando(false);
+      if (vigente()) setCargando(false);
     }
   };
 

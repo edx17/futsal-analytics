@@ -8,6 +8,7 @@ import { volverDesde, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
 
 import { useVistaModerna } from '../ui/vista';
+import { useUltimoPedido } from '../utils/ultimoPedido';
 import WellnessModerno from '../ui/pantallas/WellnessModerno';
 
 const CargaWellness = () => {
@@ -55,6 +56,9 @@ const CargaWellness = () => {
      minutos que no existió (en Libertadores, 449 de 676 registros), y esa
      carga falsa entraba en el ACWR. */
   const [tocados, setTocados] = useState(() => new Set());
+  /* Si se cambia de jugador, fecha o período rápido, sólo vale lo último pedido. */
+  const pedidoDia = useUltimoPedido();
+  const pedidoReporte = useUltimoPedido();
   const tocar = (parte) => setTocados((t) => (t.has(parte) ? t : new Set([...t, parte])));
 
   const [fechaReferenciaReporte, setFechaReferenciaReporte] = useState(new Date());
@@ -128,10 +132,12 @@ const CargaWellness = () => {
   }, [fechaReferenciaReporte, filtroCategoria, vistaActiva, modoVistaReporte, jugadores]);
 
   const verificarDatosDelDia = async () => {
+    const vigente = pedidoDia();
     try {
       // 🔥 REEMPLAZO CLAVE: Se usa .maybeSingle() en lugar de .single() para que no crashee si no hay datos previos
       const { data, error } = await supabase.from('wellness').select('*').eq('jugador_id', jugadorSeleccionado).eq('fecha', fecha).maybeSingle();
       
+      if (!vigente()) return; // ya se eligió otro jugador u otra fecha
       if (error && error.code !== 'PGRST116') {
         throw error;
       }
@@ -183,6 +189,7 @@ const CargaWellness = () => {
 
   // --- CÁLCULO DINÁMICO DE PERIODOS (Día / Semana / Mes) ---
   const calcularPeriodoYTraerDatos = async () => {
+    const vigente = pedidoReporte();
     setCargandoReporte(true);
     try {
       // Usamos hora 12:00 segura para evitar saltos de zona horaria al manipular días
@@ -233,6 +240,7 @@ const CargaWellness = () => {
         .gte('fecha', fechaInicio)
         .lte('fecha', fechaFin);
 
+      if (!vigente()) return; // ya se pidió otro período o categoría
       if (error) throw error;
 
       if (data) {
@@ -241,7 +249,7 @@ const CargaWellness = () => {
     } catch (err) {
       console.error("Error al traer datos de reporte:", err);
     } finally {
-      setCargandoReporte(false);
+      if (vigente()) setCargandoReporte(false);
     }
   };
 
