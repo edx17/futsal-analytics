@@ -1610,3 +1610,53 @@ html[data-ui="moderna"] { --tm-bg: var(--bg); --tm-s1: var(--s1); --tm-s2: var(-
   .fs-barra-fila .m-seg { width: 100%; } .fs-barra-fila .m-seg button { flex: 1; }
 }
 .fs-carga { margin-top: 10px; }
+
+/* ═══ TRANSFERENCIAS ═══ */
+.tr { display: flex; flex-direction: column; gap: 16px; }
+.tr .fs-barra .m-seg { align-self: flex-start; }
+.tr-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tr-kpis b.aviso { color: var(--avisot); }
+.tr-prestamo { --e: var(--pt); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-left: 3px solid var(--e); }
+.tr-prestamo.entra { --e: #3b82f6; }
+.tr-cab { display: flex; gap: 12px; align-items: center; }
+.tr-nom { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tr-nom h3 { margin: 0; font: 700 17px var(--m-fuente); color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-dorsal { color: var(--pt); margin-right: 6px; font-family: var(--m-display); }
+.tr-chips { justify-content: flex-start; }
+.tr-dir { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font: 700 11px var(--m-fuente); letter-spacing: .03em; }
+.tr-dir.entra { color: #60a5fa; background: color-mix(in srgb, #3b82f6 15%, transparent); }
+html[data-fondo="claro"] .tr-dir.entra { color: #1d4ed8; }
+.tr-dir.sale { color: var(--pt); background: color-mix(in srgb, var(--pt) 14%, transparent); }
+.tr-club { font: 500 14px var(--m-fuente); color: var(--mut); }
+.tr-club b { color: var(--tx); }
+.tr-datos { display: flex; gap: 10px; flex-wrap: wrap; font: 500 13px var(--m-fuente); color: var(--tx); }
+.tr-datos > span { display: inline-flex; align-items: center; gap: 5px; }
+.tr-op { color: var(--okt); font-weight: 600; }
+.tr-notas { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--s2); font: 500 13px var(--m-fuente); color: var(--tx); }
+.tr-borrar { margin-left: auto; color: var(--alertat); }
+.tr-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tr-lista li { display: grid; grid-template-columns: 36px minmax(140px, 1.4fr) 92px minmax(120px, 1.2fr) minmax(110px, 1fr) 96px 36px; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tr-l-nom { display: flex; flex-direction: column; min-width: 0; }
+.tr-l-nom b { font: 600 14px var(--m-fuente); color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-l-nom small, .tr-l-plata small { font: 500 12px var(--m-fuente); color: var(--mut); }
+.tr-l-club { display: inline-flex; align-items: center; gap: 5px; font: 500 13px var(--m-fuente); color: var(--tx); min-width: 0; }
+.tr-l-plata { display: flex; flex-direction: column; font: 500 13px var(--m-fuente); color: var(--tx); }
+.tr-l-plata b { color: var(--okt); }
+.tr-tipo { justify-self: start; padding: 3px 10px; border-radius: 999px; font: 700 11px var(--m-fuente); }
+.tr-tipo.prestamo { color: var(--avisot); background: color-mix(in srgb, var(--aviso) 15%, transparent); }
+.tr-tipo.venta { color: var(--alertat); background: color-mix(in srgb, var(--alerta) 14%, transparent); }
+.tr-tipo.libre { color: var(--mut); background: var(--s2); }
+.pl-avatar.tr-chico { width: 36px; height: 36px; font-size: 12px; }
+.tr-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tr-form .en-ancho2 { grid-column: span 2; } .tr-form .en-ancho4 { grid-column: 1 / -1; }
+.tr-form .np-campo .m-input + .m-input { margin-top: 8px; }
+@media (max-width: 1099px) { .tr-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 799px) {
+  .tr-kpis { grid-template-columns: 1fr 1fr; }
+  .tr .fs-barra .m-seg { width: 100%; } .tr .fs-barra .m-seg button { flex: 1; }
+  .tr-lista li { grid-template-columns: 36px 1fr auto; row-gap: 4px; }
+  .tr-lista li .tr-l-club, .tr-lista li .tr-l-plata { grid-column: 2 / -1; }
+  .tr-lista li .tr-tipo { grid-column: 3; grid-row: 1; }
+  .tr-lista li .dc-estado { grid-column: 2; justify-self: start; }
+  .tr-form { grid-template-columns: 1fr 1fr; }
+}
