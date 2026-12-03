@@ -90,7 +90,7 @@ export default function MiStaffModerno({ v }) {
             </div>
             <div className="tn-modal-cuerpo">
               <small className="ct-ayuda">Ve el plantel, los partidos y los datos de las categorías que elijas.</small>
-              <div className="bt-chips">
+              <div className="bt-chips ms-chips">
                 {categoriasModal.map((c) => <button key={c} type="button" className="mc-chip" aria-pressed={categoriasSeleccionadas.includes(c)} onClick={() => toggleCategoria(c)}>{c}</button>)}
               </div>
             </div>
