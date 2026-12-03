@@ -29,6 +29,7 @@ import { fetchPaginado } from '../utils/supaPaginado';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
+import InformePartido from '../components/informe/InformePartido';
 
 // Componente para la Malla de Microzonas Tácticas (Filtro ZONAS)
 const MallaTacticaInteractiva = ({ eventos, maxCount }) => {
@@ -396,6 +397,7 @@ return 'Todas';
   const [filtroVideoAcciones, setFiltroVideoAcciones] = useState([]);
   
   const [mostrarReporte, setMostrarReporte] = useState(false);
+  const [mostrarInforme, setMostrarInforme] = useState(false);
   const [placaFigura, setPlacaFigura] = useState(false);
 
   useEffect(() => {
@@ -1412,6 +1414,9 @@ const COLORS_ORIGEN = {
 
             {/* PLACAS PARA REDES */}
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '20px' }}>
+                <button onClick={() => setMostrarInforme(true)} className="btn-action">
+                    <Icono nombre="descargar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />INFORME PDF
+                </button>
                 <button onClick={() => setMostrarReporte(true)} className="btn-action">
                     <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA DEL PARTIDO
                 </button>
@@ -1468,6 +1473,9 @@ const COLORS_ORIGEN = {
             <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '10px' }}>
                 <button onClick={() => exportarEventosCSV(analitica.evFiltrados, partidoSeleccionado.rival)} className="btn-action" style={{ background: 'transparent', border: '1px solid var(--text-dim)', color: 'var(--text-dim)' }}>
                 CSV VIDEO
+                </button>
+                <button onClick={() => setMostrarInforme(true)} className="btn-action">
+                <Icono nombre="descargar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />INFORME PDF
                 </button>
                 <button onClick={() => setMostrarReporte(true)} className="btn-action">
                 <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA DEL PARTIDO
@@ -2385,6 +2393,20 @@ const COLORS_ORIGEN = {
           </div>
 
         </div>
+      )}
+
+      {mostrarInforme && analitica && partidoSeleccionado && (
+        <InformePartido
+          onCerrar={() => setMostrarInforme(false)}
+          datos={{
+            partido: partidoSeleccionado, a: analitica, jugadores, rematesDetalle,
+            nombrePropio: partidoSeleccionado.nombre_propio || miClubGlobal, nombreRival: partidoSeleccionado.rival || 'Rival',
+            escudoPropio: partidoSeleccionado.escudo_propio || miEscudoGlobal, escudoRival: partidoSeleccionado.escudo_rival,
+            filtros: { periodo: filtroPeriodo, estado: filtroEstadoPartido, asimetria: filtroAsimetria },
+            ratingQuinteto: calcularRatingQuintetoAvanzado, coincideAccion: coincideAccionMapa,
+            wellness: reporteWellness && wellness.length > 0 ? reporteWellness : null,
+          }}
+        />
       )}
 
       {mostrarReporte && datosParaReporte && (
