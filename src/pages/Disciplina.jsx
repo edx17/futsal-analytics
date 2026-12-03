@@ -486,6 +486,20 @@ export default function Disciplina() {
     if (!error) cargarTodo();
   };
 
+  /* Borra una roja cargada por error: primero su sanción (si tiene; la base
+     no la borra sola, la dejaría suelta sin roja) y después la tarjeta. */
+  const borrarRoja = async (r) => {
+    const quien = r.jugador ? `${r.jugador.apellido || ''}, ${r.jugador.nombre || ''}` : 'este jugador';
+    if (!window.confirm(`¿Borrar la roja de ${quien}${r.partido?.rival ? ` vs ${r.partido.rival}` : ''}?\n\nSe borra la tarjeta del partido${r.sancion ? ' y las fechas de sanción cargadas' : ''}. No se puede deshacer.`)) return;
+    if (r.sancion) {
+      const { error } = await supabase.from('disciplina_sanciones').delete().eq('id', r.sancion.id);
+      if (error) { window.alert(`No se pudo borrar la sanción: ${error.message}`); return; }
+    }
+    const { error } = await supabase.from('eventos').delete().eq('id', r.evento.id);
+    if (error) window.alert(`No se pudo borrar la roja: ${error.message}`);
+    cargarTodo();
+  };
+
   // Da de baja UNA fecha de suspensión por acumulación de amarillas (la materializa como cumplida)
   const darDeBajaAmarillas = async (fila) => {
     const nivel = (fila.suspCumplidas + 1) * umbral; // corte: 5, 10, 15...
@@ -632,7 +646,7 @@ export default function Disciplina() {
         fTemporada, setFTemporada, fTemporadaNum, temporadasDisponibles, fCategoria, setFCategoria, fTorneo, setFTorneo,
         categorias, torneosFiltrados, filas, alertas, kpis, orden, cambiarOrden, rojasDetectadas, arrastres,
         jugadorDetalle, setJugadorDetalle, historialInteranual, mapPar, borrarTarjeta, darDeBajaAmarillas, revertirBajaAmarillas,
-        modalRoja, setModalRoja, guardarSancion, saldarSancion, ajustarCumplidasRoja, eliminarSancion,
+        modalRoja, setModalRoja, guardarSancion, saldarSancion, ajustarCumplidasRoja, eliminarSancion, borrarRoja,
         modalCarga, setModalCarga, cargarTarjetaManual, jugadores, partidos, torneos,
         sinResolver, pendientesSiReinicio, reiniciarAcumulacion, resolverPendientes, deshacerReinicio, mapJug, nombreJug,
       }} />
@@ -868,6 +882,9 @@ export default function Disciplina() {
                         <Icono nombre="borrar" size="1.2em" relleno="propio" />
                       </button>
                     )}
+                    <button onClick={() => borrarRoja(r)} style={{ ...btnMini, borderColor: '#5a1a1a', color: '#ef4444' }} title="Borrar la roja (cargada por error)">
+                      Borrar roja
+                    </button>
                   </div>
                 </div>
               );

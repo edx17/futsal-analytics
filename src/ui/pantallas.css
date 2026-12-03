@@ -1750,3 +1750,5 @@ html[data-fondo="claro"] .tr-dir.entra { color: #1d4ed8; }
 .ms .dc-estado, .em .dc-estado, .sp .dc-estado, .em .pl-tag, .sp .pl-tag { gap: 4px; display: inline-flex; align-items: center; }
 .em-ver:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 640px) { .em-busca { min-width: 0; flex-basis: 100%; } }
+.dc-borrar-roja { color: var(--alertat); }
+.dc-quitar-fechas { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; color: var(--alertat); }

@@ -138,7 +138,7 @@ function Resolver({ v, onCerrar }) {
 }
 
 function Roja({ v }) {
-  const { modalRoja: d, setModalRoja, guardarSancion } = v;
+  const { modalRoja: d, setModalRoja, guardarSancion, eliminarSancion } = v;
   const [tribunal, setTribunal] = useState(d.sancion?.fechas_tribunal ?? 1);
   const [internas, setInternas] = useState(d.sancion?.fechas_internas ?? 0);
   const [motivo, setMotivo] = useState(d.sancion?.motivo ?? '');
@@ -157,6 +157,7 @@ function Roja({ v }) {
       <Campo rotulo="Motivo"><input className="m-input" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Conducta violenta, doble amarilla…" /></Campo>
       <Campo rotulo="Notas internas"><textarea className="m-input mcm-area" value={notas} onChange={(e) => setNotas(e.target.value)} /></Campo>
       <span className="ct-ayuda">La roja inhabilita en todas las categorías y no se reinicia con el año.</span>
+      {d.sancion && <button type="button" className="en-mas dc-quitar-fechas" onClick={() => { eliminarSancion(d.sancion); cerrar(); }}><Icono nombre="borrar" size={14} />Borrar las fechas cargadas (la roja queda sin cargar)</button>}
     </Ventana>
   );
 }
@@ -275,7 +276,7 @@ export default function DisciplinaModerno({ v }) {
     puedeEditar, hoyISO, anioActual, umbral, reglas, errorReglas, guardarUmbral, fTemporada, setFTemporada, fTemporadaNum,
     temporadasDisponibles, fCategoria, setFCategoria, fTorneo, setFTorneo, categorias, torneosFiltrados, filas, alertas, kpis,
     orden, cambiarOrden, rojasDetectadas, arrastres, setJugadorDetalle, jugadorDetalle, setModalRoja, modalRoja, saldarSancion,
-    ajustarCumplidasRoja, eliminarSancion, modalCarga, setModalCarga, sinResolver, deshacerReinicio, nombreJug,
+    ajustarCumplidasRoja, eliminarSancion, borrarRoja, modalCarga, setModalCarga, sinResolver, deshacerReinicio, nombreJug,
   } = v;
   const [ventana, setVentana] = useState(null);   // 'reiniciar' | 'resolver'
   const actual = !fTemporadaNum || fTemporadaNum === anioActual;
@@ -423,7 +424,7 @@ export default function DisciplinaModerno({ v }) {
                       {r.sancion && cumplidas > 0 && <button type="button" className="tn-ico" aria-label="Quitar una fecha cumplida" onClick={() => ajustarCumplidasRoja(r.sancion, -1)}><Icono nombre="deshacer" size={14} /></button>}
                       <button type="button" className="m-btn m-btn-s dc-chico" onClick={() => setModalRoja(r)}>{r.sancion ? 'Editar' : 'Cargar fechas'}</button>
                       {r.sancion && !saldada && total > 0 && <button type="button" className="tn-ico" aria-label="Saldar todo" title="Marcar toda la sanción como cumplida" onClick={() => saldarSancion(r.sancion)}><Icono nombre="listo" size={14} /></button>}
-                      {r.sancion && <button type="button" className="tn-ico peligro" aria-label="Borrar sanción" onClick={() => eliminarSancion(r.sancion)}><Icono nombre="borrar" size={14} /></button>}
+                      <button type="button" className="tn-ico peligro dc-borrar-roja" aria-label="Borrar la roja" title="Borrar la roja (si se cargó por error)" onClick={() => borrarRoja(r)}><Icono nombre="borrar" size={14} /></button>
                     </span>
                   )}
                 </li>
