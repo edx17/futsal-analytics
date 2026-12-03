@@ -1,0 +1,125 @@
+/* Lo que el informe del partido calcula y redacta, sin React: así se prueba.
+ * Las coordenadas vienen normalizadas: nosotros atacamos hacia x = 100 y el
+ * rival hacia x = 0 (como en el resto del Resumen). */
+
+/* Las mismas acciones del selector del Mapeo táctico, cada una con lo que
+   significa. La clave es la que entiende coincideAccionMapa del Resumen. */
+export const ACCIONES_MAPA = [
+  ['Gol', 'Goles', 'Desde dónde salió cada gol.'],
+  ['Remate', 'Remates', 'Todos los tiros: goles, atajados, desviados y rebatidos.'],
+  ['Recuperación', 'Recuperaciones', 'Dónde se robó la pelota. Cuanto más cerca del arco rival, mejor.'],
+  ['Pérdida', 'Pérdidas', 'Dónde se perdió la pelota. Las cercanas al arco propio son las más peligrosas.'],
+  ['Pase Incompleto', 'Pases incompletos', 'Pases que no llegaron a destino.'],
+  ['Ocasión Fallada', 'Ocasiones falladas', 'Situaciones claras de gol que no terminaron en remate.'],
+  ['DUELO_OFE_GAN', 'Duelos ofensivos ganados', 'Mano a mano atacando (con o sin pelota) que se ganaron.'],
+  ['DUELO_OFE_PER', 'Duelos ofensivos perdidos', 'Mano a mano atacando que se perdieron.'],
+  ['DUELO_DEF_GAN', 'Duelos defensivos ganados', 'Mano a mano defendiendo que se ganaron.'],
+  ['DUELO_DEF_PER', 'Duelos defensivos perdidos', 'Mano a mano defendiendo que se perdieron.'],
+  ['Falta', 'Faltas', 'Faltas cometidas y recibidas.'],
+];
+
+export const ZONAS = ['Z1 salida', 'Z2 elaboración', 'Z3 ataque', 'Z4 finalización'];
+
+const coords = (ev) => {
+  const x = ev?.zona_x_norm !== undefined ? ev.zona_x_norm : ev?.zona_x;
+  const y = ev?.zona_y_norm !== undefined ? ev.zona_y_norm : ev?.zona_y;
+  return x == null || y == null ? null : [Number(x), Number(y)];
+};
+
+/** La franja (Z1 a Z4) contada desde el arco propio del equipo que hizo la acción. */
+export function zonaDe(ev, equipo) {
+  const c = coords(ev);
+  if (!c) return null;
+  const x = equipo === 'Propio' ? c[0] : 100 - c[0];
+  const i = x < 25 ? 0 : x < 50 ? 1 : x < 75 ? 2 : 3;
+  return { i, zona: `Z${i + 1}`, nombre: ZONAS[i] };
+}
+
+/** Izquierda, centro o derecha, mirando hacia el arco que ataca ese equipo. */
+export function ladoDe(ev, equipo) {
+  const c = coords(ev);
+  if (!c) return null;
+  const y = equipo === 'Propio' ? c[1] : 100 - c[1];
+  return y < 33.33 ? 'izquierda' : y < 66.66 ? 'centro' : 'derecha';
+}
+
+/** Dónde se concentraron unas acciones, en una frase. */
+export function resumenZonas(eventos = [], equipo) {
+  const porZona = [0, 0, 0, 0];
+  const porLado = { izquierda: 0, centro: 0, derecha: 0 };
+  let conLugar = 0;
+  eventos.forEach((e) => {
+    const z = zonaDe(e, equipo);
+    if (!z) return;
+    conLugar += 1;
+    porZona[z.i] += 1;
+    porLado[ladoDe(e, equipo)] += 1;
+  });
+  if (!eventos.length) return { porZona, porLado, texto: 'No hubo acciones de este tipo.' };
+  if (!conLugar) return { porZona, porLado, texto: `${eventos.length} sin ubicación en la cancha.` };
+  const max = Math.max(...porZona);
+  const zonas = porZona.map((v, i) => (v === max ? ZONAS[i] : null)).filter(Boolean);
+  const lado = Object.entries(porLado).sort((a, b) => b[1] - a[1])[0];
+  const pct = Math.round((max / conLugar) * 100);
+  const sinLugar = eventos.length - conLugar;
+  const detalle = porZona.map((v, i) => `Z${i + 1}: ${v}`).join(' · ');
+  return {
+    porZona, porLado,
+    texto: `Más en ${zonas.join(' y ')} (${pct}%)${lado[1] > 0 ? `, sobre todo por ${lado[0] === 'centro' ? 'el centro' : `la ${lado[0]}`}` : ''}. ${detalle}.${sinLugar ? ` ${sinLugar} sin ubicación.` : ''}`,
+  };
+}
+
+export const porcentaje = (a, b) => (Number(b) > 0 ? `${Math.round((Number(a) / Number(b)) * 100)}%` : '—');
+
+export const esGol = (accion) => accion === 'Gol' || accion === 'Remate - Gol';
+
+export function nombreDe(jugadores = [], id) {
+  if (id == null) return '—';
+  const j = jugadores.find((x) => String(x.id) === String(id));
+  if (!j) return 'Desconocido';
+  return `${j.dorsal != null ? `${j.dorsal} · ` : ''}${(j.apellido || j.nombre || '').toUpperCase()}`;
+}
+
+/** Primer tiempo antes que el segundo; dentro de cada uno, por minuto y segundo. */
+export function ordenarCronologico(eventos = []) {
+  const t = (e) => (Number(e.minuto) || 0) * 60 + (Number(e.segundos) || 0);
+  return [...eventos].sort((a, b) => ((a.periodo === 'ST') - (b.periodo === 'ST')) || t(a) - t(b));
+}
+
+const num = (v) => Number(v) || 0;
+
+/** El resultado en palabras y los puntos clave del partido. */
+export function lecturaRapida(a, nombreRival = 'el rival') {
+  const s = a.stats;
+  const gp = num(a.marcadorReal?.propio); const gr = num(a.marcadorReal?.rival);
+  const resultado = gp > gr ? 'Ganamos' : gp < gr ? 'Perdimos' : 'Empatamos';
+  const puntos = [];
+  puntos.push(`${resultado} ${gp} a ${gr} contra ${nombreRival}.`);
+
+  const xp = num(a.xgPropio); const xr = num(a.xgRival);
+  if (xp + xr > 0) {
+    const merecido = xp - xr > 0.5 ? 'generamos bastante más peligro que el rival' : xr - xp > 0.5 ? 'el rival generó bastante más peligro que nosotros' : 'el peligro estuvo parejo';
+    puntos.push(`Por las chances creadas (xG ${xp.toFixed(1)} contra ${xr.toFixed(1)}), ${merecido}.`);
+  }
+  const ctrl = num(a.matchControl);
+  puntos.push(ctrl >= 55 ? `Controlamos el partido (índice de control ${ctrl}%).` : ctrl <= 45 ? `El rival controló el partido (índice de control ${ctrl}% para nosotros).` : `El control del partido estuvo repartido (${ctrl}% para nosotros).`);
+
+  const alArcoP = num(s.propio.goles) + num(s.propio.atajados);
+  const alArcoR = num(s.rival.goles) + num(s.rival.atajados);
+  puntos.push(`Rematamos ${num(s.propio.remates)} veces (${alArcoP} al arco) y el rival ${num(s.rival.remates)} (${alArcoR} al arco).`);
+
+  const dif = num(a.golesVsXg);
+  if (num(s.propio.remates) > 0) {
+    puntos.push(dif > 0.5 ? 'Estuvimos efectivos: hicimos más goles de los que valían nuestras chances.' : dif < -0.5 ? 'Nos faltó definición: hicimos menos goles de los que valían nuestras chances.' : 'Convertimos más o menos lo que valían nuestras chances.');
+  }
+  const pp = num(s.propio.perdidasPeligrosas);
+  if (pp > 3) puntos.push(`Ojo con las pérdidas cerca de nuestro arco: ${pp} pérdidas peligrosas.`);
+  const rec = num(s.propio.rec);
+  if (rec > 0) puntos.push(`Recuperamos ${rec} pelotas, ${num(s.propio.recAltas)} de ellas en campo rival.`);
+  const d = a.duelos;
+  const dg = num(d?.ofensivos?.ganados) + num(d?.defensivos?.ganados);
+  const dt = num(d?.ofensivos?.total) + num(d?.defensivos?.total);
+  if (dt > 0) puntos.push(`Ganamos ${dg} de ${dt} duelos (${porcentaje(dg, dt)}).`);
+  if (num(s.propio.rojas) || num(s.rival.rojas)) puntos.push(`Expulsiones: ${num(s.propio.rojas)} nuestras y ${num(s.rival.rojas)} del rival.`);
+  return { resultado, puntos };
+}
