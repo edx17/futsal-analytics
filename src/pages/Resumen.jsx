@@ -32,6 +32,9 @@ import { TablaResponsive } from '../components/TablaResponsive';
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
 import InformePartido from '../components/informe/InformePartido';
+import CanchasTodas from '../components/analisis/CanchasTodas';
+import Expl, { InterruptorExpl } from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
 
 // Componente para la Malla de Microzonas Tácticas (Filtro ZONAS)
 const MallaTacticaInteractiva = ({ eventos, maxCount }) => {
@@ -400,6 +403,8 @@ return 'Todas';
   
   const [mostrarReporte, setMostrarReporte] = useState(false);
   const [mostrarInforme, setMostrarInforme] = useState(false);
+  const [verCanchas, setVerCanchas] = useState(false);
+  const [explicar, cambiarExplicar] = useExplicaciones();
   /* Tocar un partido y enseguida otro: sólo valen los eventos del último (utils/ultimoPedido). */
   const nuevoPedido = useUltimoPedido();
   const [placaFigura, setPlacaFigura] = useState(false);
@@ -1325,6 +1330,7 @@ const COLORS_ORIGEN = {
 
       {partidoSeleccionado && analitica && vistaActiva === 'express' && (
         <div style={{ animation: 'fadeIn 0.3s', maxWidth: '800px', margin: '0 auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}><InterruptorExpl on={explicar} cambiar={cambiarExplicar} /></div>
             {/* MARCADOR ESTILO TV / FIFA */}
             <div className="bento-card" style={{ padding: '30px 20px', textAlign: 'center', marginBottom: '20px' }}>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase' }}>
@@ -1376,6 +1382,7 @@ const COLORS_ORIGEN = {
             <div className="bento-card" style={{ padding: '30px 20px' }}>
                 <div style={{ textAlign: 'center', color: 'var(--text)', fontWeight: 900, marginBottom: '25px', fontSize: '1.1rem', letterSpacing: '1px' }}>RESUMEN DEL PARTIDO</div>
                 
+                <Expl on={explicar} style={{ textAlign: 'center', marginTop: '-15px', marginBottom: '20px' }}>Verde = nosotros, rojo = el rival. "Posesión" acá es el volumen de acciones cargadas de cada equipo: quién tuvo más la pelota y más intervenciones. Al arco = goles + atajados.</Expl>
                 <StatBar label="POSESIÓN" valPropio={analitica.stats.propio.totalAcciones} valRival={analitica.stats.rival.totalAcciones} />
                 <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
                 
@@ -1433,6 +1440,7 @@ const COLORS_ORIGEN = {
 
       {partidoSeleccionado && analitica && vistaActiva === 'avanzada' && (
         <div id="printable-area" style={{ display: 'flex', flexDirection: 'column', gap: '20px', animation: 'fadeIn 0.3s' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-10px' }}><InterruptorExpl on={explicar} cambiar={cambiarExplicar} /></div>
           
           {/* BARRA DE FILTROS AVANZADOS */}
           <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', background: 'var(--panel)', padding: '15px', borderRadius: '6px', border: '1px solid var(--border)' }}>
@@ -1524,6 +1532,7 @@ const COLORS_ORIGEN = {
                 <span className="stat-label" style={{ color: 'var(--accent)' }}>INDICE DE CONTROL <InfoBox texto="Fórmula: 40% Dominio xG + 30% Dominio Territorial + 30% Duelos Ganados." /></span>
                 <span style={{ fontWeight: 900, color: 'var(--text)', fontSize: esMovil ? '0.8rem' : '1rem' }}>{analitica.matchControl}% NOSOTROS</span>
               </div>
+              <Expl on={explicar} style={{ marginTop: '6px' }}>Quién manejó el partido: mezcla el peligro creado (xG, vale 40%), el tiempo jugado en campo rival (30%) y los duelos ganados (30%). Más de 50% = el partido fue más nuestro.</Expl>
               <div className="mci-bar">
                 <div style={{ width: `${analitica.matchControl}%`, background: 'var(--accent)', transition: '1s' }}></div>
                 <div style={{ width: `${100 - analitica.matchControl}%`, background: '#ef4444', transition: '1s' }}></div>
@@ -1537,6 +1546,7 @@ const COLORS_ORIGEN = {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '20px' }}>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">CALIDAD DE POSESIÓN <InfoBox texto="Mide la eficacia de los ataques." /></div>
+              <Expl on={explicar} style={{ textAlign: 'center', marginTop: '6px' }}>De cada 100 ataques nuestros, en cuántos hicimos gol (primer número) y en cuántos rematamos (segundo). Un ataque termina con un remate o cuando perdemos la pelota.</Expl>
                 <div className="stat-value" style={{ color: analitica.goalRate > 5 ? '#00ff88' : 'var(--text)' }}>
                   {analitica.goalRate}% <span style={{ fontSize: '1rem', color: 'var(--accent)' }}>| {analitica.shotRate}%</span>
                 </div>
@@ -1544,11 +1554,13 @@ const COLORS_ORIGEN = {
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">DOMINIO TERRITORIAL <InfoBox texto="Porcentaje de las acciones en campo rival." /></div>
+              <Expl on={explicar} style={{ textAlign: 'center', marginTop: '6px' }}>Qué parte de nuestras acciones fueron en campo rival. Más de 50% = jugamos más cerca del arco de ellos.</Expl>
                 <div className="stat-value" style={{ color: analitica.territoryPct > 50 ? '#0ea5e9' : 'var(--text-dim)' }}>{analitica.territoryPct}%</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '5px' }}>Acciones en campo rival</div>
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">INDICE DE CAOS <InfoBox texto="Mide qué tan roto estuvo el partido." /></div>
+              <Expl on={explicar} style={{ textAlign: 'center', marginTop: '6px' }}>Pérdidas, duelos y contragolpes por cada ataque. Más de 1,5 = partido de ida y vuelta, "roto"; menos = partido ordenado.</Expl>
                 <div className="stat-value" style={{ color: analitica.chaosIndex > 1.5 ? '#f97316' : '#10b981' }}>{analitica.chaosIndex}</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '5px' }}>Índice de descontrol táctico</div>
              </div>
@@ -1606,12 +1618,13 @@ const COLORS_ORIGEN = {
               <div className="stat-label" style={{ marginBottom: '5px', color: '#f59e0b', display: 'flex', alignItems: 'center' }}>
                 ADN DE GOLES <InfoBox texto="El contexto táctico desde el cual marcamos." />
               </div>
+              <Expl on={explicar}>De qué tipo de jugada salió cada uno de nuestros goles (ataque posicional, contraataque, pelota parada…).</Expl>
               <div style={{ flex: 1, minHeight: '220px', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
                 {analitica.dataOrigenGol && analitica.dataOrigenGol.length > 0 ? (
                   <>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={analitica.dataOrigenGol} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={5} dataKey="value">
+                        <Pie data={analitica.dataOrigenGol} cx="50%" cy="50%" innerRadius="62%" outerRadius="84%" paddingAngle={5} dataKey="value">
                           {analitica.dataOrigenGol.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS_ORIGEN[entry.name] || '#8884d8'} />
                           ))}
@@ -1633,12 +1646,13 @@ const COLORS_ORIGEN = {
               <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444', display: 'flex', alignItems: 'center' }}>
                 ADN DE GOLES RIVALES <InfoBox texto="El contexto táctico desde el cual nos marcaron." />
               </div>
+              <Expl on={explicar}>De qué tipo de jugada salieron los goles que nos hicieron.</Expl>
               <div style={{ flex: 1, minHeight: '220px', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
                 {analitica.dataOrigenGolRival && analitica.dataOrigenGolRival.length > 0 ? (
                   <>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={analitica.dataOrigenGolRival} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={5} dataKey="value">
+                        <Pie data={analitica.dataOrigenGolRival} cx="50%" cy="50%" innerRadius="62%" outerRadius="84%" paddingAngle={5} dataKey="value">
                           {analitica.dataOrigenGolRival.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS_ORIGEN[entry.name] || '#8884d8'} />
                           ))}
@@ -1661,6 +1675,7 @@ const COLORS_ORIGEN = {
                 se reparten parejo de a 5 (con 11 quedaba una sola abajo). */}
             <div className="bento-card" style={{ borderTop: '3px solid #3b82f6' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#3b82f6' }}>REMATES: CARA A CARA</div>
+              <Expl on={explicar}>Nosotros (verde) contra el rival (rojo). xG = goles esperados: cuántos goles valían las chances según desde dónde se remató.</Expl>
               <div style={kpiFila}><span>REMATES TOTALES</span><strong><span style={{color: 'var(--accent)'}}>{analitica.stats.propio.remates}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.remates}</span></strong></div>
               <div style={kpiFila}><span>REMATES AL ARCO</span><strong><span style={{color: 'var(--accent)'}}>{analitica.stats.propio.goles + analitica.stats.propio.atajados}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.goles + analitica.stats.rival.atajados}</span></strong></div>
               <div style={kpiFila}><span>xG TOTAL</span><strong><span style={{color: '#c084fc'}}>{analitica.xgPropio.toFixed(2)}</span> - <span style={{color: '#ef4444'}}>{analitica.xgRival.toFixed(2)}</span></strong></div>
@@ -1671,6 +1686,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #f59e0b' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#f59e0b' }}>MODIFICADORES TÁCTICOS (REMATES)</div>
+              <Expl on={explicar}>Cuántos de nuestros remates fueron en cada situación especial. Al 2do palo y mano a mano valen mucho más; de espaldas o bajo presión, menos.</Expl>
               <div style={kpiFila}><span>AL 2DO PALO</span><strong>{analitica.modificadoresRemate['2do Palo']}</strong></div>
               <div style={kpiFila}><span>MANO A MANO</span><strong>{analitica.modificadoresRemate['Mano a Mano']}</strong></div>
               <div style={kpiFila}><span>DE PUNTEO</span><strong>{analitica.modificadoresRemate['Punteo']}</strong></div>
@@ -1680,6 +1696,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #00ff88' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#00ff88' }}>EFICIENCIA OFENSIVA</div>
+              <Expl on={explicar}>xG por remate = calidad promedio de cada tiro (más de 0,15 es bueno). Goles vs xG: positivo = definimos mejor de lo esperado. Duelos ofensivos = mano a mano atacando, ganados sobre jugados.</Expl>
               <div style={kpiFila}><span>xG / REMATE</span><strong style={{color: analitica.xgPorRemate > 0.15 ? '#00ff88' : '#fff'}}>{analitica.xgPorRemate}</strong></div>
               <div style={kpiFila}><span>GOLES vs xG</span><strong style={{color: analitica.golesVsXg > 0 ? '#00ff88' : '#ef4444'}}>{analitica.golesVsXg > 0 ? '+' : ''}{analitica.golesVsXg}</strong></div>
               <div style={kpiFila}><span>EFECTIVIDAD DE  TIRO</span><strong>{analitica.eficaciaTiro}%</strong></div>
@@ -1705,6 +1722,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #ef4444' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444' }}>EFICIENCIA DEFENSIVA</div>
+              <Expl on={explicar}>Duelos defensivos = mano a mano defendiendo. Recuperaciones altas = robos en campo rival. Pérdidas peligrosas = pelotas perdidas cerca de nuestro arco. Abajo, dónde perdimos la pelota: Z1 (salida) es lo más grave.</Expl>
               <div style={kpiFila}>
                 <span>DUELOS DEF. GANADOS</span>
                 <strong>
@@ -1736,6 +1754,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #fbbf24' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#fbbf24' }}>DISCIPLINA Y SANCIONES</div>
+              <Expl on={explicar}>Nosotros contra el rival. Desde la 6ª falta de un tiempo, cada falta es un doble penal para el otro equipo.</Expl>
               <div style={kpiFila}><span>FALTAS COMETIDAS</span><strong><span style={{color: '#f59e0b'}}>{analitica.stats.propio.faltas}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.faltas}</span></strong></div>
               <div style={kpiFila}><span>AMARILLAS</span><strong><span style={{color: '#fbbf24'}}>{analitica.stats.propio.amarillas}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.amarillas}</span></strong></div>
               <div style={kpiFila}><span>ROJAS</span><strong><span style={{color: '#ef4444'}}>{analitica.stats.propio.rojas}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.rojas}</span></strong></div>
@@ -1743,6 +1762,7 @@ const COLORS_ORIGEN = {
             
             <div className="bento-card" style={{ borderTop: '3px solid #06b6d4' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#06b6d4' }}>EFECTIVIDAD ABP</div>
+              <Expl on={explicar}>ABP = pelota parada. Cuántos córners y laterales a favor terminaron en remate, y los goles de tiro libre sobre los tiros libres pateados.</Expl>
               <div style={kpiFila}>
                 <span>CÓRNERS (TIRO GENERADO)</span>
                 <strong>
@@ -1766,6 +1786,7 @@ const COLORS_ORIGEN = {
             
             <div className="bento-card" style={{ borderTop: '3px solid #c084fc' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#c084fc' }}>PERFIL DE REMATE</div>
+              <Expl on={explicar}>Desde dónde rematamos: por el centro o por las bandas, de cerca o de lejos. Los del centro y de cerca valen más.</Expl>
               <div style={{ display: 'flex', gap: '5px', justifyContent: 'space-between', textAlign: 'center', marginBottom: '15px' }}>
                  <div style={{...zonePill, background: 'rgba(192, 132, 252, 0.1)'}}>CENTRO<br/><strong style={{color:'#c084fc', fontSize:'1rem'}}>{analitica.perfilRemate.centro}</strong></div>
                  <div style={{...zonePill, background: 'rgba(255,255,255,0.05)'}}>BANDA<br/><strong style={{color:'var(--text)', fontSize:'1rem'}}>{analitica.perfilRemate.banda}</strong></div>
@@ -1778,6 +1799,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #ef4444' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444' }}>PRECISIÓN DE DISTRIBUCIÓN</div>
+              <Expl on={explicar}>Pases que no llegaron y ocasiones claras que no terminaron en remate. Abajo, en qué franja erramos los pases (Z1 = salida, la más peligrosa).</Expl>
               <div style={kpiFila}><span>PASES INCOMPLETOS</span><strong>{analitica.stats.propio.pasesIncompletos}</strong></div>
               <div style={kpiFila}><span>OCASIONES FALLADAS</span><strong>{analitica.stats.propio.ocasionesFalladas}</strong></div>
               <div style={{ display: 'flex', gap: '5px', justifyContent: 'space-between', textAlign: 'center', marginTop: '15px' }}>
@@ -1792,7 +1814,13 @@ const COLORS_ORIGEN = {
 
           <div className="bento-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
-              <div className="stat-label" style={{ display: 'flex', alignItems: 'center' }}>MAPEO TÁCTICO <InfoBox texto="Visualización espacial de las acciones del equipo en este partido." /></div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="stat-label" style={{ display: 'flex', alignItems: 'center' }}>MAPEO TÁCTICO <InfoBox texto="Visualización espacial de las acciones del equipo en este partido." /></div>
+                <button onClick={() => setVerCanchas(true)} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.75rem', minHeight: 0 }}>
+                  <Icono nombre="pantallaCompleta" size="1.1em" style={{ marginRight: 6 }} />VER TODAS LAS CANCHAS
+                </button>
+              </div>
+              <Expl on={explicar} style={{ flexBasis: '100%', order: 9 }}>Dónde pasó cada acción. Nosotros atacamos hacia la derecha. Puntos = cada acción; Calor = dónde se juntaron; Zonas = cuántas en cada sector; Tiros = cada remate con su xG; Transic. = de recuperar a rematar; ABP = pelota parada por zona. "Ver todas las canchas" abre una cancha por acción.</Expl>
               
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: esMovil ? '100%' : 'auto' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)', flex: esMovil ? '1 1 100%' : 'auto' }}>
@@ -1930,6 +1958,7 @@ const COLORS_ORIGEN = {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             
+            <Expl on={explicar} style={{ marginBottom: '-10px' }}>Jugadores: el rating va de 1 a 10 (6 es un partido normal). +/- = goles a favor menos en contra con él en cancha. Rem (G) = remates (goles). Pases clave = pases que dejaron a alguien en posición de remate. xG buildup = peligro que ayudó a construir con sus pases. Duelos = ganados / jugados; "ind." = sin pelota. Rec = recuperaciones; Perd = pérdidas. Faltas = cometidas / recibidas.</Expl>
             <TablaResponsive
               filas={analitica.ranking.filter(j => j.rol !== 'ARQUERO')}
               columnas={COLS_RES_CAMPO}
@@ -2050,6 +2079,7 @@ const COLORS_ORIGEN = {
               <div className="bento-card" style={{ borderTop: '2px solid #3b82f6' }}>
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
                    <div className="stat-label" style={{ color: '#3b82f6' }}>RENDIMIENTO: ARQUEROS</div>
+              <Expl on={explicar}>Goles recibidos, atajadas y su porcentaje sobre los tiros al arco. Inicio xG = peligro que generó con saques y pases.</Expl>
                    {esMovil && <span style={{fontSize: '0.65rem', color: 'var(--text-dim)'}}><Icono nombre="avanzar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Deslizá la tabla</span>}
                 </div>
                 <div className="table-wrapper custom-scroll">
@@ -2136,6 +2166,7 @@ const COLORS_ORIGEN = {
                 RENDIMIENTO POR QUINTETOS 
                 <InfoBox texto="Rendimiento del equipo al jugar con estas combinaciones específicas de 5 jugadores en este partido." />
               </div>
+              <Expl on={explicar} style={{ flexBasis: '100%', order: 9 }}>Cómo le fue al equipo con cada combinación de 5 jugadores en cancha. El rating del quinteto parte de 6 y sube o baja según goles, remates y contragolpes, en proporción a los minutos que estuvo junto. Goles, remates, rec-perd y faltas: a favor - en contra.</Expl>
               {esMovil && <span style={{fontSize: '0.65rem', color: 'var(--text-dim)'}}><Icono nombre="avanzar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Deslizá la tabla</span>}
             </div>
             <div className="table-wrapper custom-scroll" style={{ overflowX: 'auto' }}>
@@ -2233,6 +2264,7 @@ const COLORS_ORIGEN = {
           <div className="bento-card">
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
                <div className="stat-label" style={{ color: 'var(--accent)' }}>DETALLE DE REMATES</div>
+              <Expl on={explicar}>Cada remate del partido con la distancia al arco y su xG (de 0 a 1: la chance de que fuera gol).</Expl>
                {esMovil && <span style={{fontSize: '0.65rem', color: 'var(--text-dim)'}}><Icono nombre="avanzar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Deslizá la tabla</span>}
             </div>
             <div className="table-wrapper custom-scroll">
@@ -2389,6 +2421,20 @@ const COLORS_ORIGEN = {
           </div>
 
         </div>
+      )}
+
+      {verCanchas && analitica && partidoSeleccionado && (
+        <CanchasTodas
+          eventos={analitica.evFiltrados}
+          coincideAccion={coincideAccionMapa}
+          nombrePropio={partidoSeleccionado.nombre_propio || miClubGlobal}
+          nombreRival={partidoSeleccionado.rival || 'Rival'}
+          contexto={[`vs ${partidoSeleccionado.rival || 'Rival'}`, partidoSeleccionado.fecha,
+            filtroPeriodo !== 'Todos' && (filtroPeriodo === 'PT' ? 'Primer tiempo' : 'Segundo tiempo'),
+            filtroEstadoPartido !== 'Todos' && `Estando ${filtroEstadoPartido.toLowerCase()}`,
+            filtroAsimetria !== 'Todos' && filtroAsimetria].filter(Boolean).join(' · ')}
+          onCerrar={() => setVerCanchas(false)}
+        />
       )}
 
       {mostrarInforme && analitica && partidoSeleccionado && (

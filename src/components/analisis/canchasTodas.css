@@ -1,0 +1,27 @@
+/* Todas las canchas del Mapeo táctico: colores del tema de la app. */
+.tdc-capa { position: fixed; inset: 0; z-index: 9990; overflow-y: auto; background: var(--bg, #0b0d12); color: var(--text, #fff); }
+.tdc-barra { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--panel, #161a22); border-bottom: 1px solid var(--border, #2a2f3a); }
+.tdc-barra > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tdc-barra b { font-weight: 800; font-size: 15px; }
+.tdc-barra span { font-size: 12px; color: var(--text-dim, #94a3b8); }
+.tdc-cerrar { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border, #2a2f3a); background: transparent; color: var(--text, #fff); font-weight: 700; cursor: pointer; }
+.tdc-cuerpo { max-width: 1100px; margin: 0 auto; padding: 16px 16px 60px; }
+.tdc-ayuda { margin: 4px 0 10px; font-size: 13px; line-height: 1.5; color: var(--text-dim, #94a3b8); }
+.tdc-par { margin-top: 18px; padding: 14px; border-radius: 14px; background: var(--panel, #161a22); border: 1px solid var(--border, #2a2f3a); }
+.tdc-par h3 { margin: 0; font-size: 15px; font-weight: 800; }
+.tdc-grilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tdc-fig { margin: 0; min-width: 0; }
+.tdc-fig figcaption { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 12px; }
+.tdc-fig figcaption b { white-space: nowrap; }
+.tdc-fig figcaption span { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tdc-cancha { display: block; width: 100%; height: auto; border-radius: 6px; }
+.tdc-piso { fill: color-mix(in srgb, var(--text, #fff) 5%, var(--panel, #161a22)); }
+.tdc-lineas { stroke: color-mix(in srgb, var(--text, #fff) 28%, transparent); }
+.tdc-arco { fill: color-mix(in srgb, var(--text, #fff) 55%, transparent); }
+.tdc-flecha { margin-top: 3px; font-size: 11px; color: var(--text-dim, #94a3b8); text-align: right; }
+.tdc-flecha.izq { text-align: left; }
+.tdc-lee { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--text, #fff); opacity: .85; }
+.tdc-leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--text-dim, #94a3b8); }
+.tdc-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.tdc-leyenda i { width: 10px; height: 10px; border-radius: 50%; }
+@media (max-width: 640px) { .tdc-grilla { grid-template-columns: 1fr; } }
