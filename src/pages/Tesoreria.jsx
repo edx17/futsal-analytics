@@ -18,6 +18,9 @@ import {
   manejaPlata, hoyLocal, pendientesPorAntiguedad, saldoDe, validarCobro, deudaSinCobro, liquidacionDelMes, faltaColumna, FICHA_VACIA, fichaDe, rpcInexistente, mensajeError, numeroRecibo,
 } from '../analytics/tesoreria';
 import { Icono } from '../iconos';
+import { useUltimoPedido } from '../utils/ultimoPedido';
+import { useVistaModerna } from '../ui/vista';
+import TesoreriaModerno from '../ui/pantallas/TesoreriaModerno';
 
 function Tesoreria() {
   const { perfil } = useAuth();
@@ -71,6 +74,12 @@ function Tesoreria() {
   // 🚀 NUEVO MODAL: Gestión de Detalles de Deuda (Para poder eliminar)
   const [modalDetalleDeuda, setModalDetalleDeuda] = useState({ visible: false, jugador: null, deudas: [], pagos: [], todas: [] });
   const cerrarDetalle = () => setModalDetalleDeuda({ visible: false, jugador: null, deudas: [], pagos: [], todas: [] });
+  /* Cambiar de categoría, de período o de pestaña dispara otra carga: sólo
+     vale la respuesta de la última (utils/ultimoPedido). */
+  const nuevoPedido = useUltimoPedido();
+  const moderna = useVistaModerna();
+  /* Staff con usuario en la app (Mi staff): para avisar quién no tiene ficha de sueldo. */
+  const [staffUsuarios, setStaffUsuarios] = useState([]);
 
   const [modalGenerar, setModalGenerar] = useState(false);
   const [formCuota, setFormCuota] = useState({
@@ -217,6 +226,7 @@ function Tesoreria() {
   };
 
   const cargarReportes = async () => {
+    const vigente = nuevoPedido();
     setCargando(true);
     try {
       const lastN = 6; const selYear = Number(añoSeleccionado); const selMonthIndex = Number(mesSeleccionado) - 1; 
@@ -296,11 +306,13 @@ function Tesoreria() {
         { name: 'Ingresos Extras', value: ingresosExtrasTotal, color: '#00ff88' }
       ];
 
+      if (!vigente()) return;
       setDatosReporte({ dataMeses, dataCat, deudaTotal: deudaTotalHistorica, ingresosTotal, egresosTotal, cajaReal, tasaCobrabilidad, topMorosos, dataTortaIngresos });
     } catch { showToast("Error al cargar reportes.", "error"); } finally { setCargando(false); }
   };
 
   const cargarEgresosYBalance = async () => {
+    const vigente = nuevoPedido();
     setCargando(true);
     try {
       const primerDia = `${periodo}-01`;
@@ -336,6 +348,7 @@ function Tesoreria() {
       const totalEgresos = movimientos.filter(m => m.tipo === 'salida').reduce((acc, curr) => acc + curr.monto, 0);
       const totalIngresos = movimientos.filter(m => m.tipo === 'entrada').reduce((acc, curr) => acc + curr.monto, 0);
 
+      if (!vigente()) return;
       setCajaCompleta(movimientos); setBalance({ ingresos: totalIngresos, egresos: totalEgresos });
     } catch { showToast("Error al cargar libro mayor.", "error"); } finally { setCargando(false); }
   };
@@ -367,6 +380,7 @@ function Tesoreria() {
   };
 
   const cargarEmpleados = async () => {
+    const vigente = nuevoPedido();
     setCargando(true);
     try {
       const { data: emp } = await supabase.from('tesoreria_empleados').select('*').eq('club_id', clubId).eq('estado', 'Activo').order('rol');
@@ -374,6 +388,9 @@ function Tesoreria() {
       // select('*') y no una lista: así funciona con o sin la columna empleado_id.
       const { data: pagosMes } = await supabase.from('tesoreria_egresos').select('*').eq('club_id', clubId).gte('fecha', primerDia).lte('fecha', ultimoDia);
       const { data: jubs } = await supabase.from('jugadores').select('id, nombre, apellido, activo').eq('club_id', clubId).order('apellido');
+      const { data: usuarios } = await supabase.from('perfiles').select('id, nombre_completo, rol').eq('club_id', clubId).neq('rol', 'jugador');
+      if (!vigente()) return;
+      setStaffUsuarios(usuarios || []);
 
       // El pago se reconoce por empleado_id; los viejos, por nombre (en cualquier orden).
       setEmpleados((emp || []).map(e => {
@@ -414,9 +431,11 @@ function Tesoreria() {
   };
 
   const cargarTableroCobros = async () => {
+    const vigente = nuevoPedido();
     setCargando(true);
     try {
       const { data: jubs, error: jError } = await supabase.from('jugadores').select('id, nombre, apellido, categoria, contacto, activo').eq('club_id', clubId).eq('categoria', categoria).order('apellido');
+      if (!vigente()) return;
       if (jError || !jubs || jubs.length === 0) { setJugadoresInfo([]); return; }
       const idsJugadores = jubs.map(j => { const n = Number(j.id); return Number.isNaN(n) ? String(j.id) : n; }).filter(id => id !== null && id !== undefined);
 
@@ -446,6 +465,7 @@ function Tesoreria() {
         return { ...j, porcAsistencia, sesionesValidas: sesionesValidas.length, misDeudas, deudaTotal, esBecado, pagoEsteMes, pendientes: pendientesPorAntiguedad(misDeudas) };
       });
       // Los dados de baja sólo aparecen si todavía deben algo.
+      if (!vigente()) return;
       setJugadoresInfo(infoCruzada.filter(j => j.activo !== false || j.deudaTotal > 0));
     } catch { showToast("Error al cargar tablero.", "error"); } finally { setCargando(false); }
   };
@@ -617,6 +637,37 @@ function Tesoreria() {
       <button onClick={() => eliminarMovimientoLibroMayor(mov.id)} style={{ background: 'transparent', border: '1px solid #ef4444', color: '#ef4444', cursor: 'pointer', fontSize: '0.8rem', padding: '8px 10px', borderRadius: '4px', minHeight: '38px' }}><Icono nombre="borrar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Eliminar</button>
     ) : <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>Automático</span> },
   ];
+
+  if (moderna) {
+    const hayVentana = modalSueldo.visible || ficha || modalGasto || modalIngresoExtra || modalGenerar || modalPago.visible || modalConfig || modalDetalleDeuda.visible;
+    const mesTexto = new Date(Number(añoSeleccionado), Number(mesSeleccionado) - 1, 1).toLocaleString('es-AR', { month: 'long' });
+    return (
+      <>
+        <TesoreriaModerno v={{
+          clubId, showToast, vista, setVista, periodo, setPeriodo, anio: añoSeleccionado, periodoTexto: mesTexto, nombreMesVencido,
+          cargando: cargando && !hayVentana, categorias, categoria, setCategoria,
+          jugadoresInfo, abrirDetalle, enviarWhatsApp, otorgarBeca, setModalPago, setModalGenerar,
+          empleados, staffUsuarios, abrirEdicionEmpleado,
+          nuevaFicha: (pre = {}) => setFicha({ ...FICHA_VACIA, ...pre }),
+          pagarEmpleado: (emp, viatico) => { setFormSueldo({ ...formSueldo, monto: emp.sueldo_base, descripcion: `${viatico ? 'Viático' : 'Sueldo'} de ${nombreMesVencido}`, cajaOrigen: 'Efectivo' }); setModalSueldo({ visible: true, empleado: emp }); },
+          cajaCompleta, setModalIngresoExtra, setModalGasto, eliminarMovimientoLibroMayor,
+          datosReporte, setModalConfig,
+          modalPago, montoPagar, setMontoPagar, metodoPago, setMetodoPago, procesarPago,
+          modalDetalleDeuda, cerrarDetalle, eliminarDeuda, anularCobro, setRecibo,
+          modalConfig, formConfig, setFormConfig, guardarConfigBancaria,
+          modalGenerar, formCuota, setFormCuota, generarCuotasMasivas,
+          modalSueldo, setModalSueldo, formSueldo, setFormSueldo, registrarPagoSueldo,
+          modalGasto, formGasto, setFormGasto, registrarGastoGeneral,
+          modalIngresoExtra, formIngresoExtra, setFormIngresoExtra, registrarIngresoExtraordinario,
+        }} />
+        {recibo && <Recibo club={clubInfo} jugador={recibo.jugador} pago={recibo.pago} telefono={recibo.telefono} onCerrar={() => setRecibo(null)} />}
+        {ficha && (
+          <FichaEmpleado inicial={ficha} clubId={clubId} jugadores={jugadoresInfo} onCerrar={() => setFicha(null)}
+            onGuardado={() => { setFicha(null); cargarEmpleados(); }} showToast={showToast} />
+        )}
+      </>
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', animation: 'fadeIn 0.3s', paddingBottom: '80px' }}>
