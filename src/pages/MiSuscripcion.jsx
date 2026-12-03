@@ -4,6 +4,8 @@ import { supabase } from '../supabase';
 import { planPorId, limiteDelClub, esFundador, categoriasDe, formatARS, whatsappLink,
          COBRO, hayTransferencia, linkMP, precioDe, mensajeDePago } from '../utils/planes';
 import { Icono } from '../iconos';
+import { useVistaModerna } from '../ui/vista';
+import MiSuscripcionModerno from '../ui/pantallas/MiSuscripcionModerno';
 
 /* Un alias se copia, no se transcribe: transcribirlo a mano es la forma más
    común de que una transferencia termine en la cuenta equivocada. */
@@ -47,6 +49,8 @@ function MiSuscripcion() {
       });
   }, [perfil?.club_id]);
 
+  const moderna = useVistaModerna();
+
   if (!perfil || !perfil.clubes) return <div style={{ color: 'var(--text)', textAlign: 'center', marginTop: '50px' }}>Cargando datos...</div>;
 
   const { nombre, plan_actual, suscripcion_activa, fecha_vencimiento } = perfil.clubes;
@@ -76,6 +80,15 @@ function MiSuscripcion() {
       (plan ? ` Plan ${plan.nombre} (${formatARS(plan.precio.ars)}/mes).` : '')
     ), '_blank');
   };
+
+  if (moderna) {
+    return (
+      <MiSuscripcionModerno v={{
+        club, plan, limite, fundador, categoriasUsadas, esPrueba, diasRestantes, fechaFormateada,
+        hayVencimiento: !!fecha_vencimiento, pagarPorWhatsapp: handlePagarSuscripcion,
+      }} />
+    );
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.3s', maxWidth: '800px', margin: '0 auto', paddingBottom: '80px' }}>
