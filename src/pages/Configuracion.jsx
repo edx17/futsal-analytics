@@ -7,6 +7,8 @@ import VisorManual from '../components/VisorManual';
 import { linkManualAbsoluto } from '../utils/manual';
 import { Icono } from '../iconos';
 import ConfiguradorClub from '../components/club/ConfiguradorClub';
+import { useVistaModerna } from '../ui/vista';
+import ConfiguracionModerno from '../ui/pantallas/ConfiguracionModerno';
 
 function Configuracion() {
   const navigate = useNavigate();
@@ -19,6 +21,7 @@ function Configuracion() {
   const [verManual, setVerManual] = useState(false);
 
   const { theme, toggleTheme } = useTheme();
+  const moderna = useVistaModerna();
 
   // Al cargar, buscamos si ya existe el club en la base para traer su escudo
   useEffect(() => {
@@ -106,6 +109,27 @@ function Configuracion() {
       showToast('Error al guardar: ' + error.message, 'error');
     }
   };
+
+  const copiarLinkManual = async () => {
+    try {
+      await navigator.clipboard.writeText(linkManualAbsoluto());
+      showToast('Link del manual copiado', 'success');
+    } catch {
+      showToast(linkManualAbsoluto(), 'info');
+    }
+  };
+
+  if (moderna) {
+    return (
+      <>
+        <ConfiguracionModerno v={{
+          clubName, setClubName, clubId, setClubId, clubGuardado: localStorage.getItem('club_id') || '',
+          escudoUrl, subiendo, handleSubirEscudo, handleGuardarClub, verManual: () => setVerManual(true), copiarLinkManual,
+        }} />
+        {verManual && <VisorManual onCerrar={() => setVerManual(false)} />}
+      </>
+    );
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.3s', maxWidth: '600px', margin: '0 auto', paddingBottom: '80px' }}>
