@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCategorias } from '../utils/useCategorias';
@@ -21,8 +21,8 @@ export default function ResumenPlantel() {
 
 
   const [filtroCategoria, setFiltroCategoria] = useState('Todas');
-  const [filtroTorneo, setFiltroTorneo] = useState('Todos');
-  const [filtroRueda, setFiltroRueda] = useState('Todas'); // 'Todas' | 1 | 2
+  const [torneoElegidoId, setTorneoElegidoId] = useState('Todos');
+  const [ruedaElegida, setRuedaElegida] = useState('Todas'); // 'Todas' | 1 | 2
   const [busqueda, setBusqueda] = useState('');
   const [soloConMinutos, setSoloConMinutos] = useState(false);
   const [mostrarGlosario, setMostrarGlosario] = useState(false);
@@ -55,10 +55,9 @@ export default function ResumenPlantel() {
     return [...m.entries()].map(([id, nombre]) => ({ id, nombre }));
   }, [partidosScopeCat]);
 
-  /* Si el torneo elegido ya no aplica a la categoría, lo reseteamos */
-  useEffect(() => {
-    if (filtroTorneo !== 'Todos' && !torneosDisponibles.some(t => t.id === filtroTorneo)) setFiltroTorneo('Todos');
-  }, [torneosDisponibles, filtroTorneo]);
+  /* Si el torneo elegido ya no aplica a la categoría, vale "Todos" (derivado,
+     sin un efecto que lo resetee después de dibujar). */
+  const filtroTorneo = torneoElegidoId !== 'Todos' && torneosDisponibles.some(t => t.id === torneoElegidoId) ? torneoElegidoId : 'Todos';
 
   /* ── RUEDAS: sólo aplica con un torneo puntual elegido y configurado ── */
   const torneoElegido = useMemo(
@@ -73,11 +72,9 @@ export default function ResumenPlantel() {
     [raw.partidos, filtroTorneo]
   );
 
-  /* Al cambiar de torneo (o si el torneo no tiene ruedas) reseteamos el filtro */
-  useEffect(() => {
-    if (!hayRuedas && filtroRueda !== 'Todas') setFiltroRueda('Todas');
-  }, [hayRuedas, filtroRueda]);
-  useEffect(() => { setFiltroRueda('Todas'); }, [filtroTorneo]);
+  /* Sin ruedas configuradas, la rueda vale "Todas"; al cambiar de torneo se
+     vuelve a "Todas" desde el selector. */
+  const filtroRueda = hayRuedas ? ruedaElegida : 'Todas';
 
   /* ---------- cómputo pesado: agrega todo por jugador ---------- */
   /* El cálculo vive en analytics/plantel.js: es el mismo código, movido, para
@@ -170,7 +167,8 @@ export default function ResumenPlantel() {
     return ordenar(l);
   };
 
-  const filasCampo = useMemo(() => aplicarFiltrosVista(jugadoresProc), [jugadoresProc, sortKey, sortDir, soloConMinutos, busqueda]);
+  // aplicarFiltrosVista se arma en cada render: la lista se calcula en el momento (es barata).
+  const filasCampo = aplicarFiltrosVista(jugadoresProc);
   const filasArqueros = useMemo(() => {
     let l = arquerosProc;
     if (soloConMinutos) l = l.filter(p => p.minutos > 0);
@@ -379,7 +377,7 @@ export default function ResumenPlantel() {
         </div>
         <div>
           <div className="stat-label" style={{ marginBottom: '8px' }}>TORNEO</div>
-          <select value={filtroTorneo} onChange={e => setFiltroTorneo(e.target.value)} style={selectStyle}>
+          <select value={filtroTorneo} onChange={e => { setTorneoElegidoId(e.target.value); setRuedaElegida('Todas'); }} style={selectStyle}>
             <option value="Todos">TODOS LOS TORNEOS</option>
             {torneosDisponibles.map(t => <option key={t.id} value={t.id}>{(t.nombre || 'TORNEO').toUpperCase()}</option>)}
           </select>
@@ -389,7 +387,7 @@ export default function ResumenPlantel() {
             <div className="stat-label" style={{ marginBottom: '8px' }}>RUEDA</div>
             <select
               value={filtroRueda}
-              onChange={e => setFiltroRueda(e.target.value === 'Todas' ? 'Todas' : Number(e.target.value))}
+              onChange={e => setRuedaElegida(e.target.value === 'Todas' ? 'Todas' : Number(e.target.value))}
               style={selectStyle}
             >
               <option value="Todas">TODO EL TORNEO</option>

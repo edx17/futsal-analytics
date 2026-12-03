@@ -107,3 +107,14 @@ export function calcularXGPartido(eventos = []) {
   }, 0);
   return Number(xgTotal.toFixed(2));
 }
+/** Distancia en metros desde el remate hasta el arco que ataca ese equipo
+ *  (el mismo cálculo que usa calcularXGEvento; el rival ataca hacia x = 0). */
+export function distanciaAlArco(ev) {
+  let x = ev?.zona_x_norm !== undefined ? ev.zona_x_norm : ev?.zona_x;
+  let y = ev?.zona_y_norm !== undefined ? ev.zona_y_norm : ev?.zona_y;
+  if (x == null || y == null) return null;
+  if (ev.equipo === 'Rival') { x = 100 - x; y = 100 - y; }
+  const dx = (100 - x) * 0.4;
+  const dy = Math.abs(50 - y) * 0.2;
+  return Math.sqrt(dx * dx + dy * dy);
+}

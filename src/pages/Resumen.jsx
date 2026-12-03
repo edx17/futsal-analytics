@@ -25,6 +25,8 @@ import { fetchPorLotes } from '../utils/supaPaginado';
 import { elegirMVP } from '../analytics/rating';
 import { prepararRatingsPartido } from '../analytics/ratingPartido';
 import { exportarEventosCSV } from '../utils/exportadorVideo';
+import { calcularXGEvento, distanciaAlArco } from '../analytics/xg';
+import { useUltimoPedido } from '../utils/ultimoPedido';
 import { fetchPaginado } from '../utils/supaPaginado';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
@@ -398,6 +400,8 @@ return 'Todas';
   
   const [mostrarReporte, setMostrarReporte] = useState(false);
   const [mostrarInforme, setMostrarInforme] = useState(false);
+  /* Tocar un partido y enseguida otro: sólo valen los eventos del último (utils/ultimoPedido). */
+  const nuevoPedido = useUltimoPedido();
   const [placaFigura, setPlacaFigura] = useState(false);
 
   useEffect(() => {
@@ -492,6 +496,7 @@ return 'Todas';
   }, [id, perfil, miClubGlobal]);
 
   const cargarPartidoDirecto = async (partido) => {
+    const vigente = nuevoPedido();
     setPartidoSeleccionado(partido);
     setFiltroPeriodo('Todos');
     setFiltroEstadoPartido('Todos');
@@ -511,6 +516,7 @@ return 'Todas';
         .order('minuto', { ascending: true })
         .order('id', { ascending: true })
     ).catch(() => []);
+    if (!vigente()) return;
     // En el orden real (período, minuto, segundos): la base sólo ordena por
     // minuto, y el ST arranca su reloj de 0.
     setEventosPartido(ordenarEventos(data || []));
@@ -522,6 +528,7 @@ return 'Todas';
   };
 
   const cerrarPartido = () => {
+    nuevoPedido(); // lo que estuviera cargando ya no vale
     setPartidoSeleccionado(null);
     setEventosPartido([]);
     setVideoUrl('');
@@ -827,7 +834,7 @@ return 'Todas';
           try {
             const qa = typeof ev.quinteto_activo === 'string' ? JSON.parse(ev.quinteto_activo) : ev.quinteto_activo;
             if (Array.isArray(qa)) arqEnCancha = arquerosPropios.find(arqId => qa.some(id => String(id) === String(arqId)));
-          } catch {}
+          } catch { /* quinteto mal guardado: se sigue sin saber quién atajaba */ }
         }
         if (!arqEnCancha && arquerosPropios.length === 1) arqEnCancha = arquerosPropios[0];
 
@@ -896,8 +903,6 @@ return 'Todas';
     const totalDuelosPartido = (datosProcesados.duelos.defensivos.total + datosProcesados.duelos.ofensivos.total);
     const chaosIndex = posesionesTotales > 0 ? ((stats.propio.perdidas + stats.rival.perdidas + totalDuelosPartido + datosProcesados.transiciones.length) / posesionesTotales).toFixed(1) : 0;
     const xgDiff = (datosProcesados.xgPropio + datosProcesados.xgRival) > 0 ? (datosProcesados.xgPropio / (datosProcesados.xgPropio + datosProcesados.xgRival)) * 100 : 50;
-    const totalDuelosDef = datosProcesados.duelos.defensivos.total || 0;
-    const duelosDefPct = totalDuelosDef > 0 ? (datosProcesados.duelos.defensivos.ganados / totalDuelosDef) * 100 : 0;
     const duelosPct = totalDuelosPartido > 0 ? ((datosProcesados.duelos.defensivos.ganados + datosProcesados.duelos.ofensivos.ganados) / totalDuelosPartido) * 100 : 50;
     const matchControl = ((xgDiff * 0.4) + (territoryPct * 0.3) + (duelosPct * 0.3)).toFixed(0);
 
@@ -1000,18 +1005,11 @@ return 'Todas';
     return analitica.evFiltrados.filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol').map(ev => {
         const j = jugadores.find(jug => jug.id == ev.id_jugador);
         const nombre = j ? (j.apellido || j.nombre) : 'Desconocido';
-        const xNorm = ev.zona_x_norm !== undefined ? ev.zona_x_norm : (ev.zona_x || 0);
-        const yNorm = ev.zona_y_norm !== undefined ? ev.zona_y_norm : (ev.zona_y || 50);
-        const distToGoalX = Math.min(xNorm, 100 - xNorm);
-        const dx = distToGoalX * 0.4;
-        const dy = Math.abs(50 - yNorm) * 0.2;
-        const dist = Math.sqrt(dx*dx + dy*dy);
-        
-        let xgBase = 0;
-        if (dist < 4) xgBase = 0.45; else if (dist < 8) xgBase = 0.20; else if (dist < 12) xgBase = 0.08; else if (dist < 20) xgBase = 0.02; else xgBase = 0.005;
-        const anguloRadianes = Math.atan2(dx, dy);
-        let xgVal = xgBase * Math.pow(Math.sin(anguloRadianes), 2);
-        return { ...ev, jugadorNombre: nombre, distanciaMetros: dist.toFixed(1), xgCalculado: Math.min(0.99, xgVal).toFixed(2) };
+        /* El mismo modelo que da el xG total del partido (analytics/xg): antes
+           acá había una copia vieja, sin calibración ni modificadores, y la
+           suma de los remates no daba el total. */
+        const dist = distanciaAlArco(ev);
+        return { ...ev, jugadorNombre: nombre, distanciaMetros: dist == null ? '—' : dist.toFixed(1), xgCalculado: calcularXGEvento(ev).toFixed(2) };
       }).sort((a,b) => a.minuto - b.minuto);
   }, [analitica, jugadores]);
 
@@ -1864,14 +1862,12 @@ const COLORS_ORIGEN = {
                   const esGol = ev.accion === 'Remate - Gol' || ev.accion === 'Gol';
                   const esAtajado = ev.accion === 'Remate - Atajado';
                   
-                  const distToGoalX = Math.min(xNorm, 100 - xNorm);
-                  const dx = distToGoalX * 0.4;
-                  const dy = Math.abs(50 - yNorm) * 0.2;
-                  const dist = Math.sqrt(dx*dx + dy*dy);
+                  // El tamaño sigue al xG del remate (el mismo modelo que el total).
+                  const xgTiro = calcularXGEvento(ev);
                   let size = 10;
-                  if (dist < 5) size = 22;
-                  else if (dist < 10) size = 16;
-                  else if (dist < 15) size = 12;
+                  if (xgTiro >= 0.4) size = 22;
+                  else if (xgTiro >= 0.15) size = 16;
+                  else if (xgTiro >= 0.06) size = 12;
                   
                   return (
                     <div 

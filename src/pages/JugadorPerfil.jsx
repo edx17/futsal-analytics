@@ -513,6 +513,8 @@ function JugadorPerfil() {
   }, [clubId, esJugador, miJugadorId, cargandoAuth, userRol, userCats]);
 
   useEffect(() => {
+    /* Cambiar de jugador mientras carga: lo que llega del anterior se descarta. */
+    let cancelado = false;
     async function fetchDataJugador() {
       if (!jugadorId) {
         setEventos([]);
@@ -549,6 +551,7 @@ function JugadorPerfil() {
         .order('id_partido', { ascending: false })
         .order('id', { ascending: true }));
 
+      if (cancelado) return;
       setEventos(evsJugador || []);
 
       const idsEventos = (evsJugador || []).map(e => e.id_partido);
@@ -568,27 +571,32 @@ function JugadorPerfil() {
             .order('id', { ascending: true }));
           evsFull = evsFull.concat(parcial);
         }
+        if (cancelado) return;
         setEventosCompletos(evsFull);
       } else {
         setEventosCompletos([]);
       }
 
       const { data: well } = await supabase.from('wellness').select('*').eq('jugador_id', jugadorId).order('fecha', { ascending: false }).limit(30);
+      if (cancelado) return;
       setWellnessJugador(well || []);
 
       /* Las lesiones del jugador, para distinguir en el historial los partidos
          que se perdió lesionado de los que estuvo citado y no entró. */
       const { data: les, error: errLes } = await supabase.from('lesiones').select('*').eq('jugador_id', jugadorId);
       if (errLes) console.warn('Perfil sin datos de lesiones:', errLes.message);
+      if (cancelado) return;
       setLesiones(les || []);
     }
 
     if (!cargandoAuth && partidos.length > 0) {
       fetchDataJugador();
     }
+    return () => { cancelado = true; };
   }, [jugadorId, partidos, cargandoAuth]);
 
   useEffect(() => {
+    let cancelado = false;
     async function fetchPartidoExtra() {
       if (!partidoFiltro || partidoFiltro === 'Todos') {
         setEventosPartidoExtra({ id: null, data: [] });
@@ -603,9 +611,11 @@ function JugadorPerfil() {
         .from('eventos').select('*')
         .eq('id_partido', partidoFiltro)
         .order('created_at', { ascending: true });
+      if (cancelado) return;
       setEventosPartidoExtra({ id: partidoFiltro, data: evsPartido || [] });
     }
     fetchPartidoExtra();
+    return () => { cancelado = true; };
   }, [partidoFiltro, eventosCompletos]);
 
   // 🔥 PARTIDOS DONDE JUGÓ O FUE CITADO
@@ -2002,7 +2012,7 @@ function JugadorPerfil() {
                     </div>
 
                     <div className="bento-card jp-section">
-                      <div className="stat-label" style={{ color: '#f97316', marginBottom: '14px' }}>跑 TRANSICIONES</div>
+                      <div className="stat-label" style={{ color: '#f97316', marginBottom: '14px' }}>TRANSICIONES</div>
                       <div style={{ textAlign: 'center', padding: '20px 0' }}>
                         <div style={{ fontSize: '4rem', fontWeight: 900, color: '#f97316', fontFamily: 'monospace', lineHeight: 1 }}>{perfil.transicionesInvolucrado}</div>
                         <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.35)', marginTop: '6px', lineHeight: 1.5 }}>contraataques<br/>finalizados</div>
