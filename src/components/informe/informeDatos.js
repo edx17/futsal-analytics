@@ -123,3 +123,47 @@ export function lecturaRapida(a, nombreRival = 'el rival') {
   if (num(s.propio.rojas) || num(s.rival.rojas)) puntos.push(`Expulsiones: ${num(s.propio.rojas)} nuestras y ${num(s.rival.rojas)} del rival.`);
   return { resultado, puntos };
 }
+
+/* Las claves DUELO_ juntan los duelos directos e indirectos; el resto se busca
+   dentro del nombre de la acción (igual que el Mapeo táctico del Resumen). */
+const DUELOS_MAPA = {
+  DUELO_OFE_GAN: ['Duelo OFE Ganado', 'Duelo OFE Indirecto Ganado'],
+  DUELO_OFE_PER: ['Duelo OFE Perdido', 'Duelo OFE Indirecto Perdido'],
+  DUELO_DEF_GAN: ['Duelo DEF Ganado', 'Duelo DEF Indirecto Ganado'],
+  DUELO_DEF_PER: ['Duelo DEF Perdido', 'Duelo DEF Indirecto Perdido'],
+};
+export function coincideAccion(accion, clave) {
+  if (!accion) return false;
+  const lista = DUELOS_MAPA[clave];
+  return lista ? lista.includes(accion) : accion.includes(clave);
+}
+
+/** La temporada en palabras: balance, goles, peligro, rachas y figuras. */
+export function lecturaTemporada({ statsEquipo: s, historialPartidos = [], topGoleadores = [], topAsistidores = [], partidosSinCaptura = 0 }, rachas) {
+  const pj = num(s.victorias) + num(s.empates) + num(s.derrotas);
+  const puntos = [];
+  if (!pj) return { puntos };
+  const pts = num(s.victorias) * 3 + num(s.empates);
+  puntos.push(`Jugamos ${pj} ${pj === 1 ? 'partido' : 'partidos'}: ganamos ${num(s.victorias)}, empatamos ${num(s.empates)} y perdimos ${num(s.derrotas)}. Sacamos ${pts} de ${pj * 3} puntos (${porcentaje(pts, pj * 3)}).`);
+  const gf = num(s.golesFavor); const gc = num(s.golesContra);
+  puntos.push(`Hicimos ${gf} goles y nos hicieron ${gc} (${(gf / pj).toFixed(1)} y ${(gc / pj).toFixed(1)} por partido): diferencia de ${gf - gc > 0 ? '+' : ''}${gf - gc}.`);
+  const xp = num(s.xgTotal); const xr = num(s.xgRival);
+  if (xp + xr > 0) {
+    puntos.push(xp - xr > 1 ? `Por las chances creadas dominamos: xG ${xp.toFixed(1)} a favor contra ${xr.toFixed(1)} en contra.` : xr - xp > 1 ? `Los rivales crearon más peligro que nosotros: xG ${xr.toFixed(1)} contra ${xp.toFixed(1)}.` : `El peligro creado estuvo parejo: xG ${xp.toFixed(1)} contra ${xr.toFixed(1)}.`);
+  }
+  if (rachas) {
+    if (rachas.mejorGanando > 1) puntos.push(`Mejor racha: ${rachas.mejorGanando} partidos seguidos ganando y ${rachas.mejorInvicto} sin perder.`);
+    if (rachas.peorSinGanar > 2) puntos.push(`Peor momento: ${rachas.peorSinGanar} partidos seguidos sin ganar.`);
+  }
+  const ult = historialPartidos.slice(-5);
+  if (ult.length >= 3) {
+    const g = ult.filter((h) => h.resultado === 'V').length; const p = ult.filter((h) => h.resultado === 'D').length;
+    puntos.push(`En los últimos ${ult.length}: ${g} ${g === 1 ? 'ganado' : 'ganados'}, ${ult.length - g - p} ${ult.length - g - p === 1 ? 'empatado' : 'empatados'} y ${p} ${p === 1 ? 'perdido' : 'perdidos'}.`);
+  }
+  const gol = topGoleadores.find((j) => num(j.goles) > 0);
+  if (gol) puntos.push(`Goleador: ${(gol.apellido || gol.nombre || '').toUpperCase()} con ${num(gol.goles)} ${num(gol.goles) === 1 ? 'gol' : 'goles'}.`);
+  const asi = topAsistidores.find((j) => num(j.asistencias) > 0);
+  if (asi) puntos.push(`Más asistencias: ${(asi.apellido || asi.nombre || '').toUpperCase()} con ${num(asi.asistencias)}.`);
+  if (partidosSinCaptura > 0) puntos.push(`${partidosSinCaptura} de los ${pj} partidos no tienen acciones cargadas: cuentan para el resultado, pero no para remates, xG, duelos ni mapas.`);
+  return { puntos };
+}

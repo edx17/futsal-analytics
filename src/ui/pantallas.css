@@ -2001,3 +2001,21 @@ html[data-fondo="claro"] .tr-dir.entra { color: #1d4ed8; }
 .rpm-leg .vc-grilla-pareja { gap: 14px; }
 @container (min-width: 1100px) { .rpm-leg .vc-grilla-pareja { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1500px) { .rpm-leg .vc-grilla-pareja { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* ═══ RESUMEN TEMPORADA (tpm-) · en prueba ═══════════════════════════════ */
+.tpm-hero { margin-bottom: 0; }
+.tpm-balance { display: flex; gap: 18px 40px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; }
+.tpm-ved, .tpm-cifras { display: flex; gap: 14px 30px; flex-wrap: wrap; }
+.tpm-ved > div, .tpm-cifras > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tpm-ved .m-numero { font-size: clamp(48px, 7vw, 72px); }
+.tpm-cifras .m-numero { font-size: clamp(28px, 3.5vw, 38px); display: inline-flex; gap: 6px; }
+.tpm-cifras .m-numero i { font-style: normal; color: var(--mut); }
+.tpm-ved small, .tpm-cifras small { font: 600 11px var(--m-fuente); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.tpm-hero .m-numero.ok { color: var(--okt); } .tpm-hero .m-numero.mal { color: var(--alertat); }
+.tpm-forma { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+.tpm-forma small { font: 500 12px var(--m-fuente); color: var(--mut); }
+.tpm-hero > p { margin: 0 !important; }
+.tpm-indices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.rpm-indice .m-numero.mal { color: var(--alertat); }
+@media (max-width: 1299px) { .tpm-indices { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .tpm-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 10px; } .tpm-cifras .m-numero { font-size: 24px; } .tpm-cifras small { font-size: 10px; letter-spacing: .04em; } .tpm-indices { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tpm-indices > :last-child { grid-column: 1 / -1; } .tpm-balance { flex-direction: column; align-items: flex-start; } }

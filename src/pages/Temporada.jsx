@@ -57,6 +57,11 @@ const analizarRachas = (historial = []) => {
 import { useAuth } from '../context/AuthContext'; 
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import TemporadaModerno from '../ui/pantallas/TemporadaModerno';
+import Expl from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
+import InformeTemporada from '../components/informe/InformeTemporada';
 
 const GRUPOS_QUINT = { q: 'var(--accent)' };
 const GRUPOS_QUINT_LABEL = { q: 'ESTADÍSTICAS DEL QUINTETO' };
@@ -298,6 +303,11 @@ function Temporada() {
   const [tipoMapa, setTipoMapa] = useState('calor'); 
 
   const [mostrarReporte, setMostrarReporte] = useState(false);
+  const [mostrarInforme, setMostrarInforme] = useState(false);
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
+  const [explicar, cambiarExplicar] = useExplicaciones();
+  const ex = enPrueba && explicar;
 
   /* Temporada no tenía ningún estado de carga: se dibujaba con las listas
      vacías y de golpe saltaba a los números. El que la abría veía una
@@ -914,95 +924,19 @@ function Temporada() {
      carga terminó de verdad y efectivamente no hay partidos. */
   if (!partidos || partidos.length === 0) return <div style={{ textAlign: 'center', marginTop: '100px', color: 'var(--text-dim)' }}>AÚN NO HAY PARTIDOS CREADOS O FINALIZADOS.</div>;
 
-  return (
-    <div style={{ animation: 'fadeIn 0.3s' }}>
-      
-      <style>{`
-        .custom-scroll { -webkit-overflow-scrolling: touch; }
-        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-        .custom-scroll::-webkit-scrollbar-thumb:hover { background: var(--accent); }
-      `}</style>
+  const vModerna = enPrueba ? {
+    catKiosco, categoriasUnicas, filtroCategoria, setFiltroCategoria, competicionesUnicas, filtroCompeticion, setFiltroCompeticion,
+    filtroCondicion, setFiltroCondicion, filtroResultado, setFiltroResultado, rivalesUnicos, filtroRival, setFiltroRival,
+    filtroRacha, setFiltroRacha, analitica: analiticaGlobal, explicar, cambiarExplicar,
+    abrirPlaca: () => setMostrarReporte(true), hayPlaca: !!datosPlacaTemporada, abrirInforme: () => setMostrarInforme(true),
+    subtitulo: [filtroCategoria !== 'Todas' ? filtroCategoria : catKiosco, filtroCompeticion !== 'Todas' && filtroCompeticion,
+      `${partidosFiltrados.length} ${partidosFiltrados.length === 1 ? 'partido' : 'partidos'}`].filter(Boolean).join(' · '),
+  } : null;
 
-      {/* ========================================================= */}
-      {/* PANEL DE FILTROS AVANZADOS                                */}
-      {/* ========================================================= */}
-      <div style={{ background: 'var(--panel)', padding: '20px', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '25px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap', gap: '10px' }}>
-          <div className="stat-label" style={{ color: 'var(--accent)', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Icono nombre="grafico" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />FILTROS AVANZADOS DE TEMPORADA <InfoBox texto="Aislá contextos específicos. Las estadísticas de abajo se recalcularán al instante cruzando todas las opciones que elijas." />
-          </div>
-          <button onClick={() => setMostrarReporte(true)} disabled={!datosPlacaTemporada} className="btn-action"
-            style={{ width: esMovil ? '100%' : 'auto', padding: '8px 15px', fontSize: '0.8rem', opacity: datosPlacaTemporada ? 1 : 0.45 }}>
-            <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />EXPORTAR PLACA
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '15px' }}>
-          <div>
-            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>CATEGORÍA</div>
-            {catKiosco ? (
-              <select value={catKiosco} disabled style={{ ...selectFilterStyle, opacity: 0.8 }}>
-                <option value={catKiosco}>{catKiosco.toUpperCase()}</option>
-              </select>
-            ) : (
-              <select value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)} style={selectFilterStyle}>
-                <option value="Todas">Todas</option>
-                {categoriasUnicas.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}
-              </select>
-            )}
-          </div>
-          <div>
-            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>COMPETICIÓN</div>
-            <select value={filtroCompeticion} onChange={(e) => setFiltroCompeticion(e.target.value)} style={selectFilterStyle}>
-              <option value="Todas">Todas</option>
-              {competicionesUnicas.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}
-            </select>
-          </div>
-          <div>
-            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>CONDICIÓN</div>
-            <select value={filtroCondicion} onChange={(e) => setFiltroCondicion(e.target.value)} style={selectFilterStyle}>
-              <option value="Todas">Todas</option>
-              <option value="Local">Local</option>
-              <option value="Visitante">Visitante</option>
-              <option value="Neutral">Neutral</option>
-            </select>
-          </div>
-          <div>
-            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>RESULTADO</div>
-            <select value={filtroResultado} onChange={(e) => setFiltroResultado(e.target.value)} style={selectFilterStyle}>
-              <option value="Todos">Todos</option>
-              <option value="Victoria">Victorias</option>
-              <option value="Empate">Empates</option>
-              <option value="Derrota">Derrotas</option>
-            </select>
-          </div>
-          <div>
-            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>RIVAL</div>
-            <select value={filtroRival} onChange={(e) => setFiltroRival(e.target.value)} style={selectFilterStyle}>
-              <option value="Todos">Todos los rivales</option>
-              {rivalesUnicos.map(r => <option key={r} value={r}>{r.toUpperCase()}</option>)}
-            </select>
-          </div>
-          <div>
-            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>TRAMO / RACHA</div>
-            <select value={filtroRacha} onChange={(e) => setFiltroRacha(e.target.value)} style={selectFilterStyle}>
-              <option value="Todos">Toda la temporada</option>
-              <option value="ultimos5">Últimos 5 partidos</option>
-              <option value="ultimos10">Últimos 10 partidos</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {!analiticaGlobal ? (
-        <div style={{ textAlign: 'center', marginTop: '100px', color: 'var(--text-dim)', background: 'var(--panel)', padding: '40px', borderRadius: '12px' }}>
-          NO HAY PARTIDOS QUE COINCIDAN CON LOS FILTROS SELECCIONADOS.
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+  const cuerpoTemporada = analiticaGlobal ? (
+        <div className={enPrueba ? 'rpm-leg' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: enPrueba ? '16px' : '20px' }}>
           
+          {!enPrueba && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '20px' }}>
               <div className="bento-card" style={{ textAlign: 'center', padding: '20px', background: 'linear-gradient(180deg, var(--panel) 0%, var(--bg) 100%)', borderTop: '2px solid var(--accent)' }}>
                   <div className="stat-label" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>PARTIDOS (V-E-D) <InfoBox texto="Victorias, Empates y Derrotas bajo los filtros actuales." /></div>
@@ -1035,6 +969,7 @@ function Temporada() {
                   <div className="stat-value" style={{ color: (analiticaGlobal.statsEquipo.duelosDefTotales > 0 ? ((analiticaGlobal.statsEquipo.duelosDefGanados / analiticaGlobal.statsEquipo.duelosDefTotales) * 100).toFixed(1) : 0) > 50 ? '#10b981' : '#ef4444' }}>{(analiticaGlobal.statsEquipo.duelosDefTotales > 0 ? ((analiticaGlobal.statsEquipo.duelosDefGanados / analiticaGlobal.statsEquipo.duelosDefTotales) * 100).toFixed(1) : 0)}%</div>
               </div>
           </div>
+          )}
 
           {/* ═══ ESTADO DE FORMA · EN QUÉ DÍAS JUGAMOS · MOMENTUM ═══
               En el celular van uno debajo del otro, a todo el ancho. En la
@@ -1048,6 +983,7 @@ function Temporada() {
               ESTADO DE FORMA
               <InfoBox texto="Un cuadro por partido del período filtrado, del más viejo (izquierda) al más reciente (derecha). El halo marca la racha en curso. Pasá el mouse por cada cuadro para ver rival y resultado." />
             </div>
+              <Expl on={ex}>Cada cuadrito es un partido, del más viejo (izquierda) al último (derecha): G ganado, E empatado, P perdido. Abajo, las mejores y peores rachas del período.</Expl>
           {/* ─── ESTADO DE FORMA: TODOS los partidos del filtro, en fila ───
               Antes esto tomaba .slice(0, 10) sobre un historial ordenado de
               más viejo a más reciente: mostraba los 10 partidos MÁS VIEJOS
@@ -1151,6 +1087,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '5px', color: '#f59e0b', display: 'flex', alignItems: 'center' }}>
                   ADN DEL GOL<InfoBox texto="El contexto táctico desde el cual marcamos los goles. Ayuda a ver nuestra principal arma ofensiva a lo largo de los partidos." />
                 </div>
+              <Expl on={ex}>De qué tipo de jugada salió cada uno de nuestros goles (ataque posicional, contraataque, pelota parada…), según lo que se cargó en el gol.</Expl>
                 <div style={{ flex: 1, minHeight: '220px', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
                   {analiticaGlobal.dataOrigenGol && analiticaGlobal.dataOrigenGol.length > 0 ? (
                     <>
@@ -1191,6 +1128,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444', display: 'flex', alignItems: 'center' }}>
                   ADN DEL GOL RIVAL<InfoBox texto="El contexto táctico desde el cual nos marcan los goles." />
                 </div>
+              <Expl on={ex}>De qué tipo de jugada salieron los goles que nos hicieron.</Expl>
                 <div style={{ flex: 1, minHeight: '220px', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
                   {analiticaGlobal.dataOrigenGolRival && analiticaGlobal.dataOrigenGolRival.length > 0 ? (
                     <>
@@ -1231,6 +1169,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '15px', color: '#00ff88', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   EFICIENCIA OFENSIVA <InfoBox texto="Métricas avanzadas para entender la calidad y rentabilidad de los ataques a lo largo del torneo." />
                 </div>
+              <Expl on={ex}>xG por remate = calidad promedio de cada tiro (más de 0,15 es bueno). Goles vs xG: positivo = definimos mejor de lo esperado. Abajo, qué pasó con cada remate.</Expl>
                 <div style={kpiFila}>
                   <span>xG / REMATE <InfoBox texto="Promedio de peligrosidad por tiro. Arriba de 0.15 significa que elegimos muy bien de dónde patear."/></span>
                   <strong style={{color: (analiticaGlobal.rematesPropiosTotales > 0 ? (analiticaGlobal.statsEquipo.xgTotal / analiticaGlobal.rematesPropiosTotales).toFixed(2) : 0) > 0.15 ? '#00ff88' : '#fff'}}>{(analiticaGlobal.rematesPropiosTotales > 0 ? (analiticaGlobal.statsEquipo.xgTotal / analiticaGlobal.rematesPropiosTotales).toFixed(2) : 0)}</strong>
@@ -1276,6 +1215,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '15px', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   EFICIENCIA DEFENSIVA <InfoBox texto="Métricas avanzadas sobre la capacidad de recuperación y contención a lo largo de la temporada." />
                 </div>
+              <Expl on={ex}>Duelos defensivos = mano a mano defendiendo. Recuperaciones altas = robos en campo rival. Pérdidas peligrosas = pelotas perdidas cerca de nuestro arco.</Expl>
                 <div style={kpiFila}>
                   <span>DUELOS DEF. GANADOS</span>
                   <strong>
@@ -1294,6 +1234,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '15px', color: '#06b6d4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   EFECTIVIDAD ABP <InfoBox texto="Resumen de eficacia ofensiva en pelota parada en toda la temporada. Las zonas de los laterales van de la Z1 (Defensa) a la Z4 (Ataque)." />
                 </div>
+              <Expl on={ex}>ABP = pelota parada. Cuántos córners y laterales a favor terminaron en remate, y en qué franja sacamos los laterales.</Expl>
                 <div style={kpiFila}>
                   <span>CÓRNERS (TIRO GENERADO)</span>
                   <strong>
@@ -1329,6 +1270,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '15px', color: '#c084fc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   PERFIL DE REMATE (TENDENCIA) <InfoBox texto="Agrupación de todos los tiros del equipo en el torneo. Ayuda a ver si somos un equipo que finaliza por el medio o por las alas." />
                 </div>
+              <Expl on={ex}>Desde dónde rematamos: por el centro o por las bandas, de cerca o de lejos. Los del centro y de cerca valen más.</Expl>
                 <div style={{ display: 'flex', gap: '5px', justifyContent: 'space-between', textAlign: 'center', marginBottom: '15px' }}>
                    <div style={{...zonePill, background: 'rgba(192, 132, 252, 0.1)'}}>ZONA CENTRAL<br/><strong style={{color:'#c084fc', fontSize:'1.2rem'}}>{analiticaGlobal.perfilRemate.centro}</strong></div>
                    <div style={{...zonePill, background: 'rgba(255,255,255,0.05)'}}>POR BANDAS<br/><strong style={{color:'#fff', fontSize:'1.2rem'}}>{analiticaGlobal.perfilRemate.banda}</strong></div>
@@ -1347,6 +1289,7 @@ function Temporada() {
               <div className="stat-label" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center' }}>
                 APORTE OFENSIVO TOTAL <InfoBox texto="Suma del xG Buildup (Creación) y Goles Anotados (Finalización). Muestra quiénes son los motores ofensivos del equipo y en qué rol destacan." />
               </div>
+              <Expl on={ex}>Por jugador: cuánto crea (pases que terminan en peligro) y cuánto define (goles y remates), por cada 40 minutos jugados.</Expl>
               
               {dataCreacionFin.length > 0 ? (
                 <ResponsiveContainer width="100%" height={250}>
@@ -1375,6 +1318,7 @@ function Temporada() {
               <div className="stat-label" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center' }}>
                 PARTICIPACIÓN DIRECTA EN GOLES (G+A) <InfoBox texto="Suma de Goles y Asistencias de todos los jugadores que aportaron en la red durante la temporada." />
               </div>
+              <Expl on={ex}>Goles más asistencias de cada jugador: en cuántos goles del equipo metió la mano directamente.</Expl>
               
               {dataGolesAsistencias.length > 0 ? (
                 <div className="custom-scroll" style={{ overflowY: 'auto', maxHeight: '350px', paddingRight: '5px' }}>
@@ -1403,6 +1347,7 @@ function Temporada() {
 
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center' }}>GOLES PT VS ST <InfoBox texto="Compara desgaste físico y táctico. Si recibís muchos más goles en el ST, puede haber un déficit de resistencia aeróbica en el plantel." /></div>
+              <Expl on={ex}>Goles hechos y recibidos en cada tiempo. Si recibimos mucho más en el segundo, puede ser cansancio o cambios.</Expl>
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={dataDesgaste} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -1418,6 +1363,7 @@ function Temporada() {
             
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '10px', textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>ADN DEL EQUIPO <InfoBox texto="Perfil táctico general del equipo normalizado de 0 a 100. Ayuda a entender cuál es tu modelo de juego predominante real." /></div>
+              <Expl on={ex}>El perfil del equipo en cinco o seis rubros, de 0 a 100. Cuanto más grande la figura, más completo.</Expl>
               <ResponsiveContainer width="100%" height={250}>
                 <RadarChart cx="50%" cy="50%" outerRadius="70%" data={dataRadar}>
                   <PolarGrid stroke="var(--border)" />
@@ -1433,6 +1379,7 @@ function Temporada() {
             
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '15px', color: 'var(--accent)', display: 'flex', alignItems: 'center' }}>TOP GOLEADORES <InfoBox texto="Máximos anotadores del equipo bajo los filtros actuales." /></div>
+              <Expl on={ex}>Los que más goles hicieron en el período.</Expl>
               {analiticaGlobal.topGoleadores.slice(0, 5).map((j, i) => (
                 <div key={j.id} style={{...rankingRowSmall, position: 'relative', overflow: 'hidden'}}>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', zIndex: 1 }}><span style={{ color: 'var(--text-dim)', fontWeight: 800, width: '15px' }}>{i+1}</span><span className="mono-accent" style={{ fontSize: '0.8rem' }}>{j.dorsal}</span><span style={{ fontWeight: 700 }}>{j.apellido ? j.apellido.toUpperCase() : j.nombre.toUpperCase()}</span></div>
@@ -1444,6 +1391,7 @@ function Temporada() {
 
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '15px', color: '#00ff88', display: 'flex', alignItems: 'center' }}>TOP ASISTIDORES <InfoBox texto="Máximos repartidores de asistencias que terminaron en gol." /></div>
+              <Expl on={ex}>Los que más pases de gol dieron.</Expl>
               {analiticaGlobal.topAsistidores.slice(0, 5).map((j, i) => (
                 <div key={j.id} style={{...rankingRowSmall, position: 'relative', overflow: 'hidden'}}>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', zIndex: 1 }}><span style={{ color: 'var(--text-dim)', fontWeight: 800, width: '15px' }}>{i+1}</span><span className="mono-accent" style={{ fontSize: '0.8rem' }}>{j.dorsal}</span><span style={{ fontWeight: 700 }}>{j.apellido ? j.apellido.toUpperCase() : j.nombre.toUpperCase()}</span></div>
@@ -1455,6 +1403,7 @@ function Temporada() {
             
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '15px', color: '#c084fc', display: 'flex', alignItems: 'center' }}>TOP CREADORES (xG) <InfoBox texto="xG Buildup: Valor que aportan los jugadores en la construcción de jugadas que terminan en tiro (excluyendo el tiro final y la asistencia)." /></div>
+              <Expl on={ex}>Los que más peligro ayudaron a construir con sus pases (xG buildup).</Expl>
               {analiticaGlobal.topCreadores.slice(0, 5).map((j, i) => (
                 <div key={j.id} style={{...rankingRowSmall, position: 'relative', overflow: 'hidden'}}>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', zIndex: 1 }}><span style={{ color: 'var(--text-dim)', fontWeight: 800, width: '15px' }}>{i+1}</span><span className="mono-accent" style={{ fontSize: '0.8rem' }}>{j.dorsal}</span><span style={{ fontWeight: 700 }}>{j.apellido ? j.apellido.toUpperCase() : j.nombre.toUpperCase()}</span></div>
@@ -1468,6 +1417,7 @@ function Temporada() {
 
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '15px', color: '#10b981', display: 'flex', alignItems: 'center' }}>TOP DUELOS <InfoBox texto="Jugadores con el mejor porcentaje de éxito al disputar la pelota." /></div>
+              <Expl on={ex}>Los que más mano a mano ganan defendiendo (con 5 duelos o más).</Expl>
               {analiticaGlobal.topMuros.slice(0, 5).map((j, i) => (
                 <div key={j.id} style={{...rankingRowSmall, position: 'relative', overflow: 'hidden'}}>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', zIndex: 1 }}><span style={{ color: 'var(--text-dim)', fontWeight: 800, width: '15px' }}>{i+1}</span><span className="mono-accent" style={{ fontSize: '0.8rem' }}>{j.dorsal}</span><span style={{ fontWeight: 700 }}>{j.apellido ? j.apellido.toUpperCase() : j.nombre.toUpperCase()}</span></div>
@@ -1501,6 +1451,7 @@ function Temporada() {
                 TOP QUINTETOS (RATING +) 
                 <InfoBox texto="Quintetos con mayor impacto positivo acumulado en los partidos filtrados." />
               </div>
+              <Expl on={ex}>Las combinaciones de cinco que mejor rindieron juntas. El rating parte de 6 y sube o baja según goles, remates y pelotas ganadas y perdidas.</Expl>
               <div className="table-wrapper custom-scroll" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 <table style={{ width: '100%', textAlign: 'center', borderCollapse: 'collapse', minWidth: '700px' }}>
                   <thead>
@@ -1576,6 +1527,7 @@ function Temporada() {
                 QUINTETOS CRÍTICOS (RATING -) 
                 <InfoBox texto="Combinaciones de jugadores con menor efectividad o balance negativo." />
               </div>
+              <Expl on={ex}>Las combinaciones de cinco que peor rindieron juntas: para revisar si se repiten.</Expl>
               <div className="table-wrapper custom-scroll" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 <table style={{ width: '100%', textAlign: 'center', borderCollapse: 'collapse', minWidth: '700px' }}>
                   <thead>
@@ -1646,6 +1598,7 @@ function Temporada() {
                  HISTORIAL DE PARTIDOS 
                  <InfoBox texto="Detalle de cada encuentro del período filtrado, del más reciente al más viejo." />
                </div>
+              <Expl on={ex}>Todos los partidos del filtro con su resultado, del más reciente al más viejo.</Expl>
 
 
                {/* En la compu la lista va en posición absoluta: no aporta alto a
@@ -1734,6 +1687,7 @@ function Temporada() {
             <div className="bento-card" style={{ flex: 1, order: esMovil ? 1 : 2, minWidth: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
                 <div className="stat-label" style={{ display: 'flex', alignItems: 'center' }}>MAPEO ACUMULADO <InfoBox texto="Visualización espacial de todas las acciones ofensivas del equipo a lo largo de la temporada. Útil para detectar zonas preferenciales de ataque." /></div>
+              <Expl on={ex} style={{ flexBasis: "100%", order: 9 }}>Dónde pasaron nuestras acciones sumando todos los partidos con datos. Atacamos hacia la derecha. Elegí la acción y la forma de verlo (calor, puntos o zonas).</Expl>
                 
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <select value={filtroAccionMapa} onChange={(e) => setFiltroAccionMapa(e.target.value)} disabled={tipoMapa === 'transiciones'} style={{ padding: '8px', fontSize: '0.8rem', width: 'auto', background: 'var(--panel)', color: 'var(--text)', border: '1px solid var(--border)', opacity: tipoMapa === 'transiciones' ? 0.3 : 1, outline: 'none', borderRadius: '4px' }}>
@@ -1824,6 +1778,104 @@ function Temporada() {
           </div>
 
         </div>
+  ) : null;
+
+  return (
+    <div style={{ animation: 'fadeIn 0.3s' }}>
+      
+      <style>{`
+        .custom-scroll { -webkit-overflow-scrolling: touch; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+      `}</style>
+
+      {!enPrueba && <>
+      {/* ========================================================= */}
+      {/* PANEL DE FILTROS AVANZADOS                                */}
+      {/* ========================================================= */}
+      <div style={{ background: 'var(--panel)', padding: '20px', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '25px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap', gap: '10px' }}>
+          <div className="stat-label" style={{ color: 'var(--accent)', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Icono nombre="grafico" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />FILTROS AVANZADOS DE TEMPORADA <InfoBox texto="Aislá contextos específicos. Las estadísticas de abajo se recalcularán al instante cruzando todas las opciones que elijas." />
+          </div>
+          <button onClick={() => setMostrarReporte(true)} disabled={!datosPlacaTemporada} className="btn-action"
+            style={{ width: esMovil ? '100%' : 'auto', padding: '8px 15px', fontSize: '0.8rem', opacity: datosPlacaTemporada ? 1 : 0.45 }}>
+            <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />EXPORTAR PLACA
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '15px' }}>
+          <div>
+            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>CATEGORÍA</div>
+            {catKiosco ? (
+              <select value={catKiosco} disabled style={{ ...selectFilterStyle, opacity: 0.8 }}>
+                <option value={catKiosco}>{catKiosco.toUpperCase()}</option>
+              </select>
+            ) : (
+              <select value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)} style={selectFilterStyle}>
+                <option value="Todas">Todas</option>
+                {categoriasUnicas.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}
+              </select>
+            )}
+          </div>
+          <div>
+            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>COMPETICIÓN</div>
+            <select value={filtroCompeticion} onChange={(e) => setFiltroCompeticion(e.target.value)} style={selectFilterStyle}>
+              <option value="Todas">Todas</option>
+              {competicionesUnicas.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}
+            </select>
+          </div>
+          <div>
+            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>CONDICIÓN</div>
+            <select value={filtroCondicion} onChange={(e) => setFiltroCondicion(e.target.value)} style={selectFilterStyle}>
+              <option value="Todas">Todas</option>
+              <option value="Local">Local</option>
+              <option value="Visitante">Visitante</option>
+              <option value="Neutral">Neutral</option>
+            </select>
+          </div>
+          <div>
+            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>RESULTADO</div>
+            <select value={filtroResultado} onChange={(e) => setFiltroResultado(e.target.value)} style={selectFilterStyle}>
+              <option value="Todos">Todos</option>
+              <option value="Victoria">Victorias</option>
+              <option value="Empate">Empates</option>
+              <option value="Derrota">Derrotas</option>
+            </select>
+          </div>
+          <div>
+            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>RIVAL</div>
+            <select value={filtroRival} onChange={(e) => setFiltroRival(e.target.value)} style={selectFilterStyle}>
+              <option value="Todos">Todos los rivales</option>
+              {rivalesUnicos.map(r => <option key={r} value={r}>{r.toUpperCase()}</option>)}
+            </select>
+          </div>
+          <div>
+            <div className="stat-label" style={{ fontSize: '0.65rem', marginBottom: '5px' }}>TRAMO / RACHA</div>
+            <select value={filtroRacha} onChange={(e) => setFiltroRacha(e.target.value)} style={selectFilterStyle}>
+              <option value="Todos">Toda la temporada</option>
+              <option value="ultimos5">Últimos 5 partidos</option>
+              <option value="ultimos10">Últimos 10 partidos</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      </>}
+      {enPrueba ? <TemporadaModerno v={vModerna} abajo={cuerpoTemporada} /> : !analiticaGlobal ? (
+        <div style={{ textAlign: 'center', marginTop: '100px', color: 'var(--text-dim)', background: 'var(--panel)', padding: '40px', borderRadius: '12px' }}>
+          NO HAY PARTIDOS QUE COINCIDAN CON LOS FILTROS SELECCIONADOS.
+        </div>
+      ) : cuerpoTemporada}
+
+      {mostrarInforme && analiticaGlobal && (
+        <InformeTemporada onCerrar={() => setMostrarInforme(false)} datos={{
+          a: analiticaGlobal, partidos: partidosFiltrados, jugadores, mejoresQuintetos, peoresQuintetos, rachas: analizarRachas(analiticaGlobal.historialPartidos),
+          club: datosPlacaTemporada?.club,
+          filtros: { categoria: catKiosco || filtroCategoria, competicion: filtroCompeticion, condicion: filtroCondicion, resultado: filtroResultado, rival: filtroRival, tramo: filtroRacha },
+        }} />
       )}
 
       {/* ══ LA PLACA DE LA TEMPORADA ══ */}
