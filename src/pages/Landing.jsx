@@ -142,12 +142,12 @@ const MainButton = ({ children, onClick, style, primary = true }) => (
 );
 
 // ==========================================
-// DATOS: TESTIMONIOS (editá nombre, rol y archivo de cada uno)
+// ASÍ SE USA: momentos reales de uso, sin personas ni clubes nombrados.
+// (Antes eran "testimonios" con nombres y roles inventados.)
 // ==========================================
-const TESTIMONIOS = [
-  { video: '/assets/testimonio-clip-1.mp4', nombre: 'Revisión en Campo', rol: 'DT Primera División' },
-  { video: '/assets/testimonio-clip-2.mp4', nombre: 'Home Office',  rol: 'Videoanalista' },
-  { video: '/assets/testimonio-clip-3.mp4', nombre: 'Lucas Gómez',   rol: 'Capitán · Pivot' },
+const USOS = [
+  { video: '/assets/uso-cambios.mp4', poster: '/assets/uso-cambios.jpg', titulo: 'Los cambios, en vivo', texto: 'Quién entra y quién sale, para saber después qué quinteto rindió.' },
+  { video: '/assets/uso-en-casa.mp4', poster: '/assets/uso-en-casa.jpg', titulo: 'Después, con el video', texto: 'Repasar el partido en casa y completar la carga con la tablet.' },
 ];
 
 // ==========================================
@@ -212,21 +212,21 @@ function Landing() {
             <MainButton onClick={() => window.location.href='#demo'} primary={false}>VER CÓMO FUNCIONA <Icono nombre="bajarFlecha" size="1.2em" relleno="propio" /></MainButton>
           </div>
           <div style={{ marginTop: '18px', fontSize: '0.8rem', color: COLORS.textDim }}>
-            Sin tarjeta · Configurás tu plantel en 10 minutos
+            Sin tarjeta · Sin permanencia
           </div>
         </div>
 
-        <div style={heroStatsOverlayStyle}>
-          <div style={{...floatingStatStyle, animationDelay: '0s', top: '20%', left: '10%'}}>
-            <span style={{color: COLORS.accent}}>LIVE &gt;</span> Presión Alta Efectiva: 82%
+        {!esMovil && <div style={heroStatsOverlayStyle}>
+          <div style={{...floatingStatStyle, animationDelay: '0s', top: '20%', left: '7%'}}>
+            <span style={{color: COLORS.accent}}>›</span> Citación al grupo
           </div>
-          <div style={{...floatingStatStyle, animationDelay: '1s', top: '60%', right: '15%'}}>
-            <span style={{color: COLORS.accent}}>LIVE &gt;</span> xG Acumulado: 2.15
+          <div style={{...floatingStatStyle, animationDelay: '1s', top: '62%', right: '6%'}}>
+            <span style={{color: COLORS.accent}}>›</span> Carga del partido en vivo
           </div>
-          <div style={{...floatingStatStyle, animationDelay: '2s', bottom: '15%', left: '25%'}}>
-            <span style={{color: COLORS.accent}}>LIVE &gt;</span> Eficiencia Quinteto #3: +1.8
+          <div style={{...floatingStatStyle, animationDelay: '2s', bottom: '14%', left: '8%'}}>
+            <span style={{color: COLORS.accent}}>›</span> Informe en PDF
           </div>
-        </div>
+        </div>}
       </header>
 
       {/* QUÉ ES */}
@@ -234,7 +234,7 @@ function Landing() {
         <div style={esMovil ? { ...splitLayoutStyle, gridTemplateColumns: '1fr', gap: '40px' } : splitLayoutStyle}>
           <div style={mockupContainerStyle}>
             <div style={phoneMockupWrapperStyle}>
-              <img src="/assets/Screenshot_movil.png" alt="App Virtual Club en el celular" style={phoneMockupImgStyle} />
+              <img src="/assets/mockup-celular.webp" alt="El resumen de un partido en el celular" style={{ ...phoneMockupImgStyle, borderRadius: 0, boxShadow: 'none' }} />
             </div>
           </div>
           
@@ -243,13 +243,13 @@ function Landing() {
             <span style={{color: COLORS.accent, fontWeight: 700, fontSize: '0.9rem', textTransform: 'uppercase', display: 'block'}}>Inteligencia Deportiva</span>
             <h2 style={{...titleStyle, textAlign: 'left', fontSize: 'clamp(1.9rem, 4vw + 1rem, 2.8rem)', marginTop: '10px'}}>Mucho más que una planilla glorificada.</h2>
             <p style={descriptionStyle}>
-              Virtual Club transforma el video crudo en decisiones tácticas. Centraliza gestión, wellness y análisis avanzado en un flujo dinámico diseñado para el futsal moderno.
+              Virtual Club junta en un mismo lugar el plantel, el wellness, la semana de entrenamiento y el análisis de cada partido. Pensado para el futsal y para usarse desde el celular.
             </p>
             <div style={microVideoContainerStyle}>
               <video autoPlay loop muted playsInline style={microVideoStyle}>
                 <source src="/assets/micro-carga-evento.mp4" type="video/mp4" />
               </video>
-              <span style={{fontSize: '0.8rem', color: COLORS.textDim}}>Carga de evento en 2 segundos y sincronización directa.</span>
+              <span style={{fontSize: '0.8rem', color: COLORS.textDim}}>Cada acción se carga con un par de toques, en vivo o desde el video.</span>
             </div>
           </div>
         </div>
@@ -257,22 +257,22 @@ function Landing() {
 
       {/* DEMOSTRACIÓN REAL */}
       <Section id="demo">
-        <Title>Del 40x20 al Dashboard en Clics</Title>
-        <Subtitle>Mirá cómo se ve el flujo de trabajo real. Sin vueltas, directo al dato.</Subtitle>
+        <Title>De la tribuna al análisis</Title>
+        <Subtitle>Así se carga un partido en vivo, y así queda armado después.</Subtitle>
         
         <div style={demoFlowContainerStyle}>
           <div style={verticalVideoWrapperStyle}>
-            <video autoPlay loop muted playsInline style={verticalVideoStyle}>
-              <source src="/assets/demo-carga-en-cancha.mp4" type="video/mp4" />
+            <video autoPlay loop muted playsInline style={verticalVideoStyle} poster="/assets/uso-en-vivo.jpg">
+              <source src="/assets/uso-en-vivo.mp4" type="video/mp4" />
             </video>
-            <div style={videoLabelStyle}>Análisis en campo (Cancha)</div>
+            <div style={videoLabelStyle}>Carga en vivo, desde la tribuna</div>
           </div>
 
-          <div style={flowArrowStyle}><Icono nombre="avanzar" size="1.2em" relleno="propio" /></div>
+          {!esMovil && <div style={flowArrowStyle}><Icono nombre="avanzar" size="1.2em" relleno="propio" /></div>}
 
-          <div style={dashboardResultWrapperStyle}>
-            <img src="/assets/dashboard-generated.jpg" alt="Dashboard Generado" style={dashboardImgStyle} />
-            <div style={videoLabelStyle}>Análisis Instantáneo</div>
+          <div style={esMovil ? { ...dashboardResultWrapperStyle, flex: '1 1 100%' } : dashboardResultWrapperStyle}>
+            <img src="/assets/mockup-temporada.webp" alt="El resumen de la temporada en la compu" style={{ ...dashboardImgStyle, objectFit: 'contain' }} />
+            <div style={videoLabelStyle}>Lo que queda armado</div>
           </div>
         </div>
       </Section>
@@ -290,14 +290,14 @@ function Landing() {
             <h3 style={featureTitleStyle}>Videotracking Interactivo</h3>
             <p style={featureDescStyle}>Vinculá eventos con YouTube. Repasá clips al instante.</p>
             <div style={featureImgWrapperStyle}>
-              <img src="/assets/Videoresumen.png" alt="Videotracking interactivo con eventos sincronizados" style={featureImgStyle} />
+              <img src="/assets/videotracking.webp" alt="Videotracking interactivo con eventos sincronizados" style={featureImgStyle} />
             </div>
           </div>
 
           <div className="feature-card" style={featureCardStyle}>
             <div style={iconStyle}><Icono nombre="usuarios" size="1.2em" relleno="propio" /></div>
-            <h3 style={featureTitleStyle}>Rating de Quintetos PRO</h3>
-            <p style={featureDescStyle}>Algoritmo exclusivo de eficiencia ajustada por volumen.</p>
+            <h3 style={featureTitleStyle}>Rating de Quintetos</h3>
+            <p style={featureDescStyle}>La nota de cada quinteto según lo que pasó con ellos en cancha.</p>
             <div style={featureImgWrapperStyle}>
               <img src="/assets/quinteto.png" alt="Tabla de rendimiento por quintetos" style={featureImgStyle} />
             </div>
@@ -314,10 +314,23 @@ function Landing() {
         </div>
       </Section>
 
+      {/* TODA LA SEMANA: lo que la cabecera promete y antes no se mostraba. */}
+      <Section id="semana">
+        <span style={centralBadgeStyle}>No sólo el partido</span>
+        <Title>Toda la semana, en un solo lugar</Title>
+        <Subtitle>Citás al grupo desde el celular, planificás la semana en la compu y sabés con quién contás antes de entrenar.</Subtitle>
+        <img src="/assets/mockup-semana.webp" alt="Citación en el celular, Microciclo en la compu y el resumen del partido" style={{ width: '100%', height: 'auto', display: 'block' }} />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center', marginTop: '36px' }}>
+          {['Citación al grupo', 'Microciclo semanal', 'Presentismo', 'Wellness y enfermería', 'Acceso del jugador (kiosco)', 'Informes en PDF'].map((t) => (
+            <span key={t} style={semanaChipStyle}><span style={{ color: COLORS.accent, marginRight: 6 }}>✓</span>{t}</span>
+          ))}
+        </div>
+      </Section>
+
       {/* DATA VISUAL */}
       <Section id="data">
         <Title>Tu fuerte son los datos.<br />Mostralos.</Title>
-        <Subtitle>Gráficos reales, heatmaps dinámicos y mapas de transiciones. Nada de fakes.</Subtitle>
+        <Subtitle>Mapas de calor, transiciones y los números de cada partido, salidos de lo que cargás.</Subtitle>
         
         <div style={esMovil ? { ...dataGridStyle, gridTemplateColumns: '1fr', gap: '20px' } : dataGridStyle}>
           <div style={dataVisualizationWrapperStyle}>
@@ -336,40 +349,40 @@ function Landing() {
         
         <div style={{...dataVisualizationWrapperStyle, marginTop: '40px'}}>
           <div style={dataImgWrapperStyle}>
-            <img src="/assets/graf.png" alt="Estadísticas de eficiencia, xG y ABP" style={dataImgStyle} />
+            <img src="/assets/app-resumen-tarjetas.webp" alt="Las tarjetas del resumen de un partido" style={dataImgStyle} />
           </div>
-          <span style={dataLabelStyle}>Evolución de Rendimiento Clave (xG, Eficiencia, ABP)</span>
+          <span style={dataLabelStyle}>Los números de cada partido, explicados</span>
         </div>
 
         {/* SHOWCASE: REPORTE EXPORTABLE PARA REDES */}
         <div style={esMovil ? { ...reportShowcaseStyle, gridTemplateColumns: '1fr', gap: '30px', marginTop: '50px', paddingTop: '40px' } : reportShowcaseStyle}>
           <div style={reportTextBlockStyle}>
             <span style={{color: COLORS.accent, fontWeight: 700, fontSize: '0.9rem', textTransform: 'uppercase', display: 'block', marginBottom: '12px'}}>Listo para compartir</span>
-            <h3 style={{fontSize: '2.2rem', fontWeight: 900, lineHeight: 1.1, marginBottom: '20px', letterSpacing: '-1px'}}>Reportes que parecen de un equipo de Champions.</h3>
+            <h3 style={{fontSize: '2.2rem', fontWeight: 900, lineHeight: 1.1, marginBottom: '20px', letterSpacing: '-1px'}}>Un informe que cualquiera entiende.</h3>
             <p style={{color: COLORS.textDim, lineHeight: 1.8, fontSize: '1.05rem'}}>
-              Cada partido genera una placa lista para redes: resultado, xG, MVP, finalizadores y origen de goles. Cero diseño manual, cero excusas para no mostrar el laburo.
+              Cada partido sale en un informe PDF con todo explicado, para el cuerpo técnico o para los jugadores. Y una placa lista para redes con el resultado y las figuras, sin diseñar nada.
             </p>
           </div>
           <div style={reportImgWrapperStyle}>
-            <img src="/assets/Resumen.png" alt="Reporte exportable del partido para redes sociales" style={reportImgStyle} />
+            <img src="/assets/mockup-informe.webp" alt="El informe PDF del partido" style={reportImgStyle} />
           </div>
         </div>
       </Section>
 
       {/* VALIDACIÓN */}
       <Section id="validacion" darkBg={true}>
-        <Title>Hablamos el mismo idioma</Title>
-        <Subtitle>Entrenadores y jugadores que ya elevaron su juego con Virtual Club.</Subtitle>
+        <Title>Así se usa</Title>
+        <Subtitle>Momentos reales de un partido con Virtual Club.</Subtitle>
         
         <div style={testimoniosGridStyle}>
-          {TESTIMONIOS.map((t, i) => (
+          {USOS.map((t, i) => (
             <div key={i} style={testimonioCardStyle}>
-              <video autoPlay loop muted playsInline style={testimonioVideoStyle}>
+              <video autoPlay loop muted playsInline style={testimonioVideoStyle} poster={t.poster}>
                 <source src={t.video} type="video/mp4" />
               </video>
               <div style={testimonioOverlayStyle}>
-                <div style={{fontWeight: 800}}>{t.nombre}</div>
-                <div style={{fontSize: '0.8rem', color: COLORS.accent}}>{t.rol}</div>
+                <div style={{fontWeight: 800}}>{t.titulo}</div>
+                <div style={{fontSize: '0.85rem', color: COLORS.textDim, marginTop: 4}}>{t.texto}</div>
               </div>
             </div>
           ))}
@@ -384,7 +397,7 @@ function Landing() {
         <div style={planesGridStyle}>
           {PLANES.map((plan) => (
             <div key={plan.id} style={plan.destacado ? planCardDestacadoStyle : planCardStyle}>
-              {plan.destacado && <div style={planTagStyle}>EL MÁS ELEGIDO</div>}
+              {plan.destacado && <div style={planTagStyle}>RECOMENDADO</div>}
 
               <div style={{ fontSize: '0.7rem', fontWeight: 900, letterSpacing: '0.12em', color: COLORS.accent }}>
                 {plan.nombre}
@@ -439,7 +452,7 @@ function Landing() {
           <div style={ctaContentStyle}>
             <h2 style={{fontSize: '2.5rem', fontWeight: 900, marginBottom: '20px'}}>¿Listo para dominar el 40x20?</h2>
             <p style={{marginBottom: '40px', color: COLORS.text, opacity: 0.9, maxWidth: '600px', margin: '0 auto 40px auto'}}>
-              Unite a los clubes que ya usan datos para ganar partidos. Tu próximo rival ya podría estar usándolo.
+              Probalo un mes con tu equipo. Si no te sirve, no pagás nada.
             </p>
             <MainButton onClick={() => navigate('/registro')} style={{fontSize: '1.1rem', padding: '20px 40px'}}>PROBAR GRATIS {DIAS_TRIAL} DÍAS</MainButton>
           </div>
@@ -558,7 +571,8 @@ const reportTextBlockStyle = { textAlign: 'left' };
 const reportImgWrapperStyle = { width: '100%', borderRadius: '16px', overflow: 'hidden', border: `1px solid ${COLORS.accent}33`, boxShadow: `0 20px 60px rgba(0,0,0,0.5)`, background: 'var(--bg)' };
 const reportImgStyle = { width: '100%', height: 'auto', display: 'block' };
 
-const testimoniosGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: '20px' };
+const semanaChipStyle = { padding: '10px 16px', borderRadius: '999px', border: `1px solid ${COLORS.border}`, background: 'rgba(255,255,255,0.03)', fontSize: '0.9rem', fontWeight: 600 };
+const testimoniosGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: '20px', maxWidth: '760px', margin: '0 auto' };
 const testimonioCardStyle = { width: '100%', aspectRatio: '9/16', borderRadius: '12px', border: `2px solid ${COLORS.border}`, overflow: 'hidden', position: 'relative', background: 'var(--bg)' };
 const testimonioVideoStyle = { width: '100%', height: '100%', objectFit: 'cover', background: 'var(--bg)' };
 const testimonioOverlayStyle = { position: 'absolute', bottom: 0, left: 0, width: '100%', background: 'linear-gradient(to top, rgba(0,0,0,0.9), transparent)', padding: '30px 15px 15px 15px' };
