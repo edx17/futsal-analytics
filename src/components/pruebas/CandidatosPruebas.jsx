@@ -113,7 +113,7 @@ function FichaCandidato({ inicial, clubId, categoria, esMovil, puedeBorrar, cerr
   const grid = { display: 'grid', gridTemplateColumns: esMovil ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 10 };
   return (
     <div role="dialog" aria-modal="true" aria-label="Ficha del candidato" onClick={cerrar}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.7)', display: 'flex', alignItems: esMovil ? 'stretch' : 'center', justifyContent: 'center', padding: esMovil ? 0 : 20 }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,.7)', display: 'flex', alignItems: esMovil ? 'stretch' : 'center', justifyContent: 'center', padding: esMovil ? 0 : 20 }}>
       <div className="bento-card" onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 760, maxHeight: esMovil ? '100%' : '90vh', overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 14, animation: 'fadeIn .2s', borderRadius: esMovil ? 0 : undefined }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

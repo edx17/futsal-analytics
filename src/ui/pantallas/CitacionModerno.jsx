@@ -76,7 +76,7 @@ export default function CitacionModerno({ v }) {
             <section className="m-card np-seccion">
               <div className="np-paso"><span>2</span><h2>Datos de la citación</h2></div>
               <div className="ct-campos">
-                <Campo titulo="Sede (nombre de la cancha)" ancho="span 2"><input className="m-input" value={form.sede} placeholder="Juventud de Tapiales" onChange={(e) => cambiarCampo('sede', e.target.value)} /></Campo>
+                <Campo titulo="Sede (nombre de la cancha)" ancho="span 2"><input className="m-input" value={form.sede} placeholder="Ej: Polideportivo del barrio" onChange={(e) => cambiarCampo('sede', e.target.value)} /></Campo>
                 <Campo titulo="Hora de inicio"><input className="m-input" value={form.horario} placeholder="20:30" onChange={(e) => cambiarCampo('horario', e.target.value)} /></Campo>
                 <Campo titulo="Hora de citación">
                   <span className="ct-citacion">
@@ -84,7 +84,7 @@ export default function CitacionModerno({ v }) {
                     <button type="button" className="m-btn m-btn-s" title={`Poner ${minutosAntes} minutos antes del inicio`} onClick={recalcularCitacion}>−{minutosAntes}′</button>
                   </span>
                 </Campo>
-                <Campo titulo="Dirección" ancho="span 3"><input className="m-input" value={form.direccion} placeholder="Curapaligüe 1260, Tapiales" onChange={(e) => cambiarCampo('direccion', e.target.value)} /></Campo>
+                <Campo titulo="Dirección" ancho="span 3"><input className="m-input" value={form.direccion} placeholder="Ej: Calle 123, Localidad" onChange={(e) => cambiarCampo('direccion', e.target.value)} /></Campo>
                 <Campo titulo="Entrada"><input className="m-input" value={form.entrada} placeholder="$8000." onChange={(e) => cambiarCampo('entrada', e.target.value)} /></Campo>
                 <Campo titulo="Indumentaria" ancho="1 / -1"><textarea className="m-input rv-notas" value={form.indumentaria} onChange={(e) => cambiarCampo('indumentaria', e.target.value)} /></Campo>
               </div>

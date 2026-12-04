@@ -684,23 +684,11 @@ const PlanificadorSemanal = () => {
         querySesiones = querySesiones.in('categoria_equipo', misCategorias); 
       }
 
-      const { data: dataSesiones, error: errSesiones } = await querySesiones;
-      if (errSesiones) throw errSesiones;
-
       /* Quién no está disponible cada día. La Enfermería es la fuente; acá
          sólo se lee para que el CT planifique sabiendo con quién cuenta. */
       let qJugPlantel = supabase.from('jugadores').select('id, nombre, apellido, categoria, activo').eq('club_id', club_id);
       if (filtroCategoria !== 'Todas') qJugPlantel = qJugPlantel.eq('categoria', filtroCategoria);
       else if (misCategorias.length > 0) qJugPlantel = qJugPlantel.in('categoria', misCategorias);
-
-      const [rJugPlantel, rLesiones] = await Promise.all([
-        qJugPlantel,
-        supabase.from('lesiones').select('*').eq('club_id', club_id).neq('estado', 'alta'),
-      ]);
-      if (rLesiones.error) console.warn('Microciclo sin datos de lesiones:', rLesiones.error.message);
-      if (!vigente()) return;
-      setJugadoresPlantel((rJugPlantel.data || []).filter(j => j.activo !== false));
-      setLesiones(rLesiones.data || []);
 
       // 🛡️ SOLO PARTIDOS DE MI EQUIPO
       //
@@ -733,61 +721,60 @@ const PlanificadorSemanal = () => {
       }
 
       // rivales.club_id es TEXT (partidos.club_id es UUID): se compara como string.
-      const { data: dataRivales } = await supabase
-        .from('rivales')
-        .select('nombre')
-        .eq('club_id', club_id);
-
-      const norm = (s) => String(s || '').trim().toLowerCase();
-      const nombresRivales = new Set((dataRivales || []).map(r => norm(r.nombre)).filter(Boolean));
-
-      const { data: dataPartidosRaw, error: errPartidos } = await queryPartidos;
-      if (errPartidos) throw errPartidos;
-
-      const esCruceAjeno = (p) =>
-        !!p.local_rival_id ||
-        (!!p.nombre_propio && nombresRivales.has(norm(p.nombre_propio)));
-
-      const dataPartidos = (dataPartidosRaw || []).filter(p => !esCruceAjeno(p));
-      
-      const { data: dataTareas, error: errTareas } = await supabase
+      const queryRivales = supabase.from('rivales').select('nombre').eq('club_id', club_id);
+      const queryTareas = supabase
         .from('tareas')
         .select('id, titulo, descripcion, categoria_ejercicio, duracion_estimada, intensidad_rpe, espacio, jugadores_involucrados, url_grafico, editor_data, video_url, video_mp4_url, fase_juego, subfase_juego, objetivo_principal, categoria_recomendada, formato_tarea')
         .eq('club_id', club_id)
         .order('created_at', { ascending: false });
-        
-      if (errTareas) throw errTareas;
 
-      if (!vigente()) return;
-      setSesiones(dataSesiones || []);
-      setPartidosOficiales(dataPartidos || []); 
-      setTareasBanco(dataTareas || []);
+      // Temas de las semanas visibles. Si todavía no se corrió la migración de
+      // `temas_semana`, el planificador sigue funcionando, sin la barra de tema.
+      let queryTemas = supabase
+        .from('temas_semana')
+        .select('*')
+        .eq('club_id', club_id)
+        .gte('fecha_inicio', lunesDe(inicio))
+        .lte('fecha_inicio', fin);
 
-      // Temas de las semanas visibles. Va en su propio try: si todavía no se
-      // corrió la migración de `temas_semana`, el planificador tiene que
-      // seguir funcionando igual, solo que sin la barra de tema.
-      try {
-        let queryTemas = supabase
-          .from('temas_semana')
-          .select('*')
-          .eq('club_id', club_id)
-          .gte('fecha_inicio', lunesDe(inicio))
-          .lte('fecha_inicio', fin);
-
-        if (filtroCategoria !== 'Todas') {
-          queryTemas = queryTemas.eq('categoria_equipo', filtroCategoria);
-        } else if (misCategorias.length > 0) {
-          queryTemas = queryTemas.in('categoria_equipo', misCategorias);
-        }
-
-        const { data: dataTemas, error: errTemas } = await queryTemas;
-        if (errTemas) throw errTemas;
-        if (vigente()) setTemasSemana(dataTemas || []);
-      } catch (errTemas) {
-        console.warn('Temas de la semana no disponibles:', errTemas.message);
-        if (vigente()) setTemasSemana([]);
+      if (filtroCategoria !== 'Todas') {
+        queryTemas = queryTemas.eq('categoria_equipo', filtroCategoria);
+      } else if (misCategorias.length > 0) {
+        queryTemas = queryTemas.in('categoria_equipo', misCategorias);
       }
 
+      /* LOS SIETE PEDIDOS A LA VEZ. Antes iban uno detrás del otro (sesiones,
+         plantel y lesiones, rivales, partidos, tareas, temas) y las esperas se
+         sumaban: con una conexión lenta el microciclo tardaba lo que tardaran
+         todos juntos. Ahora tarda lo que tarde el más lento. */
+      const [rSesiones, rJugPlantel, rLesiones, rRivales, rPartidos, rTareas, rTemas] = await Promise.all([
+        querySesiones,
+        qJugPlantel,
+        supabase.from('lesiones').select('*').eq('club_id', club_id).neq('estado', 'alta'),
+        queryRivales,
+        queryPartidos,
+        queryTareas,
+        Promise.resolve(queryTemas).catch((e) => ({ data: null, error: e })),
+      ]);
+      if (rSesiones.error) throw rSesiones.error;
+      if (rPartidos.error) throw rPartidos.error;
+      if (rTareas.error) throw rTareas.error;
+      if (rLesiones.error) console.warn('Microciclo sin datos de lesiones:', rLesiones.error.message);
+      if (rTemas.error) console.warn('Temas de la semana no disponibles:', rTemas.error.message);
+      if (!vigente()) return;
+
+      const norm = (s) => String(s || '').trim().toLowerCase();
+      const nombresRivales = new Set((rRivales.data || []).map(r => norm(r.nombre)).filter(Boolean));
+      const esCruceAjeno = (p) =>
+        !!p.local_rival_id ||
+        (!!p.nombre_propio && nombresRivales.has(norm(p.nombre_propio)));
+
+      setJugadoresPlantel((rJugPlantel.data || []).filter(j => j.activo !== false));
+      setLesiones(rLesiones.data || []);
+      setSesiones(rSesiones.data || []);
+      setPartidosOficiales((rPartidos.data || []).filter(p => !esCruceAjeno(p)));
+      setTareasBanco(rTareas.data || []);
+      setTemasSemana(rTemas.error ? [] : (rTemas.data || []));
     } catch (error) {
       console.error("Error cargando datos:", error.message);
     } finally {
@@ -1575,7 +1562,7 @@ const PlanificadorSemanal = () => {
       {/* MODAL PRINCIPAL: DETALLES / EDICIÓN DE SESIÓN */}
       {/* HOJA DE DÍA (vista mensual mobile) */}
       {!moderna && diaSheet && (
-        <div onClick={() => setDiaSheet(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1000, display: 'flex', alignItems: 'flex-end' }}>
+        <div onClick={() => setDiaSheet(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'flex-end' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--panel)', borderTop: '2px solid var(--accent)', borderTopLeftRadius: '16px', borderTopRightRadius: '16px', width: '100%', maxHeight: '75vh', overflowY: 'auto', padding: '16px', paddingBottom: 'calc(16px + env(safe-area-inset-bottom))', animation: 'fadeIn 0.2s' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <span className="stat-label" style={{ color: 'var(--accent)' }}>{diaSheet.dia.numero} · {(mesesNombres[fechaReferencia.getMonth()] || '').toUpperCase()}</span>

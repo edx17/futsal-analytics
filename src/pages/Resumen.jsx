@@ -1199,7 +1199,9 @@ return 'Todas';
     if (!analitica) return { propio: [], rival: [] };
     const p = [];
     const r = [];
-    analitica.evFiltrados.forEach(ev => {
+    // En orden: primer tiempo antes que el segundo y, dentro de cada uno, por minuto.
+    const orden = (ev) => (ev.periodo === 'ST' ? 1000 : 0) + (Number(ev.minuto) || 0);
+    [...analitica.evFiltrados].sort((x, y) => orden(x) - orden(y)).forEach(ev => {
       const accion = (ev.accion || '').toLowerCase();
       const tipo = (ev.accion === 'Gol' || ev.accion === 'Remate - Gol') ? 'gol'
         : accion.includes('roja') ? 'roja'
@@ -2352,7 +2354,7 @@ const COLORS_ORIGEN = {
                     {partidoSeleccionado.competicion} - {partidoSeleccionado.categoria}
                 </div>
                 
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: esMovil ? '10px' : '20px' }}>
                     {/* EQUIPO LOCAL */}
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
                         {partidoSeleccionado.escudo_propio ? 
@@ -2365,8 +2367,8 @@ const COLORS_ORIGEN = {
 
                     {/* SCORE */}
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <div style={{ fontSize: esMovil ? '3.5rem' : '5rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1, textShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
-                            {analitica.marcadorReal.propio} <span style={{ color: 'var(--text-dim)', margin: '0 10px', fontSize: '0.8em' }}>-</span> {analitica.marcadorReal.rival}
+                        <div style={{ fontSize: esMovil ? '3rem' : '5rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1, whiteSpace: 'nowrap', textShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
+                            {analitica.marcadorReal.propio}<span style={{ color: 'var(--text-dim)', margin: esMovil ? '0 6px' : '0 10px', fontSize: '0.8em' }}>-</span>{analitica.marcadorReal.rival}
                         </div>
                         <div style={{ background: 'var(--panel)', color: 'var(--text-dim)', padding: '4px 10px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, marginTop: '10px' }}>FINAL</div>
                     </div>

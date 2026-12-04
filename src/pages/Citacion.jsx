@@ -777,7 +777,7 @@ function Citacion() {
             <div className="stat-label" style={{ marginBottom: '12px' }}>2 · DATOS DE LA CITACIÓN</div>
             <div style={{ display: 'grid', gridTemplateColumns: esMovil ? '1fr' : 'repeat(3, 1fr)', gap: '14px' }}>
               <Campo titulo="Sede (nombre de la cancha)">
-                <input style={input} value={form.sede} onChange={e => { setForm(f => ({ ...f, sede: e.target.value })); setMensajeManual(null); }} placeholder="Juventud de Tapiales" />
+                <input style={input} value={form.sede} onChange={e => { setForm(f => ({ ...f, sede: e.target.value })); setMensajeManual(null); }} placeholder="Ej: Polideportivo del barrio" />
               </Campo>
               <Campo titulo="Hora de inicio">
                 <input style={input} value={form.horario} onChange={e => { setForm(f => ({ ...f, horario: e.target.value })); setMensajeManual(null); }} placeholder="20:30" />
@@ -794,7 +794,7 @@ function Citacion() {
               </Campo>
               <div style={{ gridColumn: esMovil ? 'auto' : 'span 2' }}>
                 <Campo titulo="Dirección">
-                  <input style={input} value={form.direccion} onChange={e => { setForm(f => ({ ...f, direccion: e.target.value })); setMensajeManual(null); }} placeholder="Curapaligüe 1260, Tapiales" />
+                  <input style={input} value={form.direccion} onChange={e => { setForm(f => ({ ...f, direccion: e.target.value })); setMensajeManual(null); }} placeholder="Ej: Calle 123, Localidad" />
                 </Campo>
               </div>
               <Campo titulo="Entrada">
