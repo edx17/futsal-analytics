@@ -167,3 +167,37 @@ export function lecturaTemporada({ statsEquipo: s, historialPartidos = [], topGo
   if (partidosSinCaptura > 0) puntos.push(`${partidosSinCaptura} de los ${pj} partidos no tienen acciones cargadas: cuentan para el resultado, pero no para remates, xG, duelos ni mapas.`);
   return { puntos };
 }
+
+/** El jugador en palabras: cuánto jugó, qué aportó y cómo le fue al equipo con él. */
+export function lecturaJugador(perfil, nombre = 'El jugador') {
+  const puntos = [];
+  if (!perfil || perfil.vacio) return { puntos };
+  const s = perfil.stats || {}; const r = perfil.record || {};
+  const pj = num(perfil.partidosJugados);
+  puntos.push(`Jugó ${pj} ${pj === 1 ? 'partido' : 'partidos'} y ${num(perfil.minutos)} minutos${num(s.titularidades) ? ` (${num(s.titularidades)} de titular)` : ''}.`);
+  const rating = Number(perfil.impacto);
+  if (!Number.isNaN(rating) && perfil.impacto !== '-') {
+    puntos.push(`Su rating promedio es ${rating.toFixed(1)}: ${rating >= 7 ? 'muy por encima de lo normal' : rating >= 6.3 ? 'por encima de lo normal' : rating >= 5.7 ? 'normal' : 'por debajo de lo normal'} (6 = un partido normal).`);
+  }
+  if (perfil.esArqueroFijo) {
+    const at = num(perfil.totalAtajadas); const gr = num(perfil.totalGolesRecibidos);
+    puntos.push(`Atajó ${at} ${at === 1 ? 'tiro' : 'tiros'} y le hicieron ${gr} ${gr === 1 ? 'gol' : 'goles'} (${num(perfil.pctAtajadas)}% de atajadas).`);
+    const gp = Number(perfil.golesPrevenidos);
+    if (!Number.isNaN(gp) && gp !== 0) puntos.push(gp > 0 ? `Evitó ${gp.toFixed(1)} goles más de los que valían los tiros que recibió.` : `Recibió ${Math.abs(gp).toFixed(1)} goles más de los que valían los tiros.`);
+  } else {
+    const g = num(s.goles); const a = num(s.asistencias);
+    puntos.push(`Hizo ${g} ${g === 1 ? 'gol' : 'goles'} y dio ${a} ${a === 1 ? 'asistencia' : 'asistencias'}${num(s.remates) ? `, con ${num(s.remates)} remates (${Math.round(num(s.pctArco))}% al arco)` : ''}.`);
+    if (num(s.xG) > 0) {
+      const dif = g - num(s.xG);
+      puntos.push(dif > 0.5 ? `Definió mejor de lo esperado: ${g} goles con chances que valían ${num(s.xG).toFixed(1)}.` : dif < -0.5 ? `Le faltó definición: ${g} goles con chances que valían ${num(s.xG).toFixed(1)}.` : `Convirtió lo que valían sus chances (xG ${num(s.xG).toFixed(1)}).`);
+    }
+    const dd = num(s.duelosDefTotales);
+    if (dd > 0) puntos.push(`Ganó ${num(s.duelosDefGanados)} de ${dd} duelos defendiendo (${Math.round(num(s.defPct))}%) y recuperó ${num(s.recuperaciones)} pelotas.`);
+    if (num(s.perdidasPeligrosas) > 2) puntos.push(`Ojo con las pérdidas cerca de nuestro arco: ${num(s.perdidasPeligrosas)}.`);
+  }
+  if (num(r.pj) > 0) puntos.push(`Con él en cancha el equipo ganó ${num(r.pg)}, empató ${num(r.pe)} y perdió ${num(r.pp)}.`);
+  const pm = num(perfil.plusMinus);
+  puntos.push(pm > 0 ? `Mientras estuvo en cancha el equipo hizo ${pm} ${pm === 1 ? 'gol más' : 'goles más'} de los que recibió.` : pm < 0 ? `Mientras estuvo en cancha el equipo recibió ${Math.abs(pm)} ${pm === -1 ? 'gol más' : 'goles más'} de los que hizo.` : 'Mientras estuvo en cancha los goles a favor y en contra quedaron parejos.');
+  if (perfil.playstyles?.length) puntos.push(`Su estilo: ${perfil.playstyles.map((p) => p.label.toLowerCase()).join(', ')}.`);
+  return { puntos, nombre };
+}

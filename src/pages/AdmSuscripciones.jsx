@@ -4,6 +4,8 @@ import { PLANES, precioDe, renovar, esFundador } from '../utils/planes';
 import { useAuth } from '../context/AuthContext';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
 
 function AdmSuscripciones() {
   const { perfil } = useAuth();
@@ -18,6 +20,9 @@ function AdmSuscripciones() {
     fecha_vencimiento: ''
   });
   const [guardando, setGuardando] = useState(false);
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
+  const [ahora] = useState(() => Date.now());
 
   // Verificación de seguridad: Solo el SuperUser debería ver esto
   const esSuperUser = perfil?.rol === 'superuser';
@@ -102,9 +107,27 @@ function AdmSuscripciones() {
     ) },
   ];
 
+  /* El resumen de arriba (en prueba): activos, vencidos y los que vencen en 30 días. */
+  const hoy = new Date(ahora).toISOString().slice(0, 10);
+  const en30 = new Date(ahora + 30 * 864e5).toISOString().slice(0, 10);
+  const vencido = (c) => c.fecha_vencimiento && String(c.fecha_vencimiento).slice(0, 10) < hoy;
+  const kpis = [
+    ['Clubes', clubes.length, ''],
+    ['Activos', clubes.filter((c) => c.suscripcion_activa && !vencido(c)).length, 'ok'],
+    ['Vencen en 30 días', clubes.filter((c) => c.fecha_vencimiento && !vencido(c) && String(c.fecha_vencimiento).slice(0, 10) <= en30).length, 'aviso'],
+    ['Vencidos o inactivos', clubes.filter((c) => !c.suscripcion_activa || vencido(c)).length, 'mal'],
+  ];
   return (
-    <div style={{ animation: 'fadeIn 0.3s', paddingBottom: '80px' }}>
-      <div style={{ marginBottom: '30px' }}>
+    <div className={enPrueba ? 'rpm rpm-leg sis-leg' : undefined} style={{ animation: 'fadeIn 0.3s', paddingBottom: '80px' }}>
+      {enPrueba && (
+        <>
+          <AnalisisModerno rotulo="Sistema" titulo="Suscripciones" sub="El plan y el vencimiento de cada club. Tocá un club para cambiarlo." />
+          <div className="sis-kpis">
+            {kpis.map(([t, n, tono]) => <div key={t} className="m-card rpm-indice"><span className="m-rotulo">{t}</span><span className={`m-numero ${tono}`}>{loading ? '…' : n}</span></div>)}
+          </div>
+        </>
+      )}
+      <div style={{ marginBottom: '30px', display: enPrueba ? 'none' : undefined }}>
         <div className="stat-label" style={{ color: 'var(--text-dim)' }}>PANEL DE CONTROL MASTER</div>
         <div style={{ fontSize: '2rem', fontWeight: 900, color: '#c084fc' }}>ADMINISTRAR SUSCRIPCIONES</div>
       </div>

@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { createClient } from '@supabase/supabase-js';
 import { useCategorias } from '../utils/useCategorias';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
 
 function Usuarios() {
   const { perfil } = useAuth();
@@ -42,6 +44,8 @@ function Usuarios() {
 
   // --- TABS PARA SUPERUSER ---
   const [tabActiva, setTabActiva] = useState('usuarios'); // 'usuarios' | 'clubes'
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
 
   useEffect(() => {
     fetchUsuarios();
@@ -276,7 +280,18 @@ function Usuarios() {
 
 
   return (
-    <div style={{ animation: 'fadeIn 0.3s' }}>
+    <div className={enPrueba ? 'rpm rpm-leg sis-leg' : undefined} style={{ animation: 'fadeIn 0.3s' }}>
+      {enPrueba && (
+        <AnalisisModerno rotulo="Sistema" titulo={esSuperUser ? 'Gestión master' : 'Plantel y staff'}
+          sub={esSuperUser ? 'Los accesos de todos los clubes y el alta de clubes nuevos.' : 'Los accesos del club.'}
+          acciones={esSuperUser && (
+            <div className="m-seg">
+              <button type="button" aria-pressed={tabActiva === 'usuarios'} onClick={() => setTabActiva('usuarios')}><Icono nombre="usuarios" size={16} />Usuarios · {usuarios.length}</button>
+              <button type="button" aria-pressed={tabActiva === 'clubes'} onClick={() => setTabActiva('clubes')}><Icono nombre="escudo" size={16} />Clubes · {clubes.length}</button>
+            </div>
+          )} />
+      )}
+      {!enPrueba && (
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', flexWrap: 'wrap', gap: '15px' }}>
         <div>
           <div className="stat-label" style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>CONFIGURACIÓN DEL SISTEMA</div>
@@ -304,6 +319,7 @@ function Usuarios() {
         )}
       </div>
 
+      )}
       {/* =========================================================
           PANTALLA: GESTIÓN DE USUARIOS
       ========================================================= */}

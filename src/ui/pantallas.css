@@ -2019,3 +2019,68 @@ html[data-fondo="claro"] .tr-dir.entra { color: #1d4ed8; }
 .rpm-indice .m-numero.mal { color: var(--alertat); }
 @media (max-width: 1299px) { .tpm-indices { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 899px) { .tpm-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 10px; } .tpm-cifras .m-numero { font-size: 24px; } .tpm-cifras small { font-size: 10px; letter-spacing: .04em; } .tpm-indices { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tpm-indices > :last-child { grid-column: 1 / -1; } .tpm-balance { flex-direction: column; align-items: flex-start; } }
+
+/* ═══ RESUMEN POR JUGADOR (jpm-) · en prueba ═════════════════════════════ */
+.jpm-buscar { min-height: 44px; }
+.jpm-grupo { display: flex; flex-direction: column; gap: 12px; }
+.jpm-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.jpm-tarjeta { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 16px; text-align: left; color: var(--tx); font: inherit; cursor: pointer; width: 100%; }
+.jpm-tarjeta:hover { border-color: color-mix(in srgb, var(--pt) 55%, var(--line)); }
+.jpm-dorsal { position: absolute; right: -4px; top: -18px; font: 700 86px/1 var(--m-display); color: var(--tx); opacity: .05; pointer-events: none; }
+.jpm-tarjeta-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jpm-tarjeta-txt b { font: 700 16px/1.15 var(--m-display); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jpm-tarjeta-txt small { font: 500 13px var(--m-fuente); color: var(--mut); }
+.jpm-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.jpm-foto { width: 52px; height: 52px; border-radius: 50%; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  background: color-mix(in srgb, var(--p) 20%, var(--s2)); color: var(--pt); font: 700 17px var(--m-display); border: 2px solid color-mix(in srgb, var(--pt) 60%, transparent); }
+.jpm-foto.arq { border-color: var(--aviso); color: var(--avisot); background: color-mix(in srgb, var(--aviso) 14%, var(--s2)); }
+.jpm-foto img { width: 100%; height: 100%; object-fit: cover; }
+.jpm-foto.grande { width: 88px; height: 88px; font-size: 28px; }
+.jpm-sel { min-height: 44px; width: auto !important; flex: 0 1 260px; min-width: 180px; }
+.jpm-hero { margin-bottom: 0; position: relative; }
+.jpm-hero-dorsal { position: absolute; right: 16px; top: -24px; font: 700 180px/1 var(--m-display); color: var(--tx); opacity: .06; pointer-events: none; }
+.jpm-hero-id { display: flex; align-items: center; gap: 18px; min-width: 0; position: relative; }
+.jpm-hero-nombre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.jpm-hero-nombre b { font: 700 clamp(28px, 4.5vw, 46px)/1 var(--m-display); letter-spacing: -.03em; text-transform: uppercase; }
+.jpm-rol { padding: 4px 10px; border-radius: 999px; background: var(--p); color: var(--onp); font: 700 11px var(--m-fuente); letter-spacing: .08em; }
+.jpm-hero.arq .jpm-rol { background: var(--aviso); color: #2a1a00; }
+.jpm-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); position: relative; }
+.jpm-numeros > div { display: flex; flex-direction: column; gap: 4px; }
+.jpm-numeros .m-numero { font-size: clamp(28px, 4vw, 42px); }
+.jpm-numeros .m-numero.ok { color: var(--okt); } .jpm-numeros .m-numero.mal { color: var(--alertat); }
+.jpm-numeros small { font: 600 11px var(--m-fuente); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.jpm-hero-expl { margin: 0; color: var(--mut); font: 500 13px/1.45 var(--m-fuente); position: relative; }
+.jpm-solapas { align-self: flex-start; }
+/* El perfil viejo tiene fondos negros y textos blancos fijos: con el fondo claro se tapaban. */
+html[data-fondo="claro"] .jpm-leg [style*="color: rgba(255, 255, 255"] { color: var(--mut) !important; }
+html[data-fondo="claro"] .jpm-leg [style*="background: rgba(255, 255, 255"] { background: var(--s2) !important; }
+html[data-fondo="claro"] .jpm-leg [style*="border: 1px solid rgba(255, 255, 255"], html[data-fondo="claro"] .jpm-leg [style*="border-bottom: 1px solid rgba(255, 255, 255"] { border-color: var(--line) !important; }
+.jpm-leg [style*="background: rgb(10, 10, 10)"], .jpm-leg [style*="background: rgb(13, 13, 13)"], .jpm-leg [style*="background: rgb(17, 17, 17)"], .jpm-leg [style*="background: rgb(0, 26, 13)"], .jpm-leg [style*="background: rgb(26, 20, 0)"] { background: var(--s2) !important; }
+@media (max-width: 899px) {
+  .jpm-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jpm-sel { flex: 1 1 100%; min-width: 0; }
+  .jpm-foto.grande { width: 64px; height: 64px; font-size: 20px; }
+  .jpm-hero-dorsal { font-size: 120px; }
+  .jpm-solapas { width: 100%; } .jpm-solapas button { flex: 1; padding: 0 6px; }
+}
+html[data-fondo="claro"] .jpm-leg [style*="color: rgb(255, 255, 255)"], html[data-fondo="claro"] .jpm-leg [style*="color: white"] { color: var(--tx) !important; }
+html[data-fondo="claro"] .jpm-leg .recharts-polar-angle-axis-tick text, html[data-fondo="claro"] .jpm-leg .recharts-cartesian-axis-tick text { fill: var(--mut) !important; }
+html[data-fondo="claro"] .jpm-leg .recharts-polar-grid line, html[data-fondo="claro"] .jpm-leg .recharts-polar-grid polygon { stroke: var(--line) !important; }
+
+/* ═══ ORIGEN DE GOLES · RESUMEN PLANTEL · REPORTES · COMPARAR (en prueba) ═══ */
+.rpm-cuerpo { display: flex; flex-direction: column; gap: 16px; }
+.rpm-link { background: none; border: none; padding: 0; color: var(--pt); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.rpm-reportes { background: transparent !important; min-height: 0; }
+.rpm-reportes > .rpm { font-family: var(--m-fuente); color: var(--tx); }
+.rpm-reportes .rp-doc { width: 100%; max-width: 980px; border-radius: var(--m-radio); border: 1px solid var(--line); background: var(--rp-fondo); }
+.rpm-reportes .rp-doc > .rp-no-imprimir:empty { display: none !important; }
+
+/* ═══ SISTEMA Y GOD (en prueba) ══════════════════════════════════════════ */
+.sis-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.sis-kpis .m-numero.mal { color: var(--alertat); }
+.sis-leg input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), .sis-leg select, .sis-leg textarea { border-radius: 12px; background: var(--s2); color: var(--tx); border: 1.5px solid var(--line); min-height: 40px; }
+.sis-leg table th { font: 600 11px var(--m-fuente); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.god-mod .god-item { min-height: 40px; }
+.god-mod .god-item[aria-current="page"] { background: color-mix(in srgb, var(--p) 18%, transparent); color: var(--pt); font-weight: 600; }
+.god-mod nav .mc-chip[aria-current="page"], .god-mod .mc-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--p) 18%, var(--s2)); border-color: var(--pt); }
+@media (max-width: 899px) { .sis-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

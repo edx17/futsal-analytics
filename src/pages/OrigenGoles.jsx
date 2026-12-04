@@ -15,6 +15,10 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, ComposedChart, Line
 } from 'recharts';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno, { Chips, Lista, Seg, BotonExplicar } from '../ui/pantallas/AnalisisModerno';
+import Expl from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
 
 const InfoBox = ({ texto }) => {
   const [abierto, setAbierto] = useState(false);
@@ -67,6 +71,10 @@ function OrigenGoles() {
   const [filtroTorneo, setFiltroTorneo] = useState('');
   const [filtroEquipo, setFiltroEquipo] = useState('Propio');
   const [mostrarPlaca, setMostrarPlaca] = useState(false);
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
+  const [explicar, cambiarExplicar] = useExplicaciones();
+  const ex = enPrueba && explicar;
 
   useEffect(() => {
     if (misCategorias.length > 0) {
@@ -413,8 +421,22 @@ function OrigenGoles() {
   ];
 
   return (
-    <div style={{ animation: 'fadeIn 0.3s' }}>
-      
+    <div className={enPrueba ? 'rpm rpm-leg' : undefined} style={{ animation: 'fadeIn 0.3s' }}>
+      {enPrueba && (
+        <AnalisisModerno titulo="Origen de goles" sub="De qué tipo de jugada salió cada gol, a favor y en contra."
+          acciones={<>
+            <BotonExplicar explicar={explicar} cambiar={cambiarExplicar} />
+            <button type="button" className="m-btn m-btn-s" onClick={() => setMostrarPlaca(true)} disabled={cargando || estadoDelPartido.analizados === 0}><Icono nombre="imagen" size={16} />Placa</button>
+          </>}
+          filtros={<>
+            <Chips rotulo="Categoría" valor={filtroCategoria} onCambiar={(c) => { setFiltroCategoria(c); setFiltroTorneo(''); }}
+              opciones={[...(misCategorias.length > 0 ? [] : [['Todas', 'Todas']]), ...categoriasUnicas.map((c) => [c, c])]} />
+            <Lista rotulo="Torneo" valor={filtroTorneo} onCambiar={setFiltroTorneo} opciones={[['', 'Todos los torneos'], ...torneosFiltrados.map((t) => [t.id, t.nombre || 'Torneo'])]} />
+            <Seg rotulo="Goles" valor={filtroEquipo} onCambiar={setFiltroEquipo} opciones={[['Propio', 'A favor'], ['Rival', 'En contra']]} />
+          </>}
+          nota="Los filtros cambian todo lo de abajo y la placa." />
+      )}
+      {!enPrueba && (
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '30px', flexWrap: 'wrap', gap: '15px' }}>
         <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div>
@@ -459,6 +481,7 @@ function OrigenGoles() {
         </button>
       </div>
 
+      )}
       {cargando ? (
         <div style={{ textAlign: 'center', marginTop: '50px', color: 'var(--text-dim)' }}>PROCESANDO DATOS...</div>
       ) : dataAnalizada.total === 0 ? (
@@ -472,6 +495,7 @@ function OrigenGoles() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: '20px' }}>
              <div className="bento-card" style={{ textAlign: 'center', padding: '15px', borderTop: '3px solid #3b82f6', background: 'linear-gradient(180deg, rgba(59, 130, 246, 0.05) 0%, transparent 100%)' }}>
                 <div className="stat-label">ATAQUE POSICIONAL <InfoBox texto="Goles generados construyendo desde nuestra mitad o ataque de 5v4." /></div>
+                <Expl on={ex}>Goles armando la jugada con la pelota: ataque organizado o con arquero jugador (5v4).</Expl>
                 <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#3b82f6' }}>{dataAnalizada.macroTactico.Posicional}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 700 }}>
                   {dataAnalizada.total > 0 ? ((dataAnalizada.macroTactico.Posicional / dataAnalizada.total) * 100).toFixed(1) : 0}% DEL TOTAL
@@ -479,6 +503,7 @@ function OrigenGoles() {
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '15px', borderTop: '3px solid #f59e0b', background: 'linear-gradient(180deg, rgba(245, 158, 11, 0.05) 0%, transparent 100%)' }}>
                 <div className="stat-label">TRANSICIONES <InfoBox texto="Goles generados de Contraataque, Recuperaciones Altas o Errores del rival." /></div>
+                <Expl on={ex}>Goles después de recuperar la pelota: contraataques, robos altos o errores del rival.</Expl>
                 <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#f59e0b' }}>{dataAnalizada.macroTactico.Transiciones}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 700 }}>
                   {dataAnalizada.total > 0 ? ((dataAnalizada.macroTactico.Transiciones / dataAnalizada.total) * 100).toFixed(1) : 0}% DEL TOTAL
@@ -486,6 +511,7 @@ function OrigenGoles() {
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '15px', borderTop: '3px solid #06b6d4', background: 'linear-gradient(180deg, rgba(6, 182, 212, 0.05) 0%, transparent 100%)' }}>
                 <div className="stat-label">PELOTA PARADA (ABP) <InfoBox texto="Goles generados de Córner, Lateral, Tiro Libre o Penal." /></div>
+                <Expl on={ex}>Goles de córner, lateral, tiro libre o penal.</Expl>
                 <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#06b6d4' }}>{dataAnalizada.macroTactico.ABP}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 700 }}>
                   {dataAnalizada.total > 0 ? ((dataAnalizada.macroTactico.ABP / dataAnalizada.total) * 100).toFixed(1) : 0}% DEL TOTAL
@@ -501,21 +527,25 @@ function OrigenGoles() {
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">ASISTIDOS vs SOLOS <InfoBox texto="Porcentaje de goles que provinieron de una asistencia directa." /></div>
+                <Expl on={ex}>Qué parte de los goles tuvo un pase de gol y cuál fue jugada individual.</Expl>
                 <div style={{ fontSize: '2.5rem', fontWeight: 900, color: dataAnalizada.pctAsistidos > 50 ? '#00ff88' : '#fbbf24' }}>
                   {dataAnalizada.pctAsistidos}%
                 </div>
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">DISTANCIA PROMEDIO <InfoBox texto="Distancia media estimada desde donde se efectuó el remate goleador." /></div>
+                <Expl on={ex}>A cuántos metros del arco se remató cada gol, en promedio.</Expl>
                 <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#0ea5e9' }}>{dataAnalizada.distPromedio}m</div>
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">xG ACUMULADO <InfoBox texto="Suma del xG (peligro) de los remates que terminaron en gol. Cuánto valía la chance que se convirtió." /></div>
+                <Expl on={ex}>Cuántos goles "valían" esos remates sumados. Si es menor que los goles, se definieron chances difíciles.</Expl>
                 <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#a855f7' }}>{dataAnalizada.xgTotal.toFixed(1)}</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '4px' }}>{dataAnalizada.xgPromedio.toFixed(2)} xG/gol</div>
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">DEFINICIÓN vs xG <InfoBox texto="Goles reales menos xG. Positivo = se definió mejor de lo esperado por la dificultad de las chances; negativo = se convirtieron chances difíciles (o el rival nos pegó por encima de lo esperado)." /></div>
+                <Expl on={ex}>Goles menos xG. Positivo = se definió mejor de lo esperado.</Expl>
                 <div style={{ fontSize: '2.5rem', fontWeight: 900, color: dataAnalizada.difDefinicion >= 0 ? '#00ff88' : '#ef4444' }}>
                   {dataAnalizada.difDefinicion > 0 ? '+' : ''}{dataAnalizada.difDefinicion.toFixed(1)}
                 </div>
@@ -534,6 +564,7 @@ function OrigenGoles() {
               <div className="stat-label" style={{ marginBottom: '6px', display: 'flex', alignItems: 'center' }}>
                 EFECTIVIDAD POR ORIGEN (GOLES VS xG) <InfoBox texto="Cruza los goles marcados (Barras) con el peligro real que acarreaban (Línea). Si la barra está muy por encima de la línea, convertiste chances muy difíciles. Si la línea supera a la barra, generás peligro ahí pero te cuesta embocarla." />
               </div>
+              <Expl on={ex}>Por cada tipo de jugada: goles hechos contra lo que valían esas chances (xG). Si la barra de goles supera al xG, ese origen lo definimos bien.</Expl>
               <div style={{ position: 'relative', flex: 1, minHeight: 280 }}>
               <div style={{ position: 'absolute', inset: 0 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -558,6 +589,7 @@ function OrigenGoles() {
                 <div className="stat-label" style={{ marginBottom: '6px', display: 'flex', alignItems: 'center' }}>
                   ADN COMPARADO: CÓMO MARCAMOS vs CÓMO NOS HACEN <InfoBox texto="Goles a favor (verde) y en contra (rojo) según cómo se gestaron. El contraste muestra de qué nos hacen daño y de qué lastimamos nosotros." />
                 </div>
+              <Expl on={ex}>Los mismos tipos de jugada, nuestros goles contra los que nos hicieron. Sirve para ver de dónde nos lastiman más.</Expl>
                 <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', marginBottom: '14px', fontSize: '0.8rem' }}>
                   <span style={{ color: '#00ff88', fontWeight: 800 }}>● A favor: {comparativa.totalAF} goles <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>({comparativa.xgAF.toFixed(1)} xG)</span></span>
                   <span style={{ color: '#ef4444', fontWeight: 800 }}>● En contra: {comparativa.totalEC} goles <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>({comparativa.xgEC.toFixed(1)} xG)</span></span>
@@ -591,6 +623,7 @@ function OrigenGoles() {
                 <div className="stat-label" style={{ marginBottom: '4px', display: 'flex', alignItems: 'center' }}>
                   CONTEXTO NUMÉRICO <InfoBox texto="Goles según la superioridad/inferioridad de TU equipo en cancha (5v4 = vos con un hombre de más). Para los goles en contra, 'Superioridad' significa que te lo hicieron mientras vos tenías ventaja." />
                 </div>
+              <Expl on={ex}>Goles con un jugador de más (5v4, arquero jugador) o de menos (4v5, expulsión).</Expl>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)', marginBottom: '14px' }}>
                   {filtroEquipo === 'Propio' ? 'Cómo aprovechamos cada situación' : 'En qué situación nos hacen daño'}
                 </div>
@@ -625,6 +658,7 @@ function OrigenGoles() {
                 <div className="stat-label" style={{ marginBottom: '14px', display: 'flex', alignItems: 'center' }}>
                   MODIFICADORES DE DEFINICIÓN <InfoBox texto="Detalles del remate cargados en la toma de datos: pelota al 2do palo, mano a mano, arquero adelantado, de espaldas, bajo presión, punteo. Cuántos goles tuvieron cada condición." />
                 </div>
+              <Expl on={ex}>Cómo fue el remate del gol: al segundo palo, mano a mano, de espaldas, bajo presión… Lo que se marcó al cargar el gol.</Expl>
                 {dataAnalizada.modificadores.length === 0 ? (
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontStyle: 'italic', padding: '10px 0' }}>
                     Sin modificadores cargados en estos goles.
@@ -656,6 +690,7 @@ function OrigenGoles() {
               <div className="stat-label" style={{ marginBottom: '15px', color: '#f59e0b', display: 'flex', alignItems: 'center' }}>
                 ADN DE ANOTACIÓN <InfoBox texto="Distribución táctica de cómo se gestaron los goles." />
               </div>
+              <Expl on={ex}>El reparto de todos los goles por tipo de jugada, en porcentaje.</Expl>
               <div style={{ flex: 1, minHeight: '250px', position: 'relative' }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -676,6 +711,7 @@ function OrigenGoles() {
               <div className="stat-label" style={{ marginBottom: '15px', display: 'flex', alignItems: 'center' }}>
                 DISTRIBUCIÓN TEMPORAL <InfoBox texto="En qué momento de los tiempos marcamos más goles. Ayuda a ver si somos un equipo de reacción o de impacto inicial." />
               </div>
+              <Expl on={ex}>En qué tramo del partido llegaron los goles. Muchos al final puede ser cansancio del rival o nuestro.</Expl>
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={dataAnalizada.dataBarTiempo} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -694,6 +730,7 @@ function OrigenGoles() {
             <div className="stat-label" style={{ marginBottom: '4px', display: 'flex', alignItems: 'center' }}>
               CÓMO SE DAN LOS PARTIDOS <InfoBox texto="Cómo estaba el marcador justo antes de cada gol nuestro: si abrimos, si empatamos, si dimos vuelta. Se lee siempre desde nuestro lado, no cambia con el filtro de Equipo." />
             </div>
+              <Expl on={ex}>Quién hizo el primer gol y qué pasó después: cuántas veces abrimos el marcador, cuántas remontamos y cuántas ventajas se nos escaparon.</Expl>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginBottom: '18px' }}>
               Siempre desde nuestro lado · {estadoDelPartido.analizados} partido{estadoDelPartido.analizados === 1 ? '' : 's'} con la cronología completa
             </div>
@@ -716,6 +753,7 @@ function OrigenGoles() {
 
                   <div style={{ padding: '16px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.07)', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
                     <div className="stat-label" style={{ color: '#10b981', marginBottom: '6px' }}>EMPEZAMOS GANANDO</div>
+                <Expl on={ex}>Goles que nos pusieron adelante cuando el partido estaba empatado.</Expl>
                     <div style={{ fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
                       {estadoDelPartido.abrimos.pj}
                       <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dim)' }}> / {estadoDelPartido.analizados}</span>
@@ -737,6 +775,7 @@ function OrigenGoles() {
 
                   <div style={{ padding: '16px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.07)', border: '1px solid rgba(245, 158, 11, 0.25)' }}>
                     <div className="stat-label" style={{ color: '#f59e0b', marginBottom: '6px' }}>GOLES PARA EMPATAR</div>
+                <Expl on={ex}>Goles que igualaron un partido que íbamos perdiendo.</Expl>
                     <div style={{ fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
                       {estadoDelPartido.conteo.empate}
                       <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dim)' }}> / {estadoDelPartido.totalPropios}</span>
@@ -748,6 +787,7 @@ function OrigenGoles() {
 
                   <div style={{ padding: '16px', borderRadius: '8px', background: 'rgba(168, 85, 247, 0.07)', border: '1px solid rgba(168, 85, 247, 0.25)' }}>
                     <div className="stat-label" style={{ color: '#a855f7', marginBottom: '6px' }}>GOLES PARA DAR VUELTA</div>
+                <Expl on={ex}>Goles que nos pusieron adelante después de ir perdiendo.</Expl>
                     <div style={{ fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
                       {estadoDelPartido.conteo.vuelta}
                       <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dim)' }}> / {estadoDelPartido.totalPropios}</span>
@@ -763,6 +803,7 @@ function OrigenGoles() {
                 <div className="stat-label" style={{ marginBottom: '12px', display: 'flex', alignItems: 'center' }}>
                   CADA GOL NUESTRO, SEGÚN CÓMO ESTABA EL PARTIDO <InfoBox texto="Estado del marcador en el instante anterior al gol. Un equipo que acumula goles 'para estirar' domina; uno que acumula 'de descuento' llega tarde." />
                 </div>
+              <Expl on={ex}>Cada gol según el resultado en ese momento: para abrir, para empatar, para ponernos adelante o para estirar la ventaja.</Expl>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {ORDEN_ESTADOS.map(k => {
                     const cantidad = estadoDelPartido.conteo[k];
@@ -826,6 +867,7 @@ function OrigenGoles() {
               <div className="stat-label" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center' }}>
                 MAPA DE DISPERSIÓN xG <InfoBox texto="Punto exacto desde donde se pateó. El tamaño de la burbuja refleja la calidad de la chance (xG). Burbujas grandes = goles cantados. Burbujas chicas = goles fuera de contexto o de muy lejos." />
               </div>
+              <Expl on={ex}>Desde dónde se remató cada gol. Atacamos hacia la derecha. El tamaño del punto es su xG: más grande = chance más clara.</Expl>
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '10px 0' }}>
                 <div className="pitch-container" style={{ width: '100%', maxWidth: '500px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid rgba(255,255,255,0.1)' }}>
                   
@@ -867,6 +909,7 @@ function OrigenGoles() {
             {/* CONEXIONES LETALES */}
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '20px', color: '#c084fc', display: 'flex', alignItems: 'center' }}>CONEXIONES LETALES <InfoBox texto="Las duplas Asistidor → Goleador más efectivas del equipo." /></div>
+              <Expl on={ex}>Las duplas asistidor → goleador que más goles armaron.</Expl>
               {dataAnalizada.topConexiones.length === 0 ? (
                  <div style={{ color: 'var(--text-dim)', fontSize: '0.8rem', textAlign: 'center', marginTop: '30px' }}>No hay goles asistidos registrados.</div>
               ) : (
@@ -892,6 +935,7 @@ function OrigenGoles() {
           {/* TABLA DE DESGLOSE */}
           <div className="bento-card">
             <div className="stat-label" style={{ marginBottom: '20px' }}>REGISTRO DETALLADO DE GOLES</div>
+                <Expl on={ex}>Cada gol con el minuto, quién asistió, de qué jugada salió, su xG y desde dónde se remató.</Expl>
             <TablaResponsive
               filas={dataAnalizada.tablaGoles}
               columnas={COLS_GOLES}

@@ -10,6 +10,10 @@ import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaPlantel from '../placas/PlacaPlantel';
 import { datosDelClub } from '../placas/club';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno, { Chips, Lista, Seg, BotonExplicar } from '../ui/pantallas/AnalisisModerno';
+import Expl from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
 
 const MONO = 'JetBrains Mono, monospace';
 
@@ -29,6 +33,10 @@ export default function ResumenPlantel() {
   const [sortKey, setSortKey] = useState('min');
   const [sortDir, setSortDir] = useState('desc');
   const [verPlaca, setVerPlaca] = useState(false);
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
+  const [explicar, cambiarExplicar] = useExplicaciones();
+  const ex = enPrueba && explicar;
 
   /* La carga vive en useDatosPlantel: la comparte con Comparar. */
   const { raw, loading, avance } = useDatosPlantel(clubId);
@@ -104,7 +112,7 @@ export default function ResumenPlantel() {
     { k: 'g', t: 'G', g: 'of', num: p => p.goles, r: p => p.goles },
     { k: 'gpj', t: 'G/PJ', g: 'of', num: p => p.gPorPJ, r: p => p.jugados ? p.gPorPJ.toFixed(2) : '-' },
     { k: 'xg', t: 'xG', g: 'of', num: p => p.xg, r: p => p.xg.toFixed(1) },
-    { k: 'gxg', t: 'G-xG', g: 'of', num: p => p.goles - p.xg, r: p => { const d = p.goles - p.xg; return (d > 0 ? '+' : '') + d.toFixed(1); } },
+    { k: 'gxg', t: 'G-xG', g: 'of', num: p => p.goles - p.xg, r: p => { const d = Math.round((p.goles - p.xg) * 10) / 10 || 0; return (d > 0 ? '+' : '') + d.toFixed(1); } },
     { k: 'rem', t: 'REM', g: 'of', num: p => p.remates, r: p => p.remates },
     { k: 'arco', t: '%ARCO', g: 'of', num: p => p.pctArco, r: p => p.remates ? p.pctArco.toFixed(0) + '%' : '-' },
     { k: 'ocf', t: 'OC.F', g: 'of', num: p => p.ocasionesFalladas, r: p => p.ocasionesFalladas },
@@ -355,8 +363,29 @@ export default function ResumenPlantel() {
   if (!clubId) return <div style={{ textAlign: 'center', marginTop: '50px', color: '#ef4444' }}>Elegí un club para ver el resumen del plantel.</div>;
 
   return (
-    <div style={{ paddingBottom: '80px', maxWidth: '1300px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
-
+    <div className={enPrueba ? 'rpm rpm-leg' : undefined} style={{ paddingBottom: '80px', maxWidth: '1300px', margin: '0 auto', animation: 'fadeIn 0.3s' }}>
+      {enPrueba && (
+        <AnalisisModerno titulo="Resumen plantel" sub="Todo lo que se cargó en vivo, jugador por jugador. Tocá una fila para abrir su perfil."
+          acciones={<>
+            <BotonExplicar explicar={explicar} cambiar={cambiarExplicar} />
+            <button type="button" className="m-btn m-btn-s" onClick={exportarCSV}><Icono nombre="descargar" size={16} />CSV</button>
+            <button type="button" className="m-btn m-btn-p" onClick={() => setVerPlaca(true)} disabled={!datosPlaca}><Icono nombre="imagen" size={16} />Placa del plantel</button>
+          </>}
+          filtros={<>
+            <Chips rotulo="Categoría" valor={filtroCategoria} onCambiar={setFiltroCategoria}
+              opciones={[...(misCategorias.length === 1 ? [] : [['Todas', 'Todas']]), ...categoriasDisponibles.map((c) => [c, c])]} />
+            <Lista rotulo="Torneo" valor={filtroTorneo} onCambiar={(v) => { setTorneoElegidoId(v); setRuedaElegida('Todas'); }}
+              opciones={[['Todos', 'Todos los torneos'], ...torneosDisponibles.map((t) => [t.id, t.nombre || 'Torneo'])]} />
+            {hayRuedas && <Seg rotulo="Rueda" valor={String(filtroRueda)} onCambiar={(v) => setRuedaElegida(v === 'Todas' ? 'Todas' : Number(v))} opciones={[['Todas', 'Todo el torneo'], ['1', '1ª rueda'], ['2', '2ª rueda']]} />}
+            <label className="rpm-filtro rpm-filtro-ancho">
+              <span className="m-rotulo">Buscar jugador</span>
+              <span className="m-buscar jpm-buscar"><Icono nombre="buscar" size={16} /><input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Apellido o nombre" /></span>
+            </label>
+            <Seg rotulo="Mostrar" valor={soloConMinutos ? 'si' : 'no'} onCambiar={(v) => setSoloConMinutos(v === 'si')} opciones={[['no', 'Todos'], ['si', 'Sólo con minutos']]} />
+          </>}
+          nota="Los filtros cambian los destacados, las tablas, el CSV y la placa." />
+      )}
+      {!enPrueba && <>
       {/* HEADER */}
       <div style={{ display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
         <div style={{ fontSize: '2.5rem' }}><Icono nombre="lista" size="1.2em" relleno="propio" /></div>
@@ -412,6 +441,7 @@ export default function ResumenPlantel() {
         </button>
       </div>
 
+      </>}
       {loading ? (
         <div style={{ textAlign: 'center', padding: '50px', color: 'var(--text-dim)' }}>
           Procesando datos del plantel…
@@ -426,6 +456,7 @@ export default function ResumenPlantel() {
           {/* DESTACADOS */}
           {destacados.length > 0 && (
             <div style={{ marginBottom: '25px' }}>
+            <Expl on={ex}>Los que más se destacan en cada rubro con estos filtros. Tocá cualquier fila de las tablas de abajo para abrir el perfil del jugador.</Expl>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: '12px' }}>
               {destacados.map((d, i) => (
                 <div key={i} className="bento-card" style={{ padding: '14px', borderLeft: '3px solid var(--accent)' }}>
@@ -474,6 +505,7 @@ export default function ResumenPlantel() {
           <div className="bento-card" style={{ overflowX: 'auto', padding: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 6px 14px', flexWrap: 'wrap', gap: '10px' }}>
               <span className="stat-label" style={{ color: 'var(--accent)' }}>JUGADORES DE CAMPO ({filasCampo.length})</span>
+              <Expl on={ex} style={{ flexBasis: '100%', order: 9, margin: 0 }}>Una fila por jugador con todo lo cargado en vivo. Tocá un encabezado para ordenar y "Qué significa cada columna" para ver qué mide cada una. Rating: nota de 1 a 10 por partido (6 = normal).</Expl>
               <button onClick={() => setMostrarGlosario(v => !v)} title="Qué significa cada columna"
                 style={{ display: 'flex', alignItems: 'center', gap: '6px', background: mostrarGlosario ? 'var(--accent)' : 'transparent', color: mostrarGlosario ? 'var(--bg)' : 'var(--accent)', border: '1px solid var(--accent)', borderRadius: '20px', padding: '5px 12px', cursor: 'pointer', fontWeight: 800, fontSize: '0.7rem' }}>
                 <Icono nombre="info" size={16} relleno="propio" />

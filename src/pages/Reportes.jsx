@@ -16,6 +16,10 @@ import Presentacion from '../reportes/Presentacion';
 import EditorDevolucion from '../reportes/EditorDevolucion';
 import { leerDevolucionYStaff, leerFisicoYCondicion } from '../reportes/devolucion';
 import '../reportes/reportes.css';
+import { useNavigate } from 'react-router-dom';
+import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno, { Lista } from '../ui/pantallas/AnalisisModerno';
 
 /* REPORTES DE CIERRE DE AÑO
  *
@@ -105,6 +109,10 @@ export default function Reportes() {
   const [torneoId, setTorneoId] = useState('');
   const [audiencia, setAudiencia] = useState('ct');
   const [presentando, setPresentando] = useState(false);
+  /* Rediseño en prueba (sólo superusuario): "Jugador vs jugador" sale de
+     Reportes y se hace desde Comparar, que es la pantalla para eso. */
+  const enPrueba = useVistaEnPrueba();
+  const navigate = useNavigate();
 
   const temporadas = useMemo(
     () => [...new Set(raw.partidos.map((p) => anioDe(p.fecha)).filter((a) => /^\d{4}$/.test(a)))].sort().reverse(),
@@ -239,9 +247,35 @@ export default function Reportes() {
   }, [tipo, idElegido, idB, raw, filas, partidosScope, partidosAnio, categorias, procesar, ligas, torneo, compromiso, anio, audiencia, club, hasta, liga, cat, extrasJugador, aMano]);
 
   return (
-    <div className="rp">
+    <div className={enPrueba ? 'rp rpm rpm-leg rpm-reportes' : 'rp'}>
+      {enPrueba && (
+        <div className="rp-no-imprimir rpm">
+          <AnalisisModerno titulo="Reportes" sub="Cierre de año: un documento listo para mostrar, descargar en PDF o presentar en pantalla completa."
+            acciones={reporte && <>
+              <button type="button" className="m-btn m-btn-s" onClick={() => window.print()}><Icono nombre="descargar" size={16} />Descargar PDF</button>
+              <button type="button" className="m-btn m-btn-p" onClick={() => setPresentando(true)}><Icono nombre="reproducir" size={16} />Presentar</button>
+            </>}
+            filtros={<>
+              <div className="rpm-filtro rpm-filtro-ancho">
+                <span className="m-rotulo">Reporte de</span>
+                <div className="m-seg">
+                  {TIPOS_REPORTE.filter((t) => t.id !== 'comparativo').map((t) => (
+                    <button key={t.id} type="button" aria-pressed={tipo === t.id} onClick={() => setTipo(t.id)}>{t.nombre}</button>
+                  ))}
+                </div>
+              </div>
+              <Lista rotulo="Temporada" valor={anio} onCambiar={setTemporada} opciones={(temporadas.length ? temporadas : [anio]).map((a) => [a, a])} />
+              {['jugador', 'categoria'].includes(tipo) && <Lista rotulo="Categoría" valor={cat} onCambiar={(v) => { setCategoria(v); setJugadorId(''); setJugadorB(''); }} opciones={categorias.map((c) => [c, c])} />}
+              {tipo === 'torneo' && <Lista rotulo="Torneo" valor={torneo?.id || ''} onCambiar={setTorneoId} opciones={torneos.map((t) => [t.id, `${t.nombre}${t.categoria ? ` · ${t.categoria}` : ''}`])} />}
+              {tipo === 'jugador' && <Lista rotulo="Jugador" valor={idElegido} onCambiar={setJugadorId} opciones={elegibles.map((f) => [String(f.id), `${[f.apellido, f.nombre].filter(Boolean).join(', ')}${f.dorsal != null ? ` · ${f.dorsal}` : ''}`])} />}
+              <Lista rotulo="Para" valor={audiencia} onCambiar={setAudiencia} opciones={AUDIENCIAS.map((a) => [a.id, a.nombre])} />
+            </>}
+            nota={<>"Para" cambia el tono y el detalle: no es lo mismo para el cuerpo técnico que para el jugador o los padres. Para comparar dos jugadores usá <button type="button" className="rpm-link" onClick={() => navigate('/comparar')}>Comparar</button>.</>} />
+        </div>
+      )}
       <div className="rp-doc">
         <div className="rp-no-imprimir" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {!enPrueba && <>
           <div>
             <div className="rp-rotulo">CIERRE DE AÑO</div>
             <h1 style={{ margin: '4px 0 0', fontSize: '1.4rem', fontWeight: 900 }}>Reportes</h1>
@@ -286,13 +320,14 @@ export default function Reportes() {
               </select>
             </label>
           </div>
+          </>}
           {tipo === 'jugador' && puedeEscribir && extrasJugador && (
             <EditorDevolucion key={claveExtras} clubId={clubId} jugadorId={idElegido} temporada={anio} categoria={cat}
               jugadorNombre={(() => { const j = raw.jugadores.find((x) => String(x.id) === idElegido); return [j?.nombre, j?.apellido].filter(Boolean).join(' '); })()}
               datos={extrasJugador} autorNombre={perfil?.nombre_completo || ''} aMano={aMano} setAMano={setAMano}
               alGuardar={() => setVersionExtras((v) => v + 1)} />
           )}
-          {reporte && (
+          {reporte && !enPrueba && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="rp-boton rp-boton-primario" onClick={() => setPresentando(true)}>▶ PRESENTAR</button>
               <button type="button" className="rp-boton" onClick={() => window.print()}>DESCARGAR PDF</button>
