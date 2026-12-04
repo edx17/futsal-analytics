@@ -282,6 +282,9 @@ export function procesarPlantel({
 
     // post-proceso: derivados
     const finalizar = (a) => {
+      /* La suma de minutos con decimales arrastraba errores de coma flotante
+         (105.19999999999999): se redondea a un decimal. */
+      a.minutos = Math.round(a.minutos * 10) / 10;
       const baseMin = Math.max(a.citados, a.jugados) * DUR_PARTIDO;
       a.pctMin = baseMin > 0 ? (a.minutos / baseMin) * 100 : 0;
       a.ingresos = Math.max(0, a.jugados - a.titularidades);

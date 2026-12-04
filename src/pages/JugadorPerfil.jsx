@@ -20,6 +20,11 @@ import { getColorAccion } from '../utils/helpers';
 import { disponibilidadDe } from '../utils/disponibilidad';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaJugador from '../placas/PlacaJugador';
+import { useVistaEnPrueba } from '../ui/vista';
+import JugadorModerno, { DirectorioModerno } from '../ui/pantallas/JugadorModerno';
+import Expl from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
+import InformeJugador from '../components/informe/InformeJugador';
 import { datosDelClub } from '../placas/club';
 import { Icono } from '../iconos';
 
@@ -415,6 +420,11 @@ function JugadorPerfil() {
 
   /* null | 'feed' | 'story': qué formato abre el botón que se tocó. */
   const [mostrarPlaca, setMostrarPlaca] = useState(null);
+  const [mostrarInforme, setMostrarInforme] = useState(false);
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna (nunca el kiosco).
+  const enPrueba = useVistaEnPrueba() && !isKiosco;
+  const [explicar, cambiarExplicar] = useExplicaciones();
+  const ex = enPrueba && explicar;
 
   useEffect(() => {
     async function checkPermisos() {
@@ -513,6 +523,8 @@ function JugadorPerfil() {
   }, [clubId, esJugador, miJugadorId, cargandoAuth, userRol, userCats]);
 
   useEffect(() => {
+    /* Cambiar de jugador mientras carga: lo que llega del anterior se descarta. */
+    let cancelado = false;
     async function fetchDataJugador() {
       if (!jugadorId) {
         setEventos([]);
@@ -549,6 +561,7 @@ function JugadorPerfil() {
         .order('id_partido', { ascending: false })
         .order('id', { ascending: true }));
 
+      if (cancelado) return;
       setEventos(evsJugador || []);
 
       const idsEventos = (evsJugador || []).map(e => e.id_partido);
@@ -568,27 +581,32 @@ function JugadorPerfil() {
             .order('id', { ascending: true }));
           evsFull = evsFull.concat(parcial);
         }
+        if (cancelado) return;
         setEventosCompletos(evsFull);
       } else {
         setEventosCompletos([]);
       }
 
       const { data: well } = await supabase.from('wellness').select('*').eq('jugador_id', jugadorId).order('fecha', { ascending: false }).limit(30);
+      if (cancelado) return;
       setWellnessJugador(well || []);
 
       /* Las lesiones del jugador, para distinguir en el historial los partidos
          que se perdió lesionado de los que estuvo citado y no entró. */
       const { data: les, error: errLes } = await supabase.from('lesiones').select('*').eq('jugador_id', jugadorId);
       if (errLes) console.warn('Perfil sin datos de lesiones:', errLes.message);
+      if (cancelado) return;
       setLesiones(les || []);
     }
 
     if (!cargandoAuth && partidos.length > 0) {
       fetchDataJugador();
     }
+    return () => { cancelado = true; };
   }, [jugadorId, partidos, cargandoAuth]);
 
   useEffect(() => {
+    let cancelado = false;
     async function fetchPartidoExtra() {
       if (!partidoFiltro || partidoFiltro === 'Todos') {
         setEventosPartidoExtra({ id: null, data: [] });
@@ -603,9 +621,11 @@ function JugadorPerfil() {
         .from('eventos').select('*')
         .eq('id_partido', partidoFiltro)
         .order('created_at', { ascending: true });
+      if (cancelado) return;
       setEventosPartidoExtra({ id: partidoFiltro, data: evsPartido || [] });
     }
     fetchPartidoExtra();
+    return () => { cancelado = true; };
   }, [partidoFiltro, eventosCompletos]);
 
   // 🔥 PARTIDOS DONDE JUGÓ O FUE CITADO
@@ -1301,7 +1321,9 @@ function JugadorPerfil() {
     const dynamicMax = Math.max(3, Math.floor(dataPoints.length / 5));
     heat.max(dynamicMax);
     heat.draw();
-  }, [evMapa, tipoMapa]);
+    /* tabActiva: el canvas recién existe cuando se abre la solapa Mapa; sin
+       esto el calor no se dibujaba hasta cambiar el filtro de acción. */
+  }, [evMapa, tipoMapa, tabActiva]);
 
   const itemsLeyenda = useMemo(() => {
     const config = {
@@ -1375,6 +1397,9 @@ function JugadorPerfil() {
     );
   }
 
+  if (!jugadorId && enPrueba) {
+    return <DirectorioModerno v={{ jugadoresGrid, categoriasUnicas, filtroCategoriaGrid, setFiltroCategoriaGrid, abrirJugador: setJugadorId }} />;
+  }
   if (!jugadorId) {
     const arqueros = jugadoresGrid.filter(j => j.posicion && j.posicion.toLowerCase().includes('arquero'));
     const jugadoresCampo = jugadoresGrid.filter(j => !j.posicion || !j.posicion.toLowerCase().includes('arquero'));
@@ -1471,82 +1496,10 @@ function JugadorPerfil() {
   const esArquero = perfil?.esArqueroFijo;
   const accentColor = esArquero ? '#fbbf24' : 'var(--accent)';
 
-  return (
-    <div style={{ animation: 'fadeIn 0.3s' }}>
-      <style>{`
-        .tab-btn { border: none; background: transparent; cursor: pointer; transition: all 0.2s; font-family: inherit; }
-        .tab-btn:hover { opacity: 0.85; }
-        .jp-ring-pulse { animation: jpPulse 2s ease-in-out infinite; }
-        @keyframes jpPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-        .jp-stat-card { transition: transform 0.15s; }
-        .jp-stat-card:hover { transform: translateY(-2px); }
-        @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-        .jp-section { animation: slideIn 0.3s ease both; }
-        .jp-fila-partido { transition: transform 0.15s, border-color 0.15s, opacity 0.15s, filter 0.15s; }
-        .jp-fila-partido:hover { transform: translateX(3px); border-color: rgba(255,255,255,0.22); }
-        .jp-fila-partido.atenuada { opacity: 0.42; filter: grayscale(0.75); }
-        .jp-fila-partido.atenuada:hover { opacity: 0.8; filter: grayscale(0.2); }
-      `}</style>
+  const cuerpoJugador = jugadorSeleccionado && perfil && !perfil.vacio ? (
+        <div id="printable-area" className={enPrueba ? 'rpm-leg jpm-leg' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: enPrueba ? '16px' : '18px' }}>
 
-      {/* ── CONTROLES SUPERIORES ── */}
-      <div style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: esMovil ? 'flex-start' : 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: esMovil ? '100%' : 'auto' }}>
-          {!isKiosco && (
-            <button onClick={() => setJugadorId('')} style={{ padding: '8px 14px', background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', color: 'rgba(255,255,255,0.6)', borderRadius: '6px', cursor: 'pointer', fontWeight: 700, fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px', flex: esMovil ? '0 0 auto' : 'none' }}>
-              <Icono nombre="volver" size="1.1em" relleno="propio" style={{ marginRight: 6 }} />PLANTEL
-            </button>
-          )}
-          
-          {isKiosco && (
-            <button 
-              onClick={() => {
-                localStorage.removeItem('kiosco_jugador_id');
-                navigate('/kiosco');
-              }} 
-              style={{ padding: '12px 20px', background: '#ef4444', color: '#ffffff', borderRadius: '8px', cursor: 'pointer', fontWeight: 900, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 15px rgba(239, 68, 68, 0.3)', border: 'none', width: esMovil ? '100%' : 'auto', justifyContent: 'center' }}
-            >
-              <Icono nombre="saludo" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />SALIR / CERRAR MI PERFIL
-            </button>
-          )}
-
-          {jugadorId && (
-            <div style={{ display: 'flex', gap: '8px', flex: esMovil ? '1 1 100%' : 'auto', flexDirection: esMovil ? 'column' : 'row' }}>
-              {/* FILTRO TORNEO */}
-              <select value={torneoFiltro} onChange={(e) => setTorneoFiltro(e.target.value)} style={{ width: '100%', minWidth: '180px', background: '#0a0a0a', color: accentColor, border: `1px solid ${esArquero ? 'rgba(251,191,36,0.3)' : 'rgba(0,255,136,0.3)'}`, padding: '8px 12px', borderRadius: '6px', outline: 'none', fontWeight: 700, fontSize: '0.8rem' }}>
-                <option value="Todos">TODOS LOS TORNEOS</option>
-                {torneosDisponibles.map(t => <option key={t.id} value={t.id}>{(t.nombre || 'TORNEO').toUpperCase()}</option>)}
-              </select>
-
-              {/* FILTRO PARTIDO */}
-              <select value={partidoFiltro} onChange={(e) => setPartidoFiltro(e.target.value)} style={{ width: '100%', minWidth: '220px', background: '#0a0a0a', color: accentColor, border: `1px solid ${esArquero ? 'rgba(251,191,36,0.3)' : 'rgba(0,255,136,0.3)'}`, padding: '8px 12px', borderRadius: '6px', outline: 'none', fontWeight: 700, fontSize: '0.8rem' }}>
-                <option value="Todos">TODA LA TEMPORADA</option>
-                {partidosDelTorneo.map(p => <option key={p.id} value={p.id}>{p.rival?.toUpperCase()} // {p.fecha}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {jugadorId && perfil && !perfil.vacio && (
-          <div style={{ display: 'flex', gap: '8px', width: esMovil ? '100%' : 'auto', flexDirection: esMovil ? 'column' : 'row' }}>
-            <button onClick={() => setMostrarPlaca('story')} className="btn-action" style={{ width: esMovil ? '100%' : 'auto', background: '#c084fc', color: '#000000', border: 'none', boxShadow: '0 4px 15px rgba(192,132,252,0.2)', fontSize: '0.75rem', padding: '9px 16px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>
-              <Icono nombre="celular" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />HISTORIA
-            </button>
-            <button onClick={() => setMostrarPlaca('feed')} className="btn-action" style={{ width: esMovil ? '100%' : 'auto', fontSize: '0.75rem', padding: '9px 16px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>
-              <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA
-            </button>
-          </div>
-        )}
-      </div>
-
-      {perfil?.vacio && (
-        <div className="bento-card" style={{ textAlign: 'center', padding: '50px', color: 'rgba(255,255,255,0.3)' }}>
-          Sin datos registrados para este filtro.
-        </div>
-      )}
-
-      {jugadorSeleccionado && perfil && !perfil.vacio && (
-        <div id="printable-area" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-
+          {!enPrueba && <>
           {/* HEADER: IDENTIDAD DEL JUGADOR */}
           <div className="bento-card jp-section" style={{
             background: `linear-gradient(135deg, #0d0d0d 0%, #111 50%, ${esArquero ? '#110e00' : '#001a0d'} 100%)`,
@@ -1633,6 +1586,8 @@ function JugadorPerfil() {
             ))}
           </div>
 
+          </>}
+
           {tabActiva === 'estadisticas' && (
             <div className="jp-section" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               
@@ -1641,6 +1596,7 @@ function JugadorPerfil() {
                   <div className="stat-label" style={{ marginBottom: '8px', color: accentColor }}>
                     {esArquero ? 'PERFIL DE PORTERÍA' : 'PERFIL DE RENDIMIENTO'}
                   </div>
+                  <Expl on={ex}>Su perfil en seis rubros, de 0 a 100, comparado con lo esperable para su puesto. Cuanto más grande la figura, más completo.</Expl>
                   <div style={{ width: '100%', height: '260px' }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart cx="50%" cy="50%" outerRadius="78%" data={perfil.dataRadar}>
@@ -1655,6 +1611,7 @@ function JugadorPerfil() {
 
                 <div className="bento-card jp-stat-card" style={{ display: 'flex', flexDirection: 'column' }}>
                   <div className="stat-label" style={{ marginBottom: '14px', color: '#facc15' }}><Icono nombre="comparar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />DISCIPLINA</div>
+                  <Expl on={ex}>Faltas que hizo y que le hicieron, tarjetas y si tiene fechas de sanción pendientes.</Expl>
                   <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: '18px', background: '#0a0a0a', padding: '16px 10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ width: '28px', height: '42px', background: '#facc15', borderRadius: '4px', margin: '0 auto 8px', boxShadow: '0 4px 12px rgba(250,204,21,0.3)' }} />
@@ -1679,6 +1636,7 @@ function JugadorPerfil() {
                   <div className="stat-label" style={{ color: '#3b82f6', marginBottom: '16px' }}>
                     <Icono nombre="wellness" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />WELLNESS {partidoFiltro === 'Todos' ? '(PROMEDIO ACTUAL)' : '(SEMANA PREVIA AL PARTIDO)'}
                   </div>
+                  <Expl on={ex}>Cómo llegó físicamente: disposición (de 0 a 100, más es mejor), esfuerzo percibido (RPE de 1 a 10) y carga acumulada.</Expl>
                   <div style={{ display: 'grid', gridTemplateColumns: esMovil ? '1fr' : '1fr 1fr 1fr', gap: '16px', textAlign: 'center' }}>
                     {[
                       { label: 'READINESS PRE-ENTRENO', val: metricasWellness.avgReadiness !== 'S/D' ? `${metricasWellness.avgReadiness}/100` : 'S/D', color: metricasWellness.avgReadiness >= 80 ? '#10b981' : metricasWellness.avgReadiness >= 60 ? '#eab308' : '#ef4444' },
@@ -1702,6 +1660,7 @@ function JugadorPerfil() {
                     (sobre {perfil.record.pj} partidos finalizados que jugó)
                   </span>
                 </div>
+                  <Expl on={ex}>Ganados, empatados y perdidos de los partidos que jugó, y los puntos por partido del equipo con él.</Expl>
 
                 {perfil.record.pj === 0 ? (
                   <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.8rem' }}>
@@ -1734,6 +1693,7 @@ function JugadorPerfil() {
                       (rasgos detectados sobre sus promedios por partido jugado)
                     </span>
                   </div>
+                  <Expl on={ex}>Los rasgos en los que se destaca. Aparecen con 3 partidos o más y si supera el umbral de cada uno (pasá el mouse para verlo).</Expl>
 
                   {perfil.playstyles.length === 0 ? (
                     <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.8rem' }}>
@@ -1773,6 +1733,7 @@ function JugadorPerfil() {
               {/* ────────── NUEVA TARJETA DE PARTICIPACIÓN GLOBAL ────────── */}
               <div className="bento-card jp-section">
                 <div className="stat-label" style={{ color: '#3b82f6', marginBottom: '14px' }}><Icono nombre="cronometro" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PARTICIPACIÓN Y TIEMPO</div>
+                  <Expl on={ex}>Cuántas veces fue citado, titular o suplente, qué parte de los minutos jugó y en cuánto del juego del equipo intervino.</Expl>
                 <div style={{ display: 'grid', gridTemplateColumns: esMovil ? 'repeat(2, 1fr)' : 'repeat(7, 1fr)', gap: '12px' }}>
                   {[
                     { label: 'CITADOS', val: perfil.stats.citados },
@@ -1815,6 +1776,7 @@ function JugadorPerfil() {
                     
                     <div className="bento-card jp-section">
                       <div className="stat-label" style={{ color: accentColor, marginBottom: '20px' }}>ANÁLISIS DE EFECTIVIDAD</div>
+                  <Expl on={ex}>Atajadas sobre tiros al arco. Goles evitados = lo que valían los tiros que recibió menos los goles que le hicieron: positivo es bueno.</Expl>
                       <div style={{ display: 'flex', justifyContent: 'space-around', flexWrap: 'wrap', gap: '16px' }}>
                         <RingMeter value={Number(perfil.pctAtajadas)} max={100} color="#00ff88" size={110} label="Efectividad (%)" subLabel="%" />
                         <RingMeter 
@@ -1838,6 +1800,7 @@ function JugadorPerfil() {
 
                     <div className="bento-card jp-section">
                       <div className="stat-label" style={{ color: '#0ea5e9', marginBottom: '16px' }}>DESGLOSE DE TIROS RECIBIDOS</div>
+                  <Expl on={ex}>Qué pasó con cada tiro del rival mientras él estaba en el arco.</Expl>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                         {[
                           { label: 'ATAJADOS', val: perfil.totalAtajadas, color: '#00ff88' },
@@ -1903,6 +1866,7 @@ function JugadorPerfil() {
                   <div style={{ display: 'grid', gridTemplateColumns: esMovil ? '1fr' : '1fr 1fr', gap: '18px' }}>
                     <div className="bento-card jp-section">
                       <div className="stat-label" style={{ color: '#00ff88', marginBottom: '14px' }}><Icono nombre="pelota" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />RADIOGRAFÍA OFENSIVA</div>
+                  <Expl on={ex}>Goles, asistencias y remates (totales y por partido). xG = goles que valían sus chances; xG por remate de más de 0,15 es bueno.</Expl>
                       <StatRow label="Goles por partido (G/PJ)" value={perfil.stats.gPorPJ.toFixed(2)} color="#00ff88" />
                       <StatRow label="Expectativa de gol (xG)" value={perfil.stats.xG.toFixed(2)} color="#fbbf24" sub={`Eficacia: ${perfil.eficacia}%`} />
                       <StatRow label="Goles menos xG (G-xG)" value={(perfil.stats.goles - perfil.stats.xG).toFixed(1)} color={(perfil.stats.goles - perfil.stats.xG) >= 0 ? '#00ff88' : '#ef4444'} />
@@ -1925,6 +1889,7 @@ function JugadorPerfil() {
 
                     <div className="bento-card jp-section">
                       <div className="stat-label" style={{ color: '#fbbf24', marginBottom: '14px' }}><Icono nombre="versus" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />DUELOS Y DEFENSA</div>
+                  <Expl on={ex}>Mano a mano ganados (atacando y defendiendo), recuperaciones según dónde robó y pérdidas. Las pérdidas cerca de nuestro arco son las peligrosas.</Expl>
                       <StatRow label="Recuperaciones totales" value={perfil.stats.recuperaciones} color="var(--accent)" sub={`(${(perfil.stats.recuperaciones * factor40).toFixed(1)} p40)`} />
                       
                       <div style={{ padding: '10px', background: '#0a0a0a', borderRadius: '6px', marginBottom: '10px', border: '1px solid rgba(255,255,255,0.04)' }}>
@@ -1982,6 +1947,7 @@ function JugadorPerfil() {
                     
                     <div className="bento-card jp-section" style={{ display: 'flex', flexDirection: 'column' }}>
                       <div className="stat-label" style={{ marginBottom: '8px', color: '#3b82f6' }}>DESTINO DE REMATES</div>
+                  <Expl on={ex}>Qué pasó con cada uno de sus remates: gol, atajado, desviado o rebatido.</Expl>
                       <div style={{ flex: 1, minHeight: '180px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                         {perfil.dataTortaRemates?.length > 0 ? (
                           <ResponsiveContainer width="100%" height={180}>
@@ -2002,7 +1968,8 @@ function JugadorPerfil() {
                     </div>
 
                     <div className="bento-card jp-section">
-                      <div className="stat-label" style={{ color: '#f97316', marginBottom: '14px' }}>跑 TRANSICIONES</div>
+                      <div className="stat-label" style={{ color: '#f97316', marginBottom: '14px' }}>TRANSICIONES</div>
+                  <Expl on={ex}>Contragolpes en los que participó: de recuperar la pelota a rematar rápido.</Expl>
                       <div style={{ textAlign: 'center', padding: '20px 0' }}>
                         <div style={{ fontSize: '4rem', fontWeight: 900, color: '#f97316', fontFamily: 'monospace', lineHeight: 1 }}>{perfil.transicionesInvolucrado}</div>
                         <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.35)', marginTop: '6px', lineHeight: 1.5 }}>contraataques<br/>finalizados</div>
@@ -2015,6 +1982,7 @@ function JugadorPerfil() {
 
                     <div className="bento-card jp-section">
                       <div className="stat-label" style={{ color: '#facc15', marginBottom: '14px' }}><Icono nombre="sponsors" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />SOCIOS DE GOL</div>
+                  <Expl on={ex}>Los compañeros con los que más se asoció en goles y remates (pases de uno al otro).</Expl>
                       {perfil.topSocios.length > 0 ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           {perfil.topSocios.map((socio, idx) => (
@@ -2151,6 +2119,7 @@ function JugadorPerfil() {
                   SU MEJOR QUINTETO ESTRUCTURAL 
                   <InfoBox texto="La alineación de 5 con la que el equipo sacó el mejor Rating Avanzado cuando él estuvo en cancha." />
                 </div>
+                  <Expl on={ex}>La combinación de cinco, con él adentro, que mejor rindió. El rating parte de 6 y sube o baja según goles, remates y pelotas ganadas y perdidas.</Expl>
                 {perfil.mejorQuinteto ? (
                   <div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
@@ -2255,6 +2224,99 @@ function JugadorPerfil() {
           </div>
 
         </div>
+  ) : null;
+
+  return (
+    <div style={{ animation: 'fadeIn 0.3s' }}>
+      <style>{`
+        .tab-btn { border: none; background: transparent; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+        .tab-btn:hover { opacity: 0.85; }
+        .jp-ring-pulse { animation: jpPulse 2s ease-in-out infinite; }
+        @keyframes jpPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .jp-stat-card { transition: transform 0.15s; }
+        .jp-stat-card:hover { transform: translateY(-2px); }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .jp-section { animation: slideIn 0.3s ease both; }
+        .jp-fila-partido { transition: transform 0.15s, border-color 0.15s, opacity 0.15s, filter 0.15s; }
+        .jp-fila-partido:hover { transform: translateX(3px); border-color: rgba(255,255,255,0.22); }
+        .jp-fila-partido.atenuada { opacity: 0.42; filter: grayscale(0.75); }
+        .jp-fila-partido.atenuada:hover { opacity: 0.8; filter: grayscale(0.2); }
+      `}</style>
+
+      {!enPrueba && <>
+      {/* ── CONTROLES SUPERIORES ── */}
+      <div style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: esMovil ? 'flex-start' : 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: esMovil ? '100%' : 'auto' }}>
+          {!isKiosco && (
+            <button onClick={() => setJugadorId('')} style={{ padding: '8px 14px', background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', color: 'rgba(255,255,255,0.6)', borderRadius: '6px', cursor: 'pointer', fontWeight: 700, fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px', flex: esMovil ? '0 0 auto' : 'none' }}>
+              <Icono nombre="volver" size="1.1em" relleno="propio" style={{ marginRight: 6 }} />PLANTEL
+            </button>
+          )}
+          
+          {isKiosco && (
+            <button 
+              onClick={() => {
+                localStorage.removeItem('kiosco_jugador_id');
+                navigate('/kiosco');
+              }} 
+              style={{ padding: '12px 20px', background: '#ef4444', color: '#ffffff', borderRadius: '8px', cursor: 'pointer', fontWeight: 900, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 15px rgba(239, 68, 68, 0.3)', border: 'none', width: esMovil ? '100%' : 'auto', justifyContent: 'center' }}
+            >
+              <Icono nombre="saludo" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />SALIR / CERRAR MI PERFIL
+            </button>
+          )}
+
+          {jugadorId && (
+            <div style={{ display: 'flex', gap: '8px', flex: esMovil ? '1 1 100%' : 'auto', flexDirection: esMovil ? 'column' : 'row' }}>
+              {/* FILTRO TORNEO */}
+              <select value={torneoFiltro} onChange={(e) => setTorneoFiltro(e.target.value)} style={{ width: '100%', minWidth: '180px', background: '#0a0a0a', color: accentColor, border: `1px solid ${esArquero ? 'rgba(251,191,36,0.3)' : 'rgba(0,255,136,0.3)'}`, padding: '8px 12px', borderRadius: '6px', outline: 'none', fontWeight: 700, fontSize: '0.8rem' }}>
+                <option value="Todos">TODOS LOS TORNEOS</option>
+                {torneosDisponibles.map(t => <option key={t.id} value={t.id}>{(t.nombre || 'TORNEO').toUpperCase()}</option>)}
+              </select>
+
+              {/* FILTRO PARTIDO */}
+              <select value={partidoFiltro} onChange={(e) => setPartidoFiltro(e.target.value)} style={{ width: '100%', minWidth: '220px', background: '#0a0a0a', color: accentColor, border: `1px solid ${esArquero ? 'rgba(251,191,36,0.3)' : 'rgba(0,255,136,0.3)'}`, padding: '8px 12px', borderRadius: '6px', outline: 'none', fontWeight: 700, fontSize: '0.8rem' }}>
+                <option value="Todos">TODA LA TEMPORADA</option>
+                {partidosDelTorneo.map(p => <option key={p.id} value={p.id}>{p.rival?.toUpperCase()} // {p.fecha}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {jugadorId && perfil && !perfil.vacio && (
+          <div style={{ display: 'flex', gap: '8px', width: esMovil ? '100%' : 'auto', flexDirection: esMovil ? 'column' : 'row' }}>
+            <button onClick={() => setMostrarPlaca('story')} className="btn-action" style={{ width: esMovil ? '100%' : 'auto', background: '#c084fc', color: '#000000', border: 'none', boxShadow: '0 4px 15px rgba(192,132,252,0.2)', fontSize: '0.75rem', padding: '9px 16px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>
+              <Icono nombre="celular" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />HISTORIA
+            </button>
+            <button onClick={() => setMostrarPlaca('feed')} className="btn-action" style={{ width: esMovil ? '100%' : 'auto', fontSize: '0.75rem', padding: '9px 16px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>
+              <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA
+            </button>
+          </div>
+        )}
+      </div>
+
+      {perfil?.vacio && (
+        <div className="bento-card" style={{ textAlign: 'center', padding: '50px', color: 'rgba(255,255,255,0.3)' }}>
+          Sin datos registrados para este filtro.
+        </div>
+      )}
+
+      </>}
+      {enPrueba && jugadorSeleccionado && (
+        <JugadorModerno abajo={cuerpoJugador} v={{
+          jugador: jugadorSeleccionado, perfil, volver: () => setJugadorId(''), torneoFiltro, setTorneoFiltro, torneosDisponibles,
+          partidoFiltro, setPartidoFiltro, partidosDelTorneo, tabActiva, setTabActiva, explicar, cambiarExplicar,
+          abrirPlaca: (f) => setMostrarPlaca(f), abrirInforme: () => setMostrarInforme(true),
+        }} />
+      )}
+      {!enPrueba && cuerpoJugador}
+
+
+      {mostrarInforme && perfil && !perfil.vacio && jugadorSeleccionado && (
+        <InformeJugador onCerrar={() => setMostrarInforme(false)} datos={{
+          jugador: jugadorSeleccionado, perfil, jugadores, historial: historialPartidos,
+          torneo: torneoFiltro === 'Todos' ? null : torneosDisponibles.find((t) => String(t.id) === String(torneoFiltro))?.nombre,
+          partido: partidoFiltro === 'Todos' ? null : partidos.find((p) => String(p.id) === String(partidoFiltro)),
+        }} />
       )}
 
       {/* ── LA PLACA DEL JUGADOR ──

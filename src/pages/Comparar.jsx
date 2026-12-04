@@ -5,6 +5,10 @@ import { useDatosPlantel } from '../utils/useDatosPlantel';
 import { procesarPlantel } from '../analytics/plantel';
 import { METRICAS, conPorcentajes, valorDe, ganador, reparto, resumen, DUR_PARTIDO } from '../analytics/comparar';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno, { Lista, Seg, BotonExplicar } from '../ui/pantallas/AnalisisModerno';
+import Expl from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
 
 const MONO = 'JetBrains Mono, monospace';
 const VERDE = '#00ff88';
@@ -38,6 +42,10 @@ export default function Comparar() {
   /* Por defecto se normaliza: comparar totales entre alguien de 600 minutos y
      alguien de 120 premia al que jugó más, no al que rindió mejor. */
   const [normalizar, setNormalizar] = useState(true);
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna (nunca el kiosco).
+  const enPrueba = useVistaEnPrueba() && !isKiosco;
+  const [explicar, cambiarExplicar] = useExplicaciones();
+  const ex = enPrueba && explicar;
 
   const { jugadoresProc, arquerosProc } = useMemo(
     () => procesarPlantel({
@@ -78,8 +86,21 @@ export default function Comparar() {
     );
   }
 
+  const opcionesJugador = (excluir) => [['', 'Elegir jugador'], ...todos.filter((j) => String(j.id) !== String(excluir))
+    .map((j) => [String(j.id), `${(j.apellido || '').toUpperCase()} ${j.nombre || ''} · ${j.posicion || 's/p'} · ${j.categoria || 's/c'}`])];
   return (
-    <div style={{ animation: 'fadeIn 0.3s' }}>
+    <div className={enPrueba ? 'rpm rpm-leg' : undefined} style={{ animation: 'fadeIn 0.3s' }}>
+      {enPrueba && (
+        <AnalisisModerno titulo="Comparar jugadores" sub="Los mismos números de Resumen plantel, uno contra el otro."
+          acciones={<BotonExplicar explicar={explicar} cambiar={cambiarExplicar} />}
+          filtros={<>
+            <Lista rotulo="Jugador A" valor={idA} onCambiar={setIdA} opciones={opcionesJugador(idB)} />
+            <Lista rotulo="Jugador B" valor={idB} onCambiar={setIdB} opciones={opcionesJugador(idA)} />
+            <Seg rotulo="Números" valor={normalizar ? 'si' : 'no'} onCambiar={(v) => setNormalizar(v === 'si')} opciones={[['si', `Cada ${DUR_PARTIDO} minutos`], ['no', 'Totales']]} />
+          </>}
+          nota={normalizar ? `Cada ${DUR_PARTIDO} minutos jugados: así no gana el que jugó más, sino el que rindió mejor.` : 'Totales de la temporada: favorece al que jugó más minutos.'} />
+      )}
+      {!enPrueba && <>
       <div className="stat-label" style={{ fontSize: '1.2rem', color: 'var(--accent)', marginBottom: 6 }}>
         COMPARAR JUGADORES
       </div>
@@ -104,6 +125,7 @@ export default function Comparar() {
         </label>
       </div>
 
+      </>}
       {!A || !B ? (
         <div className="bento-card" style={{ textAlign: 'center', padding: 40, color: 'var(--text-dim)' }}>
           Elegí dos jugadores para compararlos.
@@ -128,6 +150,7 @@ export default function Comparar() {
           </div>
 
           <div className="bento-card">
+            <Expl on={ex}>Cada fila es un número; la barra muestra cómo se reparte entre los dos y el que gana queda resaltado. Arriba, cuántos números ganó cada uno. En pérdidas, faltas cometidas y amarillas gana el número más bajo.</Expl>
             {METRICAS.map((m) => {
               const va = valorDe(A, m, normalizar);
               const vb = valorDe(B, m, normalizar);

@@ -25,11 +25,18 @@ import { fetchPorLotes } from '../utils/supaPaginado';
 import { elegirMVP } from '../analytics/rating';
 import { prepararRatingsPartido } from '../analytics/ratingPartido';
 import { exportarEventosCSV } from '../utils/exportadorVideo';
+import { calcularXGEvento, distanciaAlArco } from '../analytics/xg';
+import { useUltimoPedido } from '../utils/ultimoPedido';
 import { fetchPaginado } from '../utils/supaPaginado';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
 import InformePartido from '../components/informe/InformePartido';
+import CanchasTodas from '../components/analisis/CanchasTodas';
+import Expl, { InterruptorExpl } from '../components/analisis/Expl';
+import { useExplicaciones } from '../components/analisis/useExplicaciones';
+import { useVistaEnPrueba } from '../ui/vista';
+import ResumenModerno from '../ui/pantallas/ResumenModerno';
 
 // Componente para la Malla de Microzonas Tácticas (Filtro ZONAS)
 const MallaTacticaInteractiva = ({ eventos, maxCount }) => {
@@ -355,6 +362,8 @@ function Resumen() {
   const misCategorias = useMemo(() => perfil?.categorias_asignadas || [], [perfil?.categorias_asignadas]);
 
   const esMovil = useEsMovil();
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
 
   // NUEVO ESTADO: VISTA EXPRESS O AVANZADA
   const [vistaActiva, setVistaActiva] = useState('express');
@@ -398,6 +407,10 @@ return 'Todas';
   
   const [mostrarReporte, setMostrarReporte] = useState(false);
   const [mostrarInforme, setMostrarInforme] = useState(false);
+  const [verCanchas, setVerCanchas] = useState(false);
+  const [explicar, cambiarExplicar] = useExplicaciones();
+  /* Tocar un partido y enseguida otro: sólo valen los eventos del último (utils/ultimoPedido). */
+  const nuevoPedido = useUltimoPedido();
   const [placaFigura, setPlacaFigura] = useState(false);
 
   useEffect(() => {
@@ -492,6 +505,7 @@ return 'Todas';
   }, [id, perfil, miClubGlobal]);
 
   const cargarPartidoDirecto = async (partido) => {
+    const vigente = nuevoPedido();
     setPartidoSeleccionado(partido);
     setFiltroPeriodo('Todos');
     setFiltroEstadoPartido('Todos');
@@ -511,6 +525,7 @@ return 'Todas';
         .order('minuto', { ascending: true })
         .order('id', { ascending: true })
     ).catch(() => []);
+    if (!vigente()) return;
     // En el orden real (período, minuto, segundos): la base sólo ordena por
     // minuto, y el ST arranca su reloj de 0.
     setEventosPartido(ordenarEventos(data || []));
@@ -522,6 +537,7 @@ return 'Todas';
   };
 
   const cerrarPartido = () => {
+    nuevoPedido(); // lo que estuviera cargando ya no vale
     setPartidoSeleccionado(null);
     setEventosPartido([]);
     setVideoUrl('');
@@ -827,7 +843,7 @@ return 'Todas';
           try {
             const qa = typeof ev.quinteto_activo === 'string' ? JSON.parse(ev.quinteto_activo) : ev.quinteto_activo;
             if (Array.isArray(qa)) arqEnCancha = arquerosPropios.find(arqId => qa.some(id => String(id) === String(arqId)));
-          } catch {}
+          } catch { /* quinteto mal guardado: se sigue sin saber quién atajaba */ }
         }
         if (!arqEnCancha && arquerosPropios.length === 1) arqEnCancha = arquerosPropios[0];
 
@@ -896,8 +912,6 @@ return 'Todas';
     const totalDuelosPartido = (datosProcesados.duelos.defensivos.total + datosProcesados.duelos.ofensivos.total);
     const chaosIndex = posesionesTotales > 0 ? ((stats.propio.perdidas + stats.rival.perdidas + totalDuelosPartido + datosProcesados.transiciones.length) / posesionesTotales).toFixed(1) : 0;
     const xgDiff = (datosProcesados.xgPropio + datosProcesados.xgRival) > 0 ? (datosProcesados.xgPropio / (datosProcesados.xgPropio + datosProcesados.xgRival)) * 100 : 50;
-    const totalDuelosDef = datosProcesados.duelos.defensivos.total || 0;
-    const duelosDefPct = totalDuelosDef > 0 ? (datosProcesados.duelos.defensivos.ganados / totalDuelosDef) * 100 : 0;
     const duelosPct = totalDuelosPartido > 0 ? ((datosProcesados.duelos.defensivos.ganados + datosProcesados.duelos.ofensivos.ganados) / totalDuelosPartido) * 100 : 50;
     const matchControl = ((xgDiff * 0.4) + (territoryPct * 0.3) + (duelosPct * 0.3)).toFixed(0);
 
@@ -1000,18 +1014,11 @@ return 'Todas';
     return analitica.evFiltrados.filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol').map(ev => {
         const j = jugadores.find(jug => jug.id == ev.id_jugador);
         const nombre = j ? (j.apellido || j.nombre) : 'Desconocido';
-        const xNorm = ev.zona_x_norm !== undefined ? ev.zona_x_norm : (ev.zona_x || 0);
-        const yNorm = ev.zona_y_norm !== undefined ? ev.zona_y_norm : (ev.zona_y || 50);
-        const distToGoalX = Math.min(xNorm, 100 - xNorm);
-        const dx = distToGoalX * 0.4;
-        const dy = Math.abs(50 - yNorm) * 0.2;
-        const dist = Math.sqrt(dx*dx + dy*dy);
-        
-        let xgBase = 0;
-        if (dist < 4) xgBase = 0.45; else if (dist < 8) xgBase = 0.20; else if (dist < 12) xgBase = 0.08; else if (dist < 20) xgBase = 0.02; else xgBase = 0.005;
-        const anguloRadianes = Math.atan2(dx, dy);
-        let xgVal = xgBase * Math.pow(Math.sin(anguloRadianes), 2);
-        return { ...ev, jugadorNombre: nombre, distanciaMetros: dist.toFixed(1), xgCalculado: Math.min(0.99, xgVal).toFixed(2) };
+        /* El mismo modelo que da el xG total del partido (analytics/xg): antes
+           acá había una copia vieja, sin calibración ni modificadores, y la
+           suma de los remates no daba el total. */
+        const dist = distanciaAlArco(ev);
+        return { ...ev, jugadorNombre: nombre, distanciaMetros: dist == null ? '—' : dist.toFixed(1), xgCalculado: calcularXGEvento(ev).toFixed(2) };
       }).sort((a,b) => a.minuto - b.minuto);
   }, [analitica, jugadores]);
 
@@ -1225,6 +1232,26 @@ return 'Todas';
     ? `vs ${partidoSeleccionado.rival || 'rival'}${partidoSeleccionado.fecha ? ` · ${String(partidoSeleccionado.fecha).slice(8, 10)}/${String(partidoSeleccionado.fecha).slice(5, 7)}` : ''}` : '';
   useVincularNotas(!isKiosco && partidoSeleccionado ? { tipo: 'partido', id: partidoSeleccionado.id, nombre: nombrePartido } : null);
 
+  const vModerna = enPrueba ? {
+    partidosGrid, partidosConDatos, soloAnalizados, setSoloAnalizados, categoriasUnicas, misCategorias,
+    filtroCategoriaGrid, setFiltroCategoriaGrid, competicionesUnicas, filtroCompeticionGrid, setFiltroCompeticionGrid,
+    cargarPartido, cerrarPartido, miClubGlobal, miEscudoGlobal,
+    partido: partidoSeleccionado, analitica, vistaActiva, setVistaActiva, incidencias, IconoIncidencia, top: topJugadoresExpress,
+    filtros: { periodo: filtroPeriodo, estado: filtroEstadoPartido, asimetria: filtroAsimetria },
+    setFiltroPeriodo, setFiltroEstado: setFiltroEstadoPartido, setFiltroAsimetria,
+    explicar, cambiarExplicar,
+    abrirInforme: () => setMostrarInforme(true), abrirPlaca: () => setMostrarReporte(true),
+    abrirFigura: () => setPlacaFigura(true), hayFigura: !!datosPlaca?.figura,
+    exportarCSV: () => exportarEventosCSV(analitica?.evFiltrados || [], partidoSeleccionado?.rival),
+    momentum: <GraficoMomentumPartido eventos={eventosPartido} />,
+    modalFigura: (
+      <ModalPlaca abierto={placaFigura} onCerrar={() => setPlacaFigura(false)} nombreArchivo={`figura-${datosPlaca?.figura?.nombre || 'partido'}`}>
+        {(formato) => <PlacaFigura datos={datosPlaca} formato={formato} />}
+      </ModalPlaca>
+    ),
+  } : null;
+
+  if (!partidoSeleccionado && enPrueba) return <ResumenModerno v={vModerna} />;
   if (!partidoSeleccionado) {
     return (
       <div style={{ animation: 'fadeIn 0.3s' }}>
@@ -1297,144 +1324,10 @@ const COLORS_ORIGEN = {
     'Ataque Posicional': '#3b82f6', 'Contraataque': '#f59e0b', 'Recuperación Alta': '#10b981', 'Error No Forzado': '#ef4444', 'Córner': '#a855f7', 'Lateral': '#06b6d4', 'Tiro Libre': '#f472b6', 'Penal / Sexta Falta': '#ffffff', '5v4 / 4v3': '#0a7fec', '4v5 / 3v4': '#b6df03', 'No Especificado': '#4b5563' 
   };
 
-  return (
-    <div style={{ animation: 'fadeIn 0.3s' }}>
-      <style>{`
-        .mci-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin-top: 8px; display: flex; }
-        .bento-card { overflow: visible !important; }
-        .table-wrapper { overflow-x: auto; overflow-y: visible; padding-bottom: 20px; -webkit-overflow-scrolling: touch; }
-        .table-wrapper::-webkit-scrollbar { height: 6px; }
-        .table-wrapper::-webkit-scrollbar-track { background: transparent; }
-        .table-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-        .table-wrapper::-webkit-scrollbar-thumb:hover { background: var(--accent); }
-        .pill-filtro { padding: 6px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: #000; color: var(--text-dim); transition: 0.2s; }
-        .pill-filtro.active { border-color: var(--accent); color: var(--accent); background: rgba(0,255,136,0.1); }
-      `}</style>
-
-      {/* HEADER PRINCIPAL CON BOTON VOLVER Y TOGGLE VISTA */}
-      <div style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', gap: '15px' }}>
-        <button onClick={cerrarPartido} style={{ padding: '8px 15px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: '4px', cursor: 'pointer', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flex: esMovil ? '1 1 100%' : 'none', justifyContent: 'center' }}><Icono nombre="volver" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />VOLVER</button>
-        
-        <div style={{ display: 'flex', background: 'var(--panel)', padding: '4px', borderRadius: '6px', border: '1px solid var(--border)', width: esMovil ? '100%' : 'auto' }}>
-            <button onClick={() => setVistaActiva('express')} style={{ flex: 1, padding: '8px 20px', borderRadius: '4px', border: 'none', background: vistaActiva === 'express' ? 'var(--accent)' : 'transparent', color: vistaActiva === 'express' ? '#000' : 'var(--text-dim)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', transition: '0.2s' }}>
-                VISTA EXPRESS
-            </button>
-            <button onClick={() => setVistaActiva('avanzada')} style={{ flex: 1, padding: '8px 20px', borderRadius: '4px', border: 'none', background: vistaActiva === 'avanzada' ? 'var(--accent)' : 'transparent', color: vistaActiva === 'avanzada' ? '#000' : 'var(--text-dim)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', transition: '0.2s' }}>
-                VISTA AVANZADA
-            </button>
-        </div>
-      </div>
-
-      {partidoSeleccionado && analitica && vistaActiva === 'express' && (
-        <div style={{ animation: 'fadeIn 0.3s', maxWidth: '800px', margin: '0 auto' }}>
-            {/* MARCADOR ESTILO TV / FIFA */}
-            <div className="bento-card" style={{ padding: '30px 20px', textAlign: 'center', marginBottom: '20px' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase' }}>
-                    {partidoSeleccionado.competicion} - {partidoSeleccionado.categoria}
-                </div>
-                
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px' }}>
-                    {/* EQUIPO LOCAL */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
-                        {partidoSeleccionado.escudo_propio ? 
-                            <img src={partidoSeleccionado.escudo_propio} alt="Local" style={{ height: '80px', objectFit: 'contain' }} /> : 
-                            <div style={{...escudoFallback, width: '80px', height: '80px', fontSize: '1.5rem'}}>MI</div>}
-                        <div style={{ fontSize: esMovil ? '1rem' : '1.2rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1.1 }}>
-                            {partidoSeleccionado.nombre_propio || miClubGlobal}
-                        </div>
-                    </div>
-
-                    {/* SCORE */}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <div style={{ fontSize: esMovil ? '3.5rem' : '5rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1, textShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
-                            {analitica.marcadorReal.propio} <span style={{ color: 'var(--text-dim)', margin: '0 10px', fontSize: '0.8em' }}>-</span> {analitica.marcadorReal.rival}
-                        </div>
-                        <div style={{ background: 'var(--panel)', color: 'var(--text-dim)', padding: '4px 10px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, marginTop: '10px' }}>FINAL</div>
-                    </div>
-
-                    {/* EQUIPO RIVAL */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
-                        {partidoSeleccionado.escudo_rival ? 
-                            <img src={partidoSeleccionado.escudo_rival} alt="Rival" style={{ height: '80px', objectFit: 'contain' }} /> : 
-                            <div style={{...escudoFallback, borderColor: '#ef4444', color: '#ef4444', width: '80px', height: '80px', fontSize: '1.5rem'}}>{partidoSeleccionado.rival?.substring(0,2).toUpperCase() || 'R'}</div>}
-                        <div style={{ fontSize: esMovil ? '1rem' : '1.2rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1.1 }}>
-                            {partidoSeleccionado.rival?.toUpperCase() || 'RIVAL'}
-                        </div>
-                    </div>
-                </div>
-
-                {/* GOLES Y TARJETAS */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '30px', borderTop: '1px solid var(--border)', paddingTop: '15px' }}>
-                    <div style={{ flex: 1, textAlign: 'left', color: 'var(--text-dim)', fontSize: '0.8rem', lineHeight: '1.8' }}>
-                        {incidencias.propio.map((x, i) => <div key={i}><IconoIncidencia tipo={x.tipo} style={{ marginRight: 6 }} />{x.texto}</div>)}
-                    </div>
-                    <div style={{ flex: 1, textAlign: 'right', color: 'var(--text-dim)', fontSize: '0.8rem', lineHeight: '1.8' }}>
-                        {incidencias.rival.map((x, i) => <div key={i}>{x.texto} <IconoIncidencia tipo={x.tipo} /></div>)}
-                    </div>
-                </div>
-            </div>
-
-            {/* ESTADÍSTICAS BÁSICAS (BARRAS) */}
-            <div className="bento-card" style={{ padding: '30px 20px' }}>
-                <div style={{ textAlign: 'center', color: 'var(--text)', fontWeight: 900, marginBottom: '25px', fontSize: '1.1rem', letterSpacing: '1px' }}>RESUMEN DEL PARTIDO</div>
-                
-                <StatBar label="POSESIÓN" valPropio={analitica.stats.propio.totalAcciones} valRival={analitica.stats.rival.totalAcciones} />
-                <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
-                
-                <StatBar label="REMATES TOTALES" valPropio={analitica.stats.propio.remates} valRival={analitica.stats.rival.remates} />
-                <StatBar label="REMATES AL ARCO" valPropio={analitica.stats.propio.goles + analitica.stats.propio.atajados} valRival={analitica.stats.rival.goles + analitica.stats.rival.atajados} />
-                <StatBar label="REMATES DESVIADOS / BLOQ." valPropio={analitica.stats.propio.desviados + analitica.stats.propio.rebatidos} valRival={analitica.stats.rival.desviados + analitica.stats.rival.rebatidos} />
-                <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
-                
-                <StatBar label="CÓRNERS" valPropio={analitica.abp.corners.favor} valRival={analitica.abp.corners.contra} />
-                <StatBar label="RECUPERACIONES" valPropio={analitica.stats.propio.rec} valRival={0} colorRival="var(--border)" />
-                <StatBar label="PÉRDIDAS" valPropio={analitica.stats.propio.perdidas} valRival={analitica.stats.rival.perdidas} />
-                <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
-                
-                <StatBar label="FALTAS COMETIDAS" valPropio={analitica.stats.propio.faltas} valRival={analitica.stats.rival.faltas} colorPropio="#f59e0b" colorRival="#f59e0b" />
-                <StatBar label="TARJETAS AMARILLAS" valPropio={analitica.stats.propio.amarillas} valRival={analitica.stats.rival.amarillas} colorPropio="#fbbf24" colorRival="#fbbf24" />
-                <StatBar label="TARJETAS ROJAS" valPropio={analitica.stats.propio.rojas} valRival={analitica.stats.rival.rojas} colorPropio="#ef4444" colorRival="#ef4444" />
-            </div>
-
-            {/* MOMENTUM DEL PARTIDO AQUÍ */}
-            <GraficoMomentumPartido eventos={eventosPartido} />
-
-            {/* JUGADORES DESTACADOS (TARJETAS) */}
-            <div style={{ display: 'flex', gap: '20px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '20px' }}>
-                {topJugadoresExpress.mvp && (
-                    <TopCard titulo={topJugadoresExpress.mvp.diferenciaGol < 0 ? topJugadoresExpress.mvp.etiqueta : "MVP"} nombre={topJugadoresExpress.mvp.nombre} valor={Number(topJugadoresExpress.mvp.impacto).toFixed(1)} subtexto="RATING" foto_url={topJugadoresExpress.mvp.foto_url} />
-                )}
-                {topJugadoresExpress.goleador && (
-                    <TopCard titulo="GOLEADOR" nombre={topJugadoresExpress.goleador.nombre} valor={topJugadoresExpress.goleador.goles} subtexto="GOLES" foto_url={topJugadoresExpress.goleador.foto_url} />
-                )}
-                {topJugadoresExpress.asistidor && (
-                    <TopCard titulo="ASISTIDOR" nombre={topJugadoresExpress.asistidor.nombre} valor={topJugadoresExpress.asistidor.asistencias} subtexto="ASISTENCIAS" foto_url={topJugadoresExpress.asistidor.foto_url} />
-                )}
-            </div>
-
-            {/* PLACAS PARA REDES */}
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '20px' }}>
-                <button onClick={() => setMostrarInforme(true)} className="btn-action">
-                    <Icono nombre="descargar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />INFORME PDF
-                </button>
-                <button onClick={() => setMostrarReporte(true)} className="btn-action">
-                    <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA DEL PARTIDO
-                </button>
-                {datosPlaca?.figura && (
-                    <button onClick={() => setPlacaFigura(true)} className="btn-secondary">
-                        <Icono nombre="estrella" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA DE LA FIGURA
-                    </button>
-                )}
-            </div>
-            <ModalPlaca abierto={placaFigura} onCerrar={() => setPlacaFigura(false)}
-                nombreArchivo={`figura-${datosPlaca?.figura?.nombre || 'partido'}`}>
-                {(formato) => <PlacaFigura datos={datosPlaca} formato={formato} />}
-            </ModalPlaca>
-        </div>
-      )}
-
-      {partidoSeleccionado && analitica && vistaActiva === 'avanzada' && (
-        <div id="printable-area" style={{ display: 'flex', flexDirection: 'column', gap: '20px', animation: 'fadeIn 0.3s' }}>
+  const avanzadaBloque = partidoSeleccionado && analitica && vistaActiva === 'avanzada' ? (
+        <div id="printable-area" className={enPrueba ? 'rpm-leg' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: enPrueba ? '16px' : '20px', animation: 'fadeIn 0.3s' }}>
+{!enPrueba && <>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-10px' }}><InterruptorExpl on={explicar} cambiar={cambiarExplicar} /></div>
           
           {/* BARRA DE FILTROS AVANZADOS */}
           <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', background: 'var(--panel)', padding: '15px', borderRadius: '6px', border: '1px solid var(--border)' }}>
@@ -1526,6 +1419,7 @@ const COLORS_ORIGEN = {
                 <span className="stat-label" style={{ color: 'var(--accent)' }}>INDICE DE CONTROL <InfoBox texto="Fórmula: 40% Dominio xG + 30% Dominio Territorial + 30% Duelos Ganados." /></span>
                 <span style={{ fontWeight: 900, color: 'var(--text)', fontSize: esMovil ? '0.8rem' : '1rem' }}>{analitica.matchControl}% NOSOTROS</span>
               </div>
+              <Expl on={explicar} style={{ marginTop: '6px' }}>Quién manejó el partido: mezcla el peligro creado (xG, vale 40%), el tiempo jugado en campo rival (30%) y los duelos ganados (30%). Más de 50% = el partido fue más nuestro.</Expl>
               <div className="mci-bar">
                 <div style={{ width: `${analitica.matchControl}%`, background: 'var(--accent)', transition: '1s' }}></div>
                 <div style={{ width: `${100 - analitica.matchControl}%`, background: '#ef4444', transition: '1s' }}></div>
@@ -1533,12 +1427,15 @@ const COLORS_ORIGEN = {
             </div>
           </div>
           
+          </>}
           {/* MOMENTUM DEL PARTIDO TAMBIÉN ACÁ EN AVANZADA */}
           <GraficoMomentumPartido eventos={eventosPartido} />
 
+          {!enPrueba && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '20px' }}>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">CALIDAD DE POSESIÓN <InfoBox texto="Mide la eficacia de los ataques." /></div>
+              <Expl on={explicar} style={{ textAlign: 'center', marginTop: '6px' }}>De cada 100 ataques nuestros, en cuántos hicimos gol (primer número) y en cuántos rematamos (segundo). Un ataque termina con un remate o cuando perdemos la pelota.</Expl>
                 <div className="stat-value" style={{ color: analitica.goalRate > 5 ? '#00ff88' : 'var(--text)' }}>
                   {analitica.goalRate}% <span style={{ fontSize: '1rem', color: 'var(--accent)' }}>| {analitica.shotRate}%</span>
                 </div>
@@ -1546,15 +1443,18 @@ const COLORS_ORIGEN = {
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">DOMINIO TERRITORIAL <InfoBox texto="Porcentaje de las acciones en campo rival." /></div>
+              <Expl on={explicar} style={{ textAlign: 'center', marginTop: '6px' }}>Qué parte de nuestras acciones fueron en campo rival. Más de 50% = jugamos más cerca del arco de ellos.</Expl>
                 <div className="stat-value" style={{ color: analitica.territoryPct > 50 ? '#0ea5e9' : 'var(--text-dim)' }}>{analitica.territoryPct}%</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '5px' }}>Acciones en campo rival</div>
              </div>
              <div className="bento-card" style={{ textAlign: 'center', padding: '20px' }}>
                 <div className="stat-label">INDICE DE CAOS <InfoBox texto="Mide qué tan roto estuvo el partido." /></div>
+              <Expl on={explicar} style={{ textAlign: 'center', marginTop: '6px' }}>Pérdidas, duelos y contragolpes por cada ataque. Más de 1,5 = partido de ida y vuelta, "roto"; menos = partido ordenado.</Expl>
                 <div className="stat-value" style={{ color: analitica.chaosIndex > 1.5 ? '#f97316' : '#10b981' }}>{analitica.chaosIndex}</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '5px' }}>Índice de descontrol táctico</div>
              </div>
           </div>
+          )}
 
           {reporteWellness && wellness.length > 0 && (
             <div className="bento-card" style={{ borderTop: '3px solid #10b981' }}>
@@ -1608,12 +1508,13 @@ const COLORS_ORIGEN = {
               <div className="stat-label" style={{ marginBottom: '5px', color: '#f59e0b', display: 'flex', alignItems: 'center' }}>
                 ADN DE GOLES <InfoBox texto="El contexto táctico desde el cual marcamos." />
               </div>
+              <Expl on={explicar}>De qué tipo de jugada salió cada uno de nuestros goles (ataque posicional, contraataque, pelota parada…).</Expl>
               <div style={{ flex: 1, minHeight: '220px', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
                 {analitica.dataOrigenGol && analitica.dataOrigenGol.length > 0 ? (
                   <>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={analitica.dataOrigenGol} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={5} dataKey="value">
+                        <Pie data={analitica.dataOrigenGol} cx="50%" cy="50%" innerRadius="62%" outerRadius="84%" paddingAngle={5} dataKey="value">
                           {analitica.dataOrigenGol.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS_ORIGEN[entry.name] || '#8884d8'} />
                           ))}
@@ -1635,12 +1536,13 @@ const COLORS_ORIGEN = {
               <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444', display: 'flex', alignItems: 'center' }}>
                 ADN DE GOLES RIVALES <InfoBox texto="El contexto táctico desde el cual nos marcaron." />
               </div>
+              <Expl on={explicar}>De qué tipo de jugada salieron los goles que nos hicieron.</Expl>
               <div style={{ flex: 1, minHeight: '220px', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
                 {analitica.dataOrigenGolRival && analitica.dataOrigenGolRival.length > 0 ? (
                   <>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={analitica.dataOrigenGolRival} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={5} dataKey="value">
+                        <Pie data={analitica.dataOrigenGolRival} cx="50%" cy="50%" innerRadius="62%" outerRadius="84%" paddingAngle={5} dataKey="value">
                           {analitica.dataOrigenGolRival.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS_ORIGEN[entry.name] || '#8884d8'} />
                           ))}
@@ -1663,6 +1565,7 @@ const COLORS_ORIGEN = {
                 se reparten parejo de a 5 (con 11 quedaba una sola abajo). */}
             <div className="bento-card" style={{ borderTop: '3px solid #3b82f6' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#3b82f6' }}>REMATES: CARA A CARA</div>
+              <Expl on={explicar}>Nosotros (verde) contra el rival (rojo). xG = goles esperados: cuántos goles valían las chances según desde dónde se remató.</Expl>
               <div style={kpiFila}><span>REMATES TOTALES</span><strong><span style={{color: 'var(--accent)'}}>{analitica.stats.propio.remates}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.remates}</span></strong></div>
               <div style={kpiFila}><span>REMATES AL ARCO</span><strong><span style={{color: 'var(--accent)'}}>{analitica.stats.propio.goles + analitica.stats.propio.atajados}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.goles + analitica.stats.rival.atajados}</span></strong></div>
               <div style={kpiFila}><span>xG TOTAL</span><strong><span style={{color: '#c084fc'}}>{analitica.xgPropio.toFixed(2)}</span> - <span style={{color: '#ef4444'}}>{analitica.xgRival.toFixed(2)}</span></strong></div>
@@ -1673,6 +1576,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #f59e0b' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#f59e0b' }}>MODIFICADORES TÁCTICOS (REMATES)</div>
+              <Expl on={explicar}>Cuántos de nuestros remates fueron en cada situación especial. Al 2do palo y mano a mano valen mucho más; de espaldas o bajo presión, menos.</Expl>
               <div style={kpiFila}><span>AL 2DO PALO</span><strong>{analitica.modificadoresRemate['2do Palo']}</strong></div>
               <div style={kpiFila}><span>MANO A MANO</span><strong>{analitica.modificadoresRemate['Mano a Mano']}</strong></div>
               <div style={kpiFila}><span>DE PUNTEO</span><strong>{analitica.modificadoresRemate['Punteo']}</strong></div>
@@ -1682,6 +1586,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #00ff88' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#00ff88' }}>EFICIENCIA OFENSIVA</div>
+              <Expl on={explicar}>xG por remate = calidad promedio de cada tiro (más de 0,15 es bueno). Goles vs xG: positivo = definimos mejor de lo esperado. Duelos ofensivos = mano a mano atacando, ganados sobre jugados.</Expl>
               <div style={kpiFila}><span>xG / REMATE</span><strong style={{color: analitica.xgPorRemate > 0.15 ? '#00ff88' : '#fff'}}>{analitica.xgPorRemate}</strong></div>
               <div style={kpiFila}><span>GOLES vs xG</span><strong style={{color: analitica.golesVsXg > 0 ? '#00ff88' : '#ef4444'}}>{analitica.golesVsXg > 0 ? '+' : ''}{analitica.golesVsXg}</strong></div>
               <div style={kpiFila}><span>EFECTIVIDAD DE  TIRO</span><strong>{analitica.eficaciaTiro}%</strong></div>
@@ -1707,6 +1612,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #ef4444' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444' }}>EFICIENCIA DEFENSIVA</div>
+              <Expl on={explicar}>Duelos defensivos = mano a mano defendiendo. Recuperaciones altas = robos en campo rival. Pérdidas peligrosas = pelotas perdidas cerca de nuestro arco. Abajo, dónde perdimos la pelota: Z1 (salida) es lo más grave.</Expl>
               <div style={kpiFila}>
                 <span>DUELOS DEF. GANADOS</span>
                 <strong>
@@ -1738,6 +1644,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #fbbf24' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#fbbf24' }}>DISCIPLINA Y SANCIONES</div>
+              <Expl on={explicar}>Nosotros contra el rival. Desde la 6ª falta de un tiempo, cada falta es un doble penal para el otro equipo.</Expl>
               <div style={kpiFila}><span>FALTAS COMETIDAS</span><strong><span style={{color: '#f59e0b'}}>{analitica.stats.propio.faltas}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.faltas}</span></strong></div>
               <div style={kpiFila}><span>AMARILLAS</span><strong><span style={{color: '#fbbf24'}}>{analitica.stats.propio.amarillas}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.amarillas}</span></strong></div>
               <div style={kpiFila}><span>ROJAS</span><strong><span style={{color: '#ef4444'}}>{analitica.stats.propio.rojas}</span> - <span style={{color: '#ef4444'}}>{analitica.stats.rival.rojas}</span></strong></div>
@@ -1745,6 +1652,7 @@ const COLORS_ORIGEN = {
             
             <div className="bento-card" style={{ borderTop: '3px solid #06b6d4' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#06b6d4' }}>EFECTIVIDAD ABP</div>
+              <Expl on={explicar}>ABP = pelota parada. Cuántos córners y laterales a favor terminaron en remate, y los goles de tiro libre sobre los tiros libres pateados.</Expl>
               <div style={kpiFila}>
                 <span>CÓRNERS (TIRO GENERADO)</span>
                 <strong>
@@ -1768,6 +1676,7 @@ const COLORS_ORIGEN = {
             
             <div className="bento-card" style={{ borderTop: '3px solid #c084fc' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#c084fc' }}>PERFIL DE REMATE</div>
+              <Expl on={explicar}>Desde dónde rematamos: por el centro o por las bandas, de cerca o de lejos. Los del centro y de cerca valen más.</Expl>
               <div style={{ display: 'flex', gap: '5px', justifyContent: 'space-between', textAlign: 'center', marginBottom: '15px' }}>
                  <div style={{...zonePill, background: 'rgba(192, 132, 252, 0.1)'}}>CENTRO<br/><strong style={{color:'#c084fc', fontSize:'1rem'}}>{analitica.perfilRemate.centro}</strong></div>
                  <div style={{...zonePill, background: 'rgba(255,255,255,0.05)'}}>BANDA<br/><strong style={{color:'var(--text)', fontSize:'1rem'}}>{analitica.perfilRemate.banda}</strong></div>
@@ -1780,6 +1689,7 @@ const COLORS_ORIGEN = {
 
             <div className="bento-card" style={{ borderTop: '3px solid #ef4444' }}>
               <div className="stat-label" style={{ marginBottom: '5px', color: '#ef4444' }}>PRECISIÓN DE DISTRIBUCIÓN</div>
+              <Expl on={explicar}>Pases que no llegaron y ocasiones claras que no terminaron en remate. Abajo, en qué franja erramos los pases (Z1 = salida, la más peligrosa).</Expl>
               <div style={kpiFila}><span>PASES INCOMPLETOS</span><strong>{analitica.stats.propio.pasesIncompletos}</strong></div>
               <div style={kpiFila}><span>OCASIONES FALLADAS</span><strong>{analitica.stats.propio.ocasionesFalladas}</strong></div>
               <div style={{ display: 'flex', gap: '5px', justifyContent: 'space-between', textAlign: 'center', marginTop: '15px' }}>
@@ -1794,7 +1704,13 @@ const COLORS_ORIGEN = {
 
           <div className="bento-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
-              <div className="stat-label" style={{ display: 'flex', alignItems: 'center' }}>MAPEO TÁCTICO <InfoBox texto="Visualización espacial de las acciones del equipo en este partido." /></div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="stat-label" style={{ display: 'flex', alignItems: 'center' }}>MAPEO TÁCTICO <InfoBox texto="Visualización espacial de las acciones del equipo en este partido." /></div>
+                <button onClick={() => setVerCanchas(true)} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.75rem', minHeight: 0 }}>
+                  <Icono nombre="pantallaCompleta" size="1.1em" style={{ marginRight: 6 }} />VER TODAS LAS CANCHAS
+                </button>
+              </div>
+              <Expl on={explicar} style={{ flexBasis: '100%', order: 9 }}>Dónde pasó cada acción. Nosotros atacamos hacia la derecha. Puntos = cada acción; Calor = dónde se juntaron; Zonas = cuántas en cada sector; Tiros = cada remate con su xG; Transic. = de recuperar a rematar; ABP = pelota parada por zona. "Ver todas las canchas" abre una cancha por acción.</Expl>
               
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: esMovil ? '100%' : 'auto' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)', flex: esMovil ? '1 1 100%' : 'auto' }}>
@@ -1864,14 +1780,12 @@ const COLORS_ORIGEN = {
                   const esGol = ev.accion === 'Remate - Gol' || ev.accion === 'Gol';
                   const esAtajado = ev.accion === 'Remate - Atajado';
                   
-                  const distToGoalX = Math.min(xNorm, 100 - xNorm);
-                  const dx = distToGoalX * 0.4;
-                  const dy = Math.abs(50 - yNorm) * 0.2;
-                  const dist = Math.sqrt(dx*dx + dy*dy);
+                  // El tamaño sigue al xG del remate (el mismo modelo que el total).
+                  const xgTiro = calcularXGEvento(ev);
                   let size = 10;
-                  if (dist < 5) size = 22;
-                  else if (dist < 10) size = 16;
-                  else if (dist < 15) size = 12;
+                  if (xgTiro >= 0.4) size = 22;
+                  else if (xgTiro >= 0.15) size = 16;
+                  else if (xgTiro >= 0.06) size = 12;
                   
                   return (
                     <div 
@@ -1934,6 +1848,7 @@ const COLORS_ORIGEN = {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             
+            <Expl on={explicar} style={{ marginBottom: '-10px' }}>Jugadores: el rating va de 1 a 10 (6 es un partido normal). +/- = goles a favor menos en contra con él en cancha. Rem (G) = remates (goles). Pases clave = pases que dejaron a alguien en posición de remate. xG buildup = peligro que ayudó a construir con sus pases. Duelos = ganados / jugados; "ind." = sin pelota. Rec = recuperaciones; Perd = pérdidas. Faltas = cometidas / recibidas.</Expl>
             <TablaResponsive
               filas={analitica.ranking.filter(j => j.rol !== 'ARQUERO')}
               columnas={COLS_RES_CAMPO}
@@ -2054,6 +1969,7 @@ const COLORS_ORIGEN = {
               <div className="bento-card" style={{ borderTop: '2px solid #3b82f6' }}>
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
                    <div className="stat-label" style={{ color: '#3b82f6' }}>RENDIMIENTO: ARQUEROS</div>
+              <Expl on={explicar}>Goles recibidos, atajadas y su porcentaje sobre los tiros al arco. Inicio xG = peligro que generó con saques y pases.</Expl>
                    {esMovil && <span style={{fontSize: '0.65rem', color: 'var(--text-dim)'}}><Icono nombre="avanzar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Deslizá la tabla</span>}
                 </div>
                 <div className="table-wrapper custom-scroll">
@@ -2140,6 +2056,7 @@ const COLORS_ORIGEN = {
                 RENDIMIENTO POR QUINTETOS 
                 <InfoBox texto="Rendimiento del equipo al jugar con estas combinaciones específicas de 5 jugadores en este partido." />
               </div>
+              <Expl on={explicar} style={{ flexBasis: '100%', order: 9 }}>Cómo le fue al equipo con cada combinación de 5 jugadores en cancha. El rating del quinteto parte de 6 y sube o baja según goles, remates y contragolpes, en proporción a los minutos que estuvo junto. Goles, remates, rec-perd y faltas: a favor - en contra.</Expl>
               {esMovil && <span style={{fontSize: '0.65rem', color: 'var(--text-dim)'}}><Icono nombre="avanzar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Deslizá la tabla</span>}
             </div>
             <div className="table-wrapper custom-scroll" style={{ overflowX: 'auto' }}>
@@ -2237,6 +2154,7 @@ const COLORS_ORIGEN = {
           <div className="bento-card">
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
                <div className="stat-label" style={{ color: 'var(--accent)' }}>DETALLE DE REMATES</div>
+              <Expl on={explicar}>Cada remate del partido con la distancia al arco y su xG (de 0 a 1: la chance de que fuera gol).</Expl>
                {esMovil && <span style={{fontSize: '0.65rem', color: 'var(--text-dim)'}}><Icono nombre="avanzar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Deslizá la tabla</span>}
             </div>
             <div className="table-wrapper custom-scroll">
@@ -2393,6 +2311,163 @@ const COLORS_ORIGEN = {
           </div>
 
         </div>
+  ) : null;
+
+  return (
+    <div style={{ animation: 'fadeIn 0.3s' }}>
+      <style>{`
+        .mci-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin-top: 8px; display: flex; }
+        .bento-card { overflow: visible !important; }
+        .table-wrapper { overflow-x: auto; overflow-y: visible; padding-bottom: 20px; -webkit-overflow-scrolling: touch; }
+        .table-wrapper::-webkit-scrollbar { height: 6px; }
+        .table-wrapper::-webkit-scrollbar-track { background: transparent; }
+        .table-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        .table-wrapper::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+        .pill-filtro { padding: 6px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: #000; color: var(--text-dim); transition: 0.2s; }
+        .pill-filtro.active { border-color: var(--accent); color: var(--accent); background: rgba(0,255,136,0.1); }
+      `}</style>
+
+      {enPrueba && <ResumenModerno v={vModerna} avanzadaAbajo={avanzadaBloque} />}
+      {!enPrueba && <>
+      {/* HEADER PRINCIPAL CON BOTON VOLVER Y TOGGLE VISTA */}
+      <div style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', gap: '15px' }}>
+        <button onClick={cerrarPartido} style={{ padding: '8px 15px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: '4px', cursor: 'pointer', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', flex: esMovil ? '1 1 100%' : 'none', justifyContent: 'center' }}><Icono nombre="volver" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />VOLVER</button>
+        
+        <div style={{ display: 'flex', background: 'var(--panel)', padding: '4px', borderRadius: '6px', border: '1px solid var(--border)', width: esMovil ? '100%' : 'auto' }}>
+            <button onClick={() => setVistaActiva('express')} style={{ flex: 1, padding: '8px 20px', borderRadius: '4px', border: 'none', background: vistaActiva === 'express' ? 'var(--accent)' : 'transparent', color: vistaActiva === 'express' ? '#000' : 'var(--text-dim)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', transition: '0.2s' }}>
+                VISTA EXPRESS
+            </button>
+            <button onClick={() => setVistaActiva('avanzada')} style={{ flex: 1, padding: '8px 20px', borderRadius: '4px', border: 'none', background: vistaActiva === 'avanzada' ? 'var(--accent)' : 'transparent', color: vistaActiva === 'avanzada' ? '#000' : 'var(--text-dim)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', transition: '0.2s' }}>
+                VISTA AVANZADA
+            </button>
+        </div>
+      </div>
+
+      {partidoSeleccionado && analitica && vistaActiva === 'express' && (
+        <div style={{ animation: 'fadeIn 0.3s', maxWidth: '800px', margin: '0 auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}><InterruptorExpl on={explicar} cambiar={cambiarExplicar} /></div>
+            {/* MARCADOR ESTILO TV / FIFA */}
+            <div className="bento-card" style={{ padding: '30px 20px', textAlign: 'center', marginBottom: '20px' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    {partidoSeleccionado.competicion} - {partidoSeleccionado.categoria}
+                </div>
+                
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px' }}>
+                    {/* EQUIPO LOCAL */}
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
+                        {partidoSeleccionado.escudo_propio ? 
+                            <img src={partidoSeleccionado.escudo_propio} alt="Local" style={{ height: '80px', objectFit: 'contain' }} /> : 
+                            <div style={{...escudoFallback, width: '80px', height: '80px', fontSize: '1.5rem'}}>MI</div>}
+                        <div style={{ fontSize: esMovil ? '1rem' : '1.2rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1.1 }}>
+                            {partidoSeleccionado.nombre_propio || miClubGlobal}
+                        </div>
+                    </div>
+
+                    {/* SCORE */}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <div style={{ fontSize: esMovil ? '3.5rem' : '5rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1, textShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
+                            {analitica.marcadorReal.propio} <span style={{ color: 'var(--text-dim)', margin: '0 10px', fontSize: '0.8em' }}>-</span> {analitica.marcadorReal.rival}
+                        </div>
+                        <div style={{ background: 'var(--panel)', color: 'var(--text-dim)', padding: '4px 10px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, marginTop: '10px' }}>FINAL</div>
+                    </div>
+
+                    {/* EQUIPO RIVAL */}
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
+                        {partidoSeleccionado.escudo_rival ? 
+                            <img src={partidoSeleccionado.escudo_rival} alt="Rival" style={{ height: '80px', objectFit: 'contain' }} /> : 
+                            <div style={{...escudoFallback, borderColor: '#ef4444', color: '#ef4444', width: '80px', height: '80px', fontSize: '1.5rem'}}>{partidoSeleccionado.rival?.substring(0,2).toUpperCase() || 'R'}</div>}
+                        <div style={{ fontSize: esMovil ? '1rem' : '1.2rem', fontWeight: 900, color: 'var(--text)', lineHeight: 1.1 }}>
+                            {partidoSeleccionado.rival?.toUpperCase() || 'RIVAL'}
+                        </div>
+                    </div>
+                </div>
+
+                {/* GOLES Y TARJETAS */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '30px', borderTop: '1px solid var(--border)', paddingTop: '15px' }}>
+                    <div style={{ flex: 1, textAlign: 'left', color: 'var(--text-dim)', fontSize: '0.8rem', lineHeight: '1.8' }}>
+                        {incidencias.propio.map((x, i) => <div key={i}><IconoIncidencia tipo={x.tipo} style={{ marginRight: 6 }} />{x.texto}</div>)}
+                    </div>
+                    <div style={{ flex: 1, textAlign: 'right', color: 'var(--text-dim)', fontSize: '0.8rem', lineHeight: '1.8' }}>
+                        {incidencias.rival.map((x, i) => <div key={i}>{x.texto} <IconoIncidencia tipo={x.tipo} /></div>)}
+                    </div>
+                </div>
+            </div>
+
+            {/* ESTADÍSTICAS BÁSICAS (BARRAS) */}
+            <div className="bento-card" style={{ padding: '30px 20px' }}>
+                <div style={{ textAlign: 'center', color: 'var(--text)', fontWeight: 900, marginBottom: '25px', fontSize: '1.1rem', letterSpacing: '1px' }}>RESUMEN DEL PARTIDO</div>
+                
+                <Expl on={explicar} style={{ textAlign: 'center', marginTop: '-15px', marginBottom: '20px' }}>Verde = nosotros, rojo = el rival. "Posesión" acá es el volumen de acciones cargadas de cada equipo: quién tuvo más la pelota y más intervenciones. Al arco = goles + atajados.</Expl>
+                <StatBar label="POSESIÓN" valPropio={analitica.stats.propio.totalAcciones} valRival={analitica.stats.rival.totalAcciones} />
+                <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
+                
+                <StatBar label="REMATES TOTALES" valPropio={analitica.stats.propio.remates} valRival={analitica.stats.rival.remates} />
+                <StatBar label="REMATES AL ARCO" valPropio={analitica.stats.propio.goles + analitica.stats.propio.atajados} valRival={analitica.stats.rival.goles + analitica.stats.rival.atajados} />
+                <StatBar label="REMATES DESVIADOS / BLOQ." valPropio={analitica.stats.propio.desviados + analitica.stats.propio.rebatidos} valRival={analitica.stats.rival.desviados + analitica.stats.rival.rebatidos} />
+                <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
+                
+                <StatBar label="CÓRNERS" valPropio={analitica.abp.corners.favor} valRival={analitica.abp.corners.contra} />
+                <StatBar label="RECUPERACIONES" valPropio={analitica.stats.propio.rec} valRival={0} colorRival="var(--border)" />
+                <StatBar label="PÉRDIDAS" valPropio={analitica.stats.propio.perdidas} valRival={analitica.stats.rival.perdidas} />
+                <div style={{ margin: '25px 0', borderBottom: '1px solid var(--border)' }}></div>
+                
+                <StatBar label="FALTAS COMETIDAS" valPropio={analitica.stats.propio.faltas} valRival={analitica.stats.rival.faltas} colorPropio="#f59e0b" colorRival="#f59e0b" />
+                <StatBar label="TARJETAS AMARILLAS" valPropio={analitica.stats.propio.amarillas} valRival={analitica.stats.rival.amarillas} colorPropio="#fbbf24" colorRival="#fbbf24" />
+                <StatBar label="TARJETAS ROJAS" valPropio={analitica.stats.propio.rojas} valRival={analitica.stats.rival.rojas} colorPropio="#ef4444" colorRival="#ef4444" />
+            </div>
+
+            {/* MOMENTUM DEL PARTIDO AQUÍ */}
+            <GraficoMomentumPartido eventos={eventosPartido} />
+
+            {/* JUGADORES DESTACADOS (TARJETAS) */}
+            <div style={{ display: 'flex', gap: '20px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '20px' }}>
+                {topJugadoresExpress.mvp && (
+                    <TopCard titulo={topJugadoresExpress.mvp.diferenciaGol < 0 ? topJugadoresExpress.mvp.etiqueta : "MVP"} nombre={topJugadoresExpress.mvp.nombre} valor={Number(topJugadoresExpress.mvp.impacto).toFixed(1)} subtexto="RATING" foto_url={topJugadoresExpress.mvp.foto_url} />
+                )}
+                {topJugadoresExpress.goleador && (
+                    <TopCard titulo="GOLEADOR" nombre={topJugadoresExpress.goleador.nombre} valor={topJugadoresExpress.goleador.goles} subtexto="GOLES" foto_url={topJugadoresExpress.goleador.foto_url} />
+                )}
+                {topJugadoresExpress.asistidor && (
+                    <TopCard titulo="ASISTIDOR" nombre={topJugadoresExpress.asistidor.nombre} valor={topJugadoresExpress.asistidor.asistencias} subtexto="ASISTENCIAS" foto_url={topJugadoresExpress.asistidor.foto_url} />
+                )}
+            </div>
+
+            {/* PLACAS PARA REDES */}
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '20px' }}>
+                <button onClick={() => setMostrarInforme(true)} className="btn-action">
+                    <Icono nombre="descargar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />INFORME PDF
+                </button>
+                <button onClick={() => setMostrarReporte(true)} className="btn-action">
+                    <Icono nombre="imagen" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA DEL PARTIDO
+                </button>
+                {datosPlaca?.figura && (
+                    <button onClick={() => setPlacaFigura(true)} className="btn-secondary">
+                        <Icono nombre="estrella" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />PLACA DE LA FIGURA
+                    </button>
+                )}
+            </div>
+            <ModalPlaca abierto={placaFigura} onCerrar={() => setPlacaFigura(false)}
+                nombreArchivo={`figura-${datosPlaca?.figura?.nombre || 'partido'}`}>
+                {(formato) => <PlacaFigura datos={datosPlaca} formato={formato} />}
+            </ModalPlaca>
+        </div>
+      )}
+
+      </>}
+      {!enPrueba && avanzadaBloque}
+
+      {verCanchas && analitica && partidoSeleccionado && (
+        <CanchasTodas
+          eventos={analitica.evFiltrados}
+          coincideAccion={coincideAccionMapa}
+          nombrePropio={partidoSeleccionado.nombre_propio || miClubGlobal}
+          nombreRival={partidoSeleccionado.rival || 'Rival'}
+          contexto={[`vs ${partidoSeleccionado.rival || 'Rival'}`, partidoSeleccionado.fecha,
+            filtroPeriodo !== 'Todos' && (filtroPeriodo === 'PT' ? 'Primer tiempo' : 'Segundo tiempo'),
+            filtroEstadoPartido !== 'Todos' && `Estando ${filtroEstadoPartido.toLowerCase()}`,
+            filtroAsimetria !== 'Todos' && filtroAsimetria].filter(Boolean).join(' · ')}
+          onCerrar={() => setVerCanchas(false)}
+        />
       )}
 
       {mostrarInforme && analitica && partidoSeleccionado && (

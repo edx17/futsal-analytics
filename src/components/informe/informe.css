@@ -76,7 +76,9 @@ body.inf-abierto { overflow: hidden; }
 /* Tablas */
 .inf-tabla { width: 100%; border-collapse: collapse; margin-top: 6px; }
 .inf-tabla th { padding: 5px 6px; background: #0f172a; color: #fff; font-size: 9.5px; font-weight: 700; text-align: left; letter-spacing: .03em; }
-.inf-tabla td { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.inf-tabla td { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; font-size: inherit; }
+.inf-tabla tr:hover td { background: transparent; }
+.inf-tabla .inf-fila-gol:hover td, .inf-fila-gol td { background: #f0fdf4; }
 .inf-tabla tr { break-inside: avoid; }
 .inf-tabla thead { display: table-header-group; }
 .inf-num { text-align: center; font-weight: 700; white-space: nowrap; }
@@ -123,8 +125,8 @@ body.inf-abierto { overflow: hidden; }
 @page { size: A4; margin: 12mm 10mm; }
 @media print {
   body.inf-imprimiendo > *:not(#informe-pdf) { display: none !important; }
-  html:has(body.inf-imprimiendo) { height: auto !important; overflow: visible !important; }
-  body.inf-imprimiendo { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+  html:has(body.inf-imprimiendo) { height: auto !important; overflow: visible !important; background: #fff !important; color-scheme: light !important; }
+  body.inf-imprimiendo { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; color-scheme: light !important; }
   body.inf-imprimiendo .inf-capa { position: static; overflow: visible; background: #fff; width: 100% !important; margin: 0 !important; }
   body.inf-imprimiendo .inf-doc { width: 100% !important; min-width: 0 !important; }
   body.inf-imprimiendo .inf-barra, body.inf-imprimiendo .inf-ayuda-barra { display: none !important; }
@@ -138,3 +140,19 @@ body.inf-abierto { overflow: hidden; }
 .inf-grilla-canchas > *, .inf-dos > *, .inf-datos > * { min-width: 0; }
 .inf-fig figcaption b { white-space: nowrap; }
 .inf-fig figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Informe de la temporada */
+.inf-temp-club { display: flex; align-items: center; gap: 12px; margin: 16px 0 10px; }
+.inf-temp-club img, .inf-temp-club .inf-escudo { width: 54px; height: 54px; object-fit: contain; flex: 0 0 auto; }
+.inf-temp-club b { display: block; font: 800 22px 'Outfit', sans-serif; text-transform: uppercase; }
+.inf-temp-club span { color: #475569; }
+.inf-temp-balance { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.inf-temp-balance div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border: 1px solid #e2e8f0; border-radius: 10px; text-align: center; }
+.inf-temp-balance b { font: 900 26px 'Outfit', sans-serif; }
+.inf-temp-balance small { font-size: 9.5px; color: #475569; text-transform: uppercase; letter-spacing: .06em; }
+.inf-temp-forma { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px 0 6px; }
+.inf-temp-forma span { width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 9.5px; font-weight: 800; }
+.inf-top { counter-reset: top; }
+.inf-top li { counter-increment: top; }
+.inf-top li span::before { content: counter(top) ". "; color: #64748b; }
+@media (max-width: 640px) { .inf-temp-balance { grid-template-columns: repeat(3, 1fr); } }

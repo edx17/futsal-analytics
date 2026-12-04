@@ -17,6 +17,8 @@ import AltaCartasPlantel from '../components/god/AltaCartasPlantel';
 import GodMisiones from '../components/god/GodMisiones';
 import GodVcoins from '../components/god/GodVcoins';
 import { Icono } from '../iconos';
+import { useVistaEnPrueba } from '../ui/vista';
+import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
 import '../components/quinteto/quinteto.css';
 
 /* CONFIGURADOR GOD (/god)
@@ -38,6 +40,8 @@ export default function God() {
   const misCategorias = useMemo(() => perfil?.categorias_asignadas || [], [perfil?.categorias_asignadas]);
 
   const [params, setParams] = useSearchParams();
+  // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
+  const enPrueba = useVistaEnPrueba();
   const seccion = seccionInicial(rol, params.get('s'));
   const ir = (id) => setParams(id === 'probar' ? {} : { s: id }, { replace: true });
   const altas = altasPara(rol);
@@ -70,8 +74,12 @@ export default function God() {
 
   const grupos = menuPorGrupo(rol);
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', padding: '0 0 80px', animation: 'fadeIn 0.3s' }}>
-      <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 18 }}>
+    <div className={enPrueba ? 'rpm rpm-leg sis-leg god-mod' : undefined} style={{ maxWidth: 1400, margin: '0 auto', padding: '0 0 80px', animation: 'fadeIn 0.3s' }}>
+      {enPrueba && (
+        <AnalisisModerno rotulo="Juegos" titulo="Configurador GOD"
+          sub={rol === 'superuser' ? 'Todo lo que se administra de los juegos del club, en un solo lugar.' : 'Las cartas de premio, sus fotos y las placas para redes.'} />
+      )}
+      <div style={{ display: enPrueba ? 'none' : 'flex', gap: 14, alignItems: 'center', marginBottom: 18 }}>
         <Icono nombre="rayo" size={34} style={{ color: ORO }} />
         <div>
           <div className="stat-label" style={{ color: ORO, fontSize: '1.2rem' }}>CONFIGURADOR GOD</div>
@@ -87,10 +95,11 @@ export default function God() {
           : { display: 'flex', flexDirection: 'column', gap: 14, position: 'sticky', top: 12 }}>
           {grupos.map((g) => (
             <div key={g.grupo} style={esMovil ? { display: 'contents' } : { display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {!esMovil && <div style={rotulo}>{g.grupo}</div>}
+              {!esMovil && <div className={enPrueba ? 'm-rotulo' : undefined} style={enPrueba ? undefined : rotulo}>{g.grupo}</div>}
               {g.secciones.map((s) => (
                 <button key={s.id} onClick={() => ir(s.id)} aria-current={seccion === s.id ? 'page' : undefined}
-                  style={esMovil ? chip(seccion === s.id) : itemMenu(seccion === s.id)}>
+                  className={enPrueba ? (esMovil ? 'mc-chip' : 'm-item god-item') : undefined}
+                  style={enPrueba ? undefined : esMovil ? chip(seccion === s.id) : itemMenu(seccion === s.id)}>
                   {s.titulo}{s.pronto && <span style={{ marginLeft: 6, fontSize: 9, color: 'var(--text-dim)' }}>PRONTO</span>}
                 </button>
               ))}
@@ -110,7 +119,7 @@ export default function God() {
 
           {seccion === 'alta' && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-              {altas.map((a) => <button key={a.id} onClick={() => setAlta(a.id)} style={chip(alta === a.id)}>{a.titulo}</button>)}
+              {altas.map((a) => <button key={a.id} onClick={() => setAlta(a.id)} className={enPrueba ? 'mc-chip' : undefined} aria-pressed={alta === a.id} style={enPrueba ? undefined : chip(alta === a.id)}>{a.titulo}</button>)}
             </div>
           )}
           {seccion === 'alta' && alta === 'basicas' && (
