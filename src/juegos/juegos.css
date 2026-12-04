@@ -135,9 +135,9 @@
 .jg-countdown { font-family: var(--jg-mono); font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 
 /* ── hoja: BottomSheet en el celular, panel lateral en tablet/PC ─────────── */
-.jg-hoja-fondo { position: fixed; inset: 0; z-index: 950; background: rgba(0, 0, 0, .55); animation: jg-aparece .2s ease; }
+.jg-hoja-fondo { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, .55); animation: jg-aparece .2s ease; }
 .jg-hoja {
-  position: fixed; z-index: 951; background: var(--jg-sup); border: 1px solid var(--jg-borde-fuerte);
+  position: fixed; z-index: 1101; background: var(--jg-sup); border: 1px solid var(--jg-borde-fuerte);
   display: flex; flex-direction: column; box-shadow: 0 -10px 40px rgba(0, 0, 0, .6);
 }
 .jg-hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--jg-borde); }

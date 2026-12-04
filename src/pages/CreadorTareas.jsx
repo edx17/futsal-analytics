@@ -121,6 +121,10 @@ const CSS = `
   position:fixed;top:0;left:var(--vc-barra,0px);right:0;bottom:var(--vc-barra-abajo,0px);z-index:900;
   transition:left .3s cubic-bezier(0.4,0,0.2,1),bottom .3s;
 }
+/* Con la ficha o el texto abiertos, el editor sube por encima de la barra de
+   abajo de la app: si no, la ventana quedaba atrapada debajo y en el celular
+   la barra tapaba el botón Guardar. */
+.ct-root.con-ventana{z-index:10040}
 .ct-header{height:50px;background:var(--s1);border-bottom:2px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 14px;flex-shrink:0;overflow-x:auto}
 .ct-header.edit-mode{border-bottom-color:var(--blue)}
 .ct-workspace{flex:1;display:flex;overflow:hidden}
@@ -227,7 +231,7 @@ const CSS = `
 .ct-mob-toggle{flex:1;padding:8px 4px;background:var(--s2);border:1px solid var(--border);border-radius:6px;font-size:10px;color:var(--muted);cursor:pointer;text-align:center;font-family:'Syne',sans-serif;font-weight:600;transition:all .12s}
 .ct-mob-toggle.on{background:rgba(0,229,255,.08);border-color:var(--accentb);color:var(--accentb)}
 .ct-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
-.ct-modal{background:var(--panel);width:100%;max-width:800px;border:2px solid var(--accent);border-radius:12px;padding:28px;max-height:95vh;overflow-y:auto}
+.ct-modal{background:var(--panel);width:100%;max-width:800px;border:2px solid var(--accent);border-radius:12px;padding:28px;max-height:95vh;max-height:95dvh;overflow-y:auto}
 .ct-modal.blue-border{border-color:var(--blue)}
 .ct-modal h2{margin:0;color:var(--accent);font-size:1.4rem;text-transform:uppercase}
 .ct-modal h2.blue{color:var(--blue)}
@@ -1080,7 +1084,7 @@ const CreadorTareas = () => {
   const vrtLabel = PITCH_VARIANTS[pitchCfg.variant]?.label || ''
 
   return (
-    <div className={moderna ? 'ct-root ct-moderna' : 'ct-root'}>
+    <div className={`${moderna ? 'ct-root ct-moderna' : 'ct-root'}${showModal || textModal ? ' con-ventana' : ''}`}>
 
       {!esMovil && (
         <div className={`ct-header${tareaIdEditando?' edit-mode':''}`}>

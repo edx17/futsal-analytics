@@ -458,6 +458,10 @@
 .tn-modal-fondo { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .tn-modal-fondo.encima { z-index: 1110; }
 .tn-modal { width: 100%; max-height: min(90vh, 900px); display: flex; flex-direction: column; background: var(--s1); border: 1px solid var(--line); border-radius: var(--m-radio); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); color: var(--tx); font-family: var(--m-fuente); }
+/* En el celular, 90vh cuenta también lo que tapa la barra del navegador:
+   el pie con Guardar quedaba afuera. dvh es el alto que se ve de verdad. */
+.tn-modal { max-height: min(90dvh, 900px); }
+@media (max-width: 599px) { .tn-modal-fondo { padding: 12px 12px max(12px, env(safe-area-inset-bottom)); } }
 .tn-modal-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px 20px 0; }
 .tn-modal-cab h2 { margin: 4px 0 0; font: 700 24px var(--m-display); letter-spacing: -.02em; color: var(--tx); }
 .tn-modal-cuerpo { padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
@@ -822,7 +826,9 @@ html[data-ui="moderna"] { --tm-bg: var(--bg); --tm-s1: var(--s1); --tm-s2: var(-
 .ct-moderna .ct-mob-pinput, .ct-moderna .ct-mob-config-select { border-radius: 10px; font-size: 13px; }
 .ct-moderna .ct-mob-anim-btn, .ct-moderna .ct-mob-play-btn { border-radius: 12px; font-size: 13px; }
 /* Ventanas (ficha técnica y texto) */
-.ct-moderna .ct-overlay { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); z-index: 1100; }
+.ct-moderna .ct-overlay { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); z-index: 10050; }
+/* La ficha va por encima de la barra de herramientas (9000) y de la barra de abajo de la app: en el celular tapaban el botón Guardar. */
+.ct-moderna .ct-modal { max-height: calc(100dvh - 32px); }
 .ct-moderna .ct-modal { border: 1px solid var(--border); border-radius: var(--m-radio); padding: 24px; background: var(--s1); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
 .ct-moderna .ct-modal.blue-border { box-shadow: inset 0 3px 0 var(--blue), 0 24px 60px rgba(0, 0, 0, .35); }
 .ct-moderna .ct-modal h2 { color: var(--text); font: 700 24px var(--m-display); letter-spacing: -.02em; text-transform: none; }

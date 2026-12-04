@@ -1074,7 +1074,7 @@ export default function Videoanalisis() {
         )}
 
         {modalNuevo && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: esMovil ? 'flex-end' : 'center', padding: esMovil ? 0 : '20px' }}>
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1100, display: 'flex', justifyContent: 'center', alignItems: esMovil ? 'flex-end' : 'center', padding: esMovil ? 0 : '20px' }}>
             <div className="bento-card" style={{ width: '100%', maxWidth: '480px', boxSizing: 'border-box', border: '1px solid var(--accent)', borderRadius: esMovil ? '16px 16px 0 0' : '12px', maxHeight: '92dvh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
                 <div style={{ fontSize: '1.1rem', fontWeight: 900 }}>NUEVO ANÁLISIS DE VIDEO</div>
@@ -1193,7 +1193,7 @@ export default function Videoanalisis() {
         )}
 
         {modalConfig && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: esMovil ? 'flex-end' : 'center', padding: esMovil ? 0 : '20px' }}>
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1100, display: 'flex', justifyContent: 'center', alignItems: esMovil ? 'flex-end' : 'center', padding: esMovil ? 0 : '20px' }}>
             <div className="bento-card" style={{ width: '100%', maxWidth: '520px', boxSizing: 'border-box', border: '1px solid var(--accent)', borderRadius: esMovil ? '16px 16px 0 0' : '12px', maxHeight: '90dvh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
                 <div style={{ fontSize: '1.1rem', fontWeight: 900 }}>CONFIGURAR BOTONERA</div>
@@ -1277,7 +1277,7 @@ export default function Videoanalisis() {
         )}
 
         {modalCompartir && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: esMovil ? 'flex-end' : 'center', padding: esMovil ? 0 : '20px' }}>
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1100, display: 'flex', justifyContent: 'center', alignItems: esMovil ? 'flex-end' : 'center', padding: esMovil ? 0 : '20px' }}>
             <div className="bento-card" style={{ width: '100%', maxWidth: '480px', boxSizing: 'border-box', border: '1px solid var(--accent)', borderRadius: esMovil ? '16px 16px 0 0' : '12px', maxHeight: '90dvh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <div style={{ fontSize: '1.05rem', fontWeight: 900 }}>COMPARTIR CON JUGADORES</div>
