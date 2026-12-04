@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { MARCA } from '../../ui/Marca';
-import { getColorAccion } from '../../utils/helpers';
 import { ACCIONES_MAPA, porcentaje, lecturaTemporada, coincideAccion } from './informeDatos';
-import { VERDE, ROJO, Cancha, Puntos, Seccion, Dato, Comparar, CanchaAccion } from './informePiezas';
+import { VERDE, ROJO, Seccion, Dato, Comparar, CanchaAccion } from './informePiezas';
 import './informe.css';
 
 /* INFORME DE LA TEMPORADA (PDF)
@@ -14,6 +13,16 @@ import './informe.css';
  * Igual que el informe del partido: hojas A4 claras, "Guardar como PDF"
  * desde el diálogo de impresión. Respeta los filtros elegidos en pantalla. */
 
+/* Los remates se separan por cómo terminaron: sumados en una temporada eran
+   cientos de puntos en una sola cancha. */
+const MAPAS_TEMPORADA = [
+  ['Gol', 'Goles', 'Desde dónde salió cada gol.'],
+  ['Remate - Atajado', 'Remates atajados', 'Tiros al arco que sacó el arquero.'],
+  ['Remate - Desviado', 'Remates desviados', 'Tiros que se fueron afuera.'],
+  ['Remate - Rebatido', 'Remates rebatidos', 'Tiros que pegaron en un defensor.'],
+  ...ACCIONES_MAPA.filter(([k]) => k !== 'Gol' && k !== 'Remate'),
+];
+const SECTORES_DESDE = 40;
 const RES = { V: ['G', 'Ganado', VERDE], E: ['E', 'Empatado', '#64748b'], D: ['P', 'Perdido', ROJO] };
 const num = (v) => Number(v) || 0;
 const nombreJ = (j) => `${j.dorsal != null ? `${j.dorsal} · ` : ''}${(j.apellido || j.nombre || '').toUpperCase()}`;
@@ -248,24 +257,13 @@ export default function InformeTemporada({ datos, onCerrar }) {
         </Seccion>
 
         {/* ── MAPA ── */}
-        <Seccion n={N('mapa')} titulo="Dónde pasó todo" que={`Una cancha por acción, nosotros y los rivales lado a lado, sumando los ${conCaptura} partidos con datos. Cada punto es una acción.`} nueva>
-          <div className="inf-par">
-            <div className="inf-grilla-canchas">
-              <figure className="inf-fig"><figcaption><b>Todas las acciones</b><span style={{ color: VERDE }}>{nombreClub} · {propios.length}</span></figcaption><Cancha><Puntos eventos={propios} porAccion /></Cancha></figure>
-              <figure className="inf-fig"><figcaption><b>Todas las acciones</b><span style={{ color: ROJO }}>Rivales · {rivales.length}</span></figcaption><Cancha><Puntos eventos={rivales} porAccion /></Cancha></figure>
-            </div>
-            <div className="inf-leyenda">
-              {[['Gol', 'Remate - Gol'], ['Atajado', 'Remate - Atajado'], ['Desviado', 'Remate - Desviado'], ['Recuperación', 'Recuperación'], ['Pérdida', 'Pérdida'], ['Pase incompleto', 'Pase Incompleto'], ['Duelo ganado', 'Duelo DEF Ganado'], ['Falta', 'Falta cometida']].map(([t, acc]) => (
-                <span key={t}><i style={{ background: getColorAccion(acc) === '#ffffff' ? '#64748b' : getColorAccion(acc) }} />{t}</span>
-              ))}
-            </div>
-          </div>
-          {ACCIONES_MAPA.map(([clave, titulo, expl]) => (
+        <Seccion n={N('mapa')} titulo="Dónde pasó todo" que={`Una cancha por acción, nosotros y los rivales lado a lado, sumando los ${conCaptura} partidos con datos. Cada punto es una acción; cuando son más de ${SECTORES_DESDE}, la cancha se parte en 12 sectores con cuántas hubo en cada uno (más oscuro = más acciones).`} nueva>
+          {MAPAS_TEMPORADA.map(([clave, titulo, expl]) => (
             <div key={clave} className="inf-par">
               <h3>{titulo}</h3><p className="inf-expl">{expl}</p>
               <div className="inf-grilla-canchas">
-                <CanchaAccion titulo={titulo} eventos={propios.filter((e) => coincideAccion(e.accion, clave))} equipo="Propio" color={VERDE} nombreEquipo={nombreClub} />
-                <CanchaAccion titulo={titulo} eventos={rivales.filter((e) => coincideAccion(e.accion, clave))} equipo="Rival" color={ROJO} nombreEquipo="Rivales" />
+                <CanchaAccion titulo={titulo} eventos={propios.filter((e) => coincideAccion(e.accion, clave))} equipo="Propio" color={VERDE} nombreEquipo={nombreClub} sectoresDesde={SECTORES_DESDE} />
+                <CanchaAccion titulo={titulo} eventos={rivales.filter((e) => coincideAccion(e.accion, clave))} equipo="Rival" color={ROJO} nombreEquipo="Rivales" sectoresDesde={SECTORES_DESDE} />
               </div>
             </div>
           ))}

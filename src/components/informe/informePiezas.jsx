@@ -99,12 +99,40 @@ export function Dato({ rotulo, valor, expl, tono }) {
 }
 
 /* Una cancha por acción y por equipo, con lo que se ve explicado abajo. */
-export function CanchaAccion({ titulo, eventos, equipo, color, porAccion, nombreEquipo }) {
+/* Con muchas acciones los puntos se tapan: la cancha se parte en 12 sectores
+   (4 franjas x 3 carriles) con cuántas hubo en cada uno, más fuerte cuantas
+   más hay. */
+export function Sectores({ eventos, color }) {
+  const c = Array.from({ length: 12 }, () => 0);
+  let total = 0;
+  eventos.forEach((ev) => {
+    const x = ev.zona_x_norm !== undefined ? ev.zona_x_norm : ev.zona_x;
+    const y = ev.zona_y_norm !== undefined ? ev.zona_y_norm : ev.zona_y;
+    if (x == null || y == null) return;
+    const col = Math.min(3, Math.floor(Number(x) / 25)); const fila = Math.min(2, Math.floor(Number(y) / 33.34));
+    c[fila * 4 + col] += 1; total += 1;
+  });
+  const max = Math.max(1, ...c);
+  return c.map((n, i) => {
+    const col = i % 4; const fila = Math.floor(i / 4);
+    const x = col * 50; const y = fila * 33.33;
+    return (
+      <g key={i}>
+        <rect x={x + 0.8} y={y + 0.8} width={48.4} height={31.7} rx="2" fill={color} fillOpacity={n ? 0.1 + 0.6 * (n / max) : 0} />
+        {n > 0 && <text x={x + 25} y={y + 18} textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a">{n}</text>}
+        {n > 0 && <text x={x + 25} y={y + 26} textAnchor="middle" fontSize="4.5" fill="#334155">{Math.round((n / total) * 100)}%</text>}
+      </g>
+    );
+  });
+}
+
+export function CanchaAccion({ titulo, eventos, equipo, color, porAccion, nombreEquipo, sectoresDesde = Infinity }) {
   const z = resumenZonas(eventos, equipo);
+  const agrupar = eventos.length > sectoresDesde;
   return (
     <figure className="inf-fig">
       <figcaption><b>{titulo}</b><span style={{ color }}>{nombreEquipo} · {eventos.length}</span></figcaption>
-      <Cancha><Puntos eventos={eventos} color={color} porAccion={porAccion} /></Cancha>
+      <Cancha>{agrupar ? <Sectores eventos={eventos} color={color} /> : <Puntos eventos={eventos} color={color} porAccion={porAccion} />}</Cancha>
       <Flecha ataca={equipo === 'Propio' ? 'der' : 'izq'} />
       <p className="inf-lee">{z.texto}</p>
     </figure>
