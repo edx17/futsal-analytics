@@ -17,7 +17,7 @@ import AltaCartasPlantel from '../components/god/AltaCartasPlantel';
 import GodMisiones from '../components/god/GodMisiones';
 import GodVcoins from '../components/god/GodVcoins';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
 import '../components/quinteto/quinteto.css';
 
@@ -41,7 +41,7 @@ export default function God() {
 
   const [params, setParams] = useSearchParams();
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
   const seccion = seccionInicial(rol, params.get('s'));
   const ir = (id) => setParams(id === 'probar' ? {} : { s: id }, { replace: true });
   const altas = altasPara(rol);

@@ -15,7 +15,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, ComposedChart, Line
 } from 'recharts';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno, { Chips, Lista, Seg, BotonExplicar } from '../ui/pantallas/AnalisisModerno';
 import Expl from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
@@ -72,7 +72,7 @@ function OrigenGoles() {
   const [filtroEquipo, setFiltroEquipo] = useState('Propio');
   const [mostrarPlaca, setMostrarPlaca] = useState(false);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
   const [explicar, cambiarExplicar] = useExplicaciones();
   const ex = enPrueba && explicar;
 

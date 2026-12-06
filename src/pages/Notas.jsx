@@ -5,6 +5,7 @@ import { Icono } from '../iconos';
 import { listarNotas } from '../utils/notas';
 import { TIPOS_NOTA, filtrarNotas, ordenarNotas, etiquetaVinculo, minutoVideo, cuando } from '../analytics/notas';
 import { abrirAnotador } from '../utils/anotadorContexto';
+import { useVistaModerna } from '../ui/vista';
 import '../components/notas/notas.css';
 
 /* MIS NOTAS: todo lo anotado (mío y lo compartido por el cuerpo técnico),
@@ -28,6 +29,7 @@ export default function Notas() {
   const [tipo, setTipo] = useState('todas');
   const [texto, setTexto] = useState('');
   const [soloMias, setSoloMias] = useState(false);
+  const moderna = useVistaModerna();
 
   const cargar = useCallback(async () => {
     if (!clubId) return;
@@ -41,6 +43,53 @@ export default function Notas() {
 
   const lista = useMemo(() => ordenarNotas(filtrarNotas(notas || [], { tipo, texto, soloMias, yo: user?.id })), [notas, tipo, texto, soloMias, user?.id]);
   const cuenta = (t) => (notas || []).filter((n) => t === 'todas' || n.vinculo_tipo === t).length;
+
+  const vacio = notas && !lista.length && !error
+    && (notas.length ? 'Ninguna nota con ese filtro.' : 'Todavía no anotaste nada. Usá el botón redondo de abajo a la derecha desde cualquier pantalla.');
+  const notaItem = (n) => (
+    <li key={n.id} className={`nt-nota${n.fijada ? ' nt-fijada' : ''}`}>
+      <div className="nt-nota-cab">
+        <span className="nt-vinculo" style={{ color: TIPOS_NOTA[n.vinculo_tipo]?.color }}>{etiquetaVinculo(n)}</span>
+        {n.video_seg != null && <span className="nt-minuto">▶ {minutoVideo(n.video_seg)}</span>}
+        {n.autor !== user?.id && <span className="nt-autor">{n.autor_nombre}</span>}
+        {n.compartida && <span className="nt-compartida">COMPARTIDA</span>}
+        <span className="nt-cuando">{cuando(n.created_at)}</span>
+      </div>
+      <p className="nt-texto">{n.texto}</p>
+      {DESTINO[n.vinculo_tipo] && n.vinculo_id && (
+        <div className="nt-acciones">
+          <button type="button" onClick={() => navigate(DESTINO[n.vinculo_tipo](n.vinculo_id))}>Ir a {TIPOS_NOTA[n.vinculo_tipo].nombre.toLowerCase()} →</button>
+        </div>
+      )}
+    </li>
+  );
+
+  if (moderna) return (
+    <>
+      <div className="m-centro-tit">
+        <div>
+          <div className="m-rotulo">Anotador · lo tuyo y lo que compartió el cuerpo técnico</div>
+          <h1 className="m-titulo m-titulo-punto">Mis notas</h1>
+        </div>
+        <button type="button" className="m-btn m-btn-p" onClick={abrirAnotador}><Icono nombre="agregar" size={16} />Nueva nota</button>
+      </div>
+      <div className="m-card fs-barra">
+        <div className="bt-chips" role="group" aria-label="Dónde se tomó">
+          {['todas', ...Object.keys(TIPOS_NOTA)].map((t) => (
+            <button key={t} type="button" className="mc-chip" aria-pressed={tipo === t} onClick={() => setTipo(t)}>{t === 'todas' ? 'Todas' : TIPOS_NOTA[t].nombre} · {cuenta(t)}</button>
+          ))}
+        </div>
+        <div className="nt-buscar">
+          <input className="m-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar en las notas…" aria-label="Buscar en las notas" />
+          <label className="nt-check"><input type="checkbox" checked={soloMias} onChange={(e) => setSoloMias(e.target.checked)} /> Sólo las mías</label>
+        </div>
+      </div>
+      {error && <div className="nt-error">{error}</div>}
+      {notas === null && <div className="m-card nt-vacio">Cargando…</div>}
+      {vacio && <div className="m-card nt-vacio">{vacio}</div>}
+      {lista.length > 0 && <ul className="nt-lista nt-moderna">{lista.map(notaItem)}</ul>}
+    </>
+  );
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 80 }}>
@@ -68,26 +117,8 @@ export default function Notas() {
 
       {error && <div className="nt-error">{error}</div>}
       {notas === null && <div className="nt-vacio">Cargando…</div>}
-      {notas && !lista.length && !error && <div className="nt-vacio">{notas.length ? 'Ninguna nota con ese filtro.' : 'Todavía no anotaste nada. Usá el botón redondo de abajo a la derecha desde cualquier pantalla.'}</div>}
-      <ul className="nt-lista">
-        {lista.map((n) => (
-          <li key={n.id} className={`nt-nota${n.fijada ? ' nt-fijada' : ''}`}>
-            <div className="nt-nota-cab">
-              <span className="nt-vinculo" style={{ color: TIPOS_NOTA[n.vinculo_tipo]?.color }}>{etiquetaVinculo(n)}</span>
-              {n.video_seg != null && <span className="nt-minuto">▶ {minutoVideo(n.video_seg)}</span>}
-              {n.autor !== user?.id && <span className="nt-autor">{n.autor_nombre}</span>}
-              {n.compartida && <span className="nt-compartida">COMPARTIDA</span>}
-              <span className="nt-cuando">{cuando(n.created_at)}</span>
-            </div>
-            <p className="nt-texto">{n.texto}</p>
-            {DESTINO[n.vinculo_tipo] && n.vinculo_id && (
-              <div className="nt-acciones">
-                <button type="button" onClick={() => navigate(DESTINO[n.vinculo_tipo](n.vinculo_id))}>Ir a {TIPOS_NOTA[n.vinculo_tipo].nombre.toLowerCase()} →</button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      {vacio && <div className="nt-vacio">{vacio}</div>}
+      <ul className="nt-lista">{lista.map(notaItem)}</ul>
     </div>
   );
 }
