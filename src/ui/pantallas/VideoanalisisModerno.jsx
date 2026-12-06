@@ -117,7 +117,7 @@ function Explorador({ v, colorDe }) {
     filtroVideoExplor, setFiltroVideoExplor, videosDisponiblesExplor, filtroCategoriaExplor, setFiltroCategoriaExplor, categoriasExplor,
     filtroPartidoExplor, setFiltroPartidoExplor, partidosDisponiblesExplor, clipsExplorFiltrados, cargandoExplorador, todosLosClips,
     seleccionExplor, toggleSeleccionExplor, abrirVideo, itemsSeleccionExplor, setSeleccionExplor, moverSeleccionExplor,
-    reproducirColaExplorador, nombreNuevaPlaylist, setNombreNuevaPlaylist, guardarPlaylist, guardandoPlaylist,
+    reproducirColaExplorador, nombreNuevaPlaylist, setNombreNuevaPlaylist, guardarPlaylist, guardandoPlaylist, ordenarSeleccionExplor, ordenesPlaylist,
     playlistsGuardadas, cargarPlaylist, abrirModalCompartir, eliminarPlaylist,
   } = v;
   const todosVisibles = clipsExplorFiltrados.length > 0 && clipsExplorFiltrados.every((c) => seleccionExplor.includes(c.id));
@@ -198,6 +198,12 @@ function Explorador({ v, colorDe }) {
               <span className="mb-rotulo"><Icono nombre="lista" size={15} />Tu playlist</span>
               {itemsSeleccionExplor.length > 0 ? <button type="button" className="tn-btn-chico" onClick={() => setSeleccionExplor([])}>Vaciar</button> : <span className="mb-mut">0</span>}
             </div>
+            {itemsSeleccionExplor.length > 1 && (
+              <div className="va-ordenar">
+                <span className="m-rotulo">Ordenar</span>
+                {ordenesPlaylist.map(([k, t]) => <button key={k} type="button" className="tn-btn-chico" onClick={() => ordenarSeleccionExplor(k)}>{t}</button>)}
+              </div>
+            )}
             {itemsSeleccionExplor.length === 0 ? <span className="ct-ayuda">Tildá clips de la lista para armarla. Los podés ordenar y guardar con un nombre.</span> : (
               <ol className="va-cola">
                 {itemsSeleccionExplor.map((c, i) => (
@@ -255,6 +261,7 @@ function Trabajo({ v }) {
     presets, presetActivoId, cambiarPreset, etiquetas, conteoPorEtiqueta, marcarClip, clips, clipsFiltrados, seleccionados,
     reproducirSeleccion, categorias, filtroCategoria, setFiltroCategoria, reproduciendoClipId, toggleSeleccion, editarEtiqueta,
     eliminarClip, ajustarClip, cambiarNotaLocal, editarNota, reproducirCola, moverClip, tiempoVideo, irAMinuto, colorDe,
+    navClip, repetirClip, saltarClip,
   } = v;
   return (
     <>
@@ -271,7 +278,7 @@ function Trabajo({ v }) {
           <div ref={videoWrapRef} className={enPantallaCompleta ? 'va-player completa' : 'va-player'}>
             {videoActivo?.fuente === 'youtube' ? <div id="yt-player-video-analisis" />
               : srcActual && <video ref={videoElRef} src={srcActual} controls playsInline onLoadedMetadata={alCargarVideo} onError={() => setErrorReproduccion(true)} />}
-            {videoActivo?.fuente === 'drive' && errorReproduccion && <div className="va-player-aviso">Drive no dejó reproducir este archivo directamente (pasa con videos grandes). Subilo desde tu dispositivo o probá con YouTube.</div>}
+            {videoActivo?.fuente === 'drive' && errorReproduccion && <div className="va-player-aviso">Drive no dejó reproducir este archivo directamente (pasa con videos grandes). Probá con YouTube.</div>}
             {!listoActual && !errorReproduccion && <div className="va-player-cargando">Cargando el video…</div>}
             {clipActivo && (
               <div className="va-sobre" style={{ '--et': colorDe(clipActivo.etiqueta) }}>
@@ -279,6 +286,14 @@ function Trabajo({ v }) {
               </div>
             )}
             <div className="va-player-botones">
+              {navClip && (
+                <span className="va-nav">
+                  <button type="button" onClick={() => saltarClip(-1)} disabled={navClip.i <= 0} aria-label="Clip anterior" title="Clip anterior"><Icono nombre="anterior" size={16} /></button>
+                  <button type="button" onClick={repetirClip} aria-label="Volver a ver el clip" title="Volver a ver el clip"><Icono nombre="deshacer" size={16} /></button>
+                  <button type="button" onClick={() => saltarClip(1)} disabled={navClip.i >= navClip.n - 1} aria-label="Clip siguiente" title="Clip siguiente"><Icono nombre="siguiente" size={16} /></button>
+                  {navClip.n > 1 && <small>{navClip.i + 1}/{navClip.n}</small>}
+                </span>
+              )}
               <button type="button" className={modoCine ? 'va-cine activo' : 'va-cine'} onClick={() => setModoCine(!modoCine)} aria-pressed={modoCine} title={modoCine ? 'Volver a ver los clips al costado' : 'Modo cine: el video a todo el ancho'}>Cine</button>
               <button type="button" onClick={togglePantallaCompleta} aria-label={enPantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'} title="Pantalla grande, para mostrarle a los jugadores"><Icono nombre={enPantallaCompleta ? 'cerrar' : 'pantallaCompleta'} size={16} /></button>
             </div>
@@ -380,7 +395,7 @@ function NuevoAnalisis({ v }) {
       pie={<><button type="button" className="m-btn m-btn-s" onClick={cerrarModalNuevo}>Cancelar</button>
         <button type="button" className="m-btn m-btn-p" onClick={crear} disabled={guardandoVideo}><Icono nombre="reproducir" size={15} />{guardandoVideo ? (tabFuente === 'upload' ? 'Subiendo…' : 'Guardando…') : 'Empezar a analizar'}</button></>}>
       <div className="m-seg va-fuentes" role="group" aria-label="De dónde sale el video">
-        {[['youtube', 'YouTube', 'reproducir'], ['upload', 'Subir archivo', 'video'], ['drive', 'Drive', 'carpeta']].map(([id, txt, ico]) => (
+        {[['youtube', 'YouTube', 'reproducir'], ['drive', 'Drive', 'carpeta']]   /* sin subir archivo: los videos pesados no van a Supabase */.map(([id, txt, ico]) => (
           <button key={id} type="button" aria-pressed={tabFuente === id} onClick={() => { setTabFuente(id); setErrorForm(''); }}><Icono nombre={ico} size={15} />{txt}</button>
         ))}
       </div>

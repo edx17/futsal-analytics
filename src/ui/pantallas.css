@@ -2281,3 +2281,9 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
   .pv-cuerpo { grid-template-columns: 1fr; } .pv-img.cel { max-width: 220px; }
   .pv-pie .m-btn { width: 100%; }
 }
+/* Videoanálisis: anterior / repetir / siguiente sobre el video (más grandes en modo cine) */
+.va-nav { display: inline-flex; align-items: center; gap: 6px; }
+.va-player-botones .va-nav button:disabled { opacity: .35; cursor: default; }
+.va-nav small { min-width: 34px; padding: 0 6px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font: 700 12px var(--m-fuente); }
+.va-mesa.cine .va-player-botones button, .va-mesa.cine .va-nav small, .va-player.completa .va-player-botones button, .va-player.completa .va-nav small { min-width: 48px; height: 48px; }
+.va-ordenar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

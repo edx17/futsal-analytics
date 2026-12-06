@@ -10,6 +10,7 @@ import NotasDe from '../components/notas/NotasDe';
 import { useVincularNotas } from '../utils/anotadorContexto';
 import { useVistaModerna } from '../ui/vista';
 import VideoanalisisModerno from '../ui/pantallas/VideoanalisisModerno';
+import { ordenarClips, ORDENES_PLAYLIST } from '../utils/ordenClips';
 
 const MONO = 'JetBrains Mono, monospace';
 const PREROLL_DEFAULT = 8; // segundos de colchón hacia atrás al marcar un clip
@@ -131,6 +132,8 @@ export default function Videoanalisis() {
   const [tiempoActual, setTiempoActual] = useState(0);
   const [reproduciendoClipId, setReproduciendoClipId] = useState(null);
   const [clipActivo, setClipActivo] = useState(null); // clip completo (etiqueta + notas) que se está mostrando ahora
+  const [ultimoClip, setUltimoClip] = useState(null); // el último que sonó: para repetirlo aunque ya haya terminado
+  const [posCola, setPosCola] = useState(null);       // { i, n } del clip que suena dentro de la cola
   const [seleccionados, setSeleccionados] = useState(() => new Set());
   const [filtroCategoria, setFiltroCategoria] = useState('TODAS');
   const [preroll, setPreroll] = useState(PREROLL_DEFAULT);
@@ -290,7 +293,7 @@ export default function Videoanalisis() {
     setErrorForm('');
     const fuente = detectarFuente(formUrl);
     if (fuente === 'drive') {
-      setErrorForm('Drive todavía no está soportado del todo (ver nota abajo). Probá con YouTube o subiendo el archivo.');
+      setErrorForm('Drive todavía no está soportado del todo (ver nota abajo). Probá con YouTube.');
       return;
     }
     const videoId = extraerYoutubeId(formUrl);
@@ -686,6 +689,7 @@ export default function Videoanalisis() {
     detenerPolling();
     setReproduciendoClipId(clip.id);
     setClipActivo(clip);
+    setUltimoClip(clip);
     adaptador.seekTo(clip.inicio);
     adaptador.play();
     intervalRef.current = setInterval(() => {
@@ -707,6 +711,7 @@ export default function Videoanalisis() {
       adaptador.pause();
       setReproduciendoClipId(null);
       setClipActivo(null);
+      setPosCola(null);
       colaRef.current = [];
       return;
     }
@@ -719,6 +724,7 @@ export default function Videoanalisis() {
   const reproducirItemDeCola = useCallback(async (idx) => {
     const item = colaRef.current[idx];
     if (!item) return;
+    setPosCola({ i: idx, n: colaRef.current.length });
     if (videoActivoIdRef.current === item.video.id) {
       reproducirClipSolo(item.clip);
     } else {
@@ -746,6 +752,23 @@ export default function Videoanalisis() {
     reproducirItemDeCola(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reproducirItemDeCola]);
+
+  // ── Modo cine: repetir el clip y pasar al anterior/siguiente ──
+  const repetirClip = () => { if (ultimoClip) reproducirClipSolo(ultimoClip); };
+  const saltarClip = (dir) => {
+    if (colaRef.current.length > 1) {
+      const i = colaIndexRef.current + dir;
+      if (i < 0 || i >= colaRef.current.length) return;
+      colaIndexRef.current = i;
+    } else {
+      // Un clip suelto (o la cola ya terminó): sigue con los clips de la lista de este video.
+      const i = clipsFiltrados.findIndex(c => c.id === ultimoClip?.id) + dir;
+      if (!ultimoClip || i < 0 || i >= clipsFiltrados.length) return;
+      colaRef.current = clipsFiltrados.map(clip => ({ clip, video: videoActivo }));
+      colaIndexRef.current = i;
+    }
+    reproducirItemDeCola(colaIndexRef.current);
+  };
 
   const reproducirSeleccion = () => {
     const lista = clips.filter(c => seleccionados.has(c.id));
@@ -885,6 +908,9 @@ export default function Videoanalisis() {
     [seleccionExplor, todosLosClips]
   );
 
+  const ordenarSeleccionExplor = (orden) => setSeleccionExplor(ordenarClips(itemsSeleccionExplor, orden));
+  const ordenesPlaylist = ORDENES_PLAYLIST.filter(([k]) => k !== 'jugador' || itemsSeleccionExplor.some(c => c.jugador_id != null));
+
   const reproducirColaExplorador = () => {
     if (itemsSeleccionExplor.length === 0) return;
     videoActivoIdRef.current = null; // fuerza a abrir el primer video sí o sí, aunque ya estuviera cargado
@@ -952,6 +978,9 @@ export default function Videoanalisis() {
 
   const categorias = useMemo(() => ['TODAS', ...new Set(clips.map(c => c.etiqueta))], [clips]);
   const clipsFiltrados = useMemo(() => filtroCategoria === 'TODAS' ? clips : clips.filter(c => c.etiqueta === filtroCategoria), [clips, filtroCategoria]);
+  // Dónde está parado el clip que se ve (o el último), para los botones anterior/siguiente.
+  const navClip = !ultimoClip || ultimoClip.video_id !== videoActivo?.id ? null
+    : posCola?.n > 1 ? posCola : { i: clipsFiltrados.findIndex(c => c.id === ultimoClip.id), n: clipsFiltrados.length };
   const conteoPorEtiqueta = useMemo(() => {
     const m = new Map();
     clips.forEach(c => m.set(c.etiqueta, (m.get(c.etiqueta) || 0) + 1));
@@ -1007,7 +1036,8 @@ export default function Videoanalisis() {
         filtroPartidoExplor, setFiltroPartidoExplor, partidosDisponiblesExplor, clipsExplorFiltrados, cargandoExplorador, todosLosClips,
         seleccionExplor, toggleSeleccionExplor, itemsSeleccionExplor, setSeleccionExplor, moverSeleccionExplor,
         reproducirColaExplorador, nombreNuevaPlaylist, setNombreNuevaPlaylist, guardarPlaylist, guardandoPlaylist,
-        playlistsGuardadas, cargarPlaylist, abrirModalCompartir, eliminarPlaylist,
+        playlistsGuardadas, cargarPlaylist, abrirModalCompartir, eliminarPlaylist, ordenarSeleccionExplor, ordenesPlaylist,
+        navClip, repetirClip, saltarClip,
         // mesa de trabajo
         videoActivo, volverALista, modoCine, setModoCine, videoWrapRef, videoElRef, srcActual, alCargarVideo, setErrorReproduccion,
         errorReproduccion, listoActual, clipActivo, enPantallaCompleta, togglePantallaCompleta, tiempoActual, preroll, setPreroll,
@@ -1083,7 +1113,7 @@ export default function Videoanalisis() {
 
               <div style={{ display: 'flex', gap: '8px', marginBottom: '18px' }}>
                 <button onClick={() => { setTabFuente('youtube'); setErrorForm(''); }} style={{ flex: 1, padding: '8px', textAlign: 'center', background: tabFuente === 'youtube' ? 'rgba(0,255,136,0.1)' : '#111', border: `1px solid ${tabFuente === 'youtube' ? 'var(--accent)' : '#333'}`, borderRadius: '6px', fontSize: '0.7rem', fontWeight: 800, color: tabFuente === 'youtube' ? 'var(--accent)' : '#888', cursor: 'pointer' }}><Icono nombre="reproducir" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />YOUTUBE</button>
-                <button onClick={() => { setTabFuente('upload'); setErrorForm(''); }} style={{ flex: 1, padding: '8px', textAlign: 'center', background: tabFuente === 'upload' ? 'rgba(0,255,136,0.1)' : '#111', border: `1px solid ${tabFuente === 'upload' ? 'var(--accent)' : '#333'}`, borderRadius: '6px', fontSize: '0.7rem', fontWeight: 800, color: tabFuente === 'upload' ? 'var(--accent)' : '#888', cursor: 'pointer' }}><Icono nombre="celular" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />SUBIR ARCHIVO</button>
+                {/* Subir archivos de video quedó afuera a propósito: los videos pesados no van a Supabase. */}
                 <button onClick={() => { setTabFuente('drive'); setErrorForm(''); }} style={{ flex: 1, padding: '8px', textAlign: 'center', background: tabFuente === 'drive' ? 'rgba(0,255,136,0.1)' : '#111', border: `1px solid ${tabFuente === 'drive' ? 'var(--accent)' : '#333'}`, borderRadius: '6px', fontSize: '0.7rem', fontWeight: 800, color: tabFuente === 'drive' ? 'var(--accent)' : '#888', cursor: 'pointer' }}><Icono nombre="carpeta" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />DRIVE</button>
               </div>
 
@@ -1572,7 +1602,7 @@ export default function Videoanalisis() {
             )}
             {videoActivo?.fuente === 'drive' && errorReproduccion && (
               <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '20px', color: '#facc15', fontSize: '0.8rem', background: 'rgba(0,0,0,0.85)' }}>
-                Drive no dejó reproducir este archivo directamente (pasa con videos grandes). Subilo desde tu dispositivo o probá con YouTube.
+                Drive no dejó reproducir este archivo directamente (pasa con videos grandes). Probá con YouTube.
               </div>
             )}
             {!listoActual && !errorReproduccion && (
