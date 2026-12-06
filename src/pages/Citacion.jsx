@@ -13,7 +13,7 @@ import { prepararRatingsPartido } from '../analytics/ratingPartido';
 import {
   PLANTILLA_DEFAULT, INDUMENTARIA_DEFAULT, MINUTOS_ANTES_DEFAULT, PLACEHOLDERS,
   resolverPlantilla, restarMinutos, partesDeFecha, formatearHora,
-  sugerirConvocatoria, limiteConvocados, esArquero,
+  sugerirConvocatoria, limiteConvocados, esArquero, ORDENES_CONVOCADOS,
 } from '../utils/citacion';
 import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
@@ -130,6 +130,10 @@ function Citacion() {
   const [seleccion, setSeleccion] = useState({});
   const [form, setForm] = useState({ sede: '', direccion: '', horario: '', horaCitacion: '', entrada: '', indumentaria: '' });
   const [plantilla, setPlantilla] = useState(PLANTILLA_DEFAULT);
+  /* Orden de la lista en el mensaje (del club) y los cuartetos de ESTE partido. */
+  const [orden, setOrden] = useState('alfabetico');
+  const [lineaEstilo, setLineaEstilo] = useState('normal');
+  const [cuartetos, setCuartetos] = useState({});
   const [minutosAntes, setMinutosAntes] = useState(MINUTOS_ANTES_DEFAULT);
   const [mensajeManual, setMensajeManual] = useState(null);   // si el técnico edita el texto final
   const [verPlantilla, setVerPlantilla] = useState(false);
@@ -195,6 +199,8 @@ function Citacion() {
         try { cfgLocal = JSON.parse(localStorage.getItem(`citacion_cfg_${clubId}`) || 'null'); } catch { cfgLocal = null; }
         const cfg = cfgClub || cfgLocal || {};
         setPlantilla(cfg.plantilla || PLANTILLA_DEFAULT);
+        setOrden(ORDENES_CONVOCADOS.some(([k]) => k === cfg.orden) ? cfg.orden : 'alfabetico');
+        setLineaEstilo(cfg.linea === 'espaciada' ? 'espaciada' : 'normal');
         setMinutosAntes(Number.isFinite(Number(cfg.minutos_antes)) ? Number(cfg.minutos_antes) : MINUTOS_ANTES_DEFAULT);
         setForm(f => ({
           ...f,
@@ -236,6 +242,7 @@ function Citacion() {
       : {});
 
     setMensajeManual(citacionGuardada.mensaje || null);
+    setCuartetos(citacionGuardada.cuartetos || {});
     setCategoriasExtra([]);
 
     /* La dirección del rival, si ya la anotamos alguna vez, se recuerda. */
@@ -476,8 +483,9 @@ function Citacion() {
       horaCitacion: form.horaCitacion,
       sede: form.sede, direccion: form.direccion,
       indumentaria: form.indumentaria, entrada: form.entrada,
+      orden, cuartetos, linea: lineaEstilo,
     });
-  }, [plantilla, partido, convocados, miClub, form]);
+  }, [plantilla, partido, convocados, miClub, form, orden, cuartetos, lineaEstilo]);
 
   const textoFinal = mensajeManual ?? textoGenerado;
 
@@ -593,6 +601,7 @@ function Citacion() {
     const citacionActualizada = {
       ...(partido.citacion || {}),
       mensaje: textoFinal,
+      cuartetos,
       indumentaria: form.indumentaria,
       entrada: form.entrada,
       publicada_at: new Date().toISOString(),
@@ -641,6 +650,7 @@ function Citacion() {
       citacion: {
         ...(partido.citacion || {}),
         mensaje: textoFinal,
+        cuartetos,
         indumentaria: form.indumentaria,
         entrada: form.entrada,
         guardada_at: new Date().toISOString(),
@@ -676,6 +686,8 @@ function Citacion() {
   const guardarPlantillaClub = async () => {
     const cfg = {
       plantilla,
+      orden,
+      ...(lineaEstilo === 'espaciada' ? { linea: 'espaciada' } : {}),
       indumentaria: form.indumentaria,
       entrada: form.entrada,
       minutos_antes: minutosAntes,
@@ -713,7 +725,9 @@ function Citacion() {
         verPlantilla, setVerPlantilla, plantilla,
         cambiarPlantilla: (t) => { setPlantilla(t); setMensajeManual(null); },
         agregarMarcador: (clave) => { setPlantilla(p => p + clave); setMensajeManual(null); },
-        PLACEHOLDERS, guardarPlantillaClub, restaurarPlantilla: () => { setPlantilla(PLANTILLA_DEFAULT); setMensajeManual(null); },
+        PLACEHOLDERS, guardarPlantillaClub, restaurarPlantilla: () => { setPlantilla(PLANTILLA_DEFAULT); setLineaEstilo('normal'); setMensajeManual(null); },
+        ORDENES_CONVOCADOS, orden, cambiarOrden: (k) => { setOrden(k); setMensajeManual(null); },
+        cuartetos, ponerCuarteto: (id, n) => { setCuartetos((c) => ({ ...c, [String(id)]: n })); setMensajeManual(null); },
         mensajeManual, setMensajeManual, textoFinal, copiar, exportarWhatsApp, publicarEnTablon, publicando,
         abrirPlaca: () => setPlacaAbierta(true), guardarCitacion, guardando, irA: navigate,
         placa: (

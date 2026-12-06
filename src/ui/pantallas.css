@@ -2220,3 +2220,9 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
 .avs-wa { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; color: #25D366; background: color-mix(in srgb, #25D366 12%, transparent); }
 .avs-vacio { padding: 20px 18px; color: var(--mut); font-size: 14px; }
 @media (max-width: 760px) { .avs-panel { position: fixed; left: 12px; right: 12px; top: 70px; width: auto; } }
+
+/* Citación: orden de los convocados y cuartetos */
+.ct-orden { flex-wrap: wrap; align-self: flex-start; }
+.ct-cuartetos { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 280px; overflow-y: auto; padding-right: 4px; }
+.ct-cuarteto-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--s2); font: 600 13.5px var(--m-fuente); }
+.ct-cuarteto-fila small { color: var(--mut); font-weight: 500; }

@@ -33,7 +33,7 @@ export default function Login() {
       const emailReal = await obtenerEmailReal(userHandle);
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: emailReal, password });
       if (authError) throw new Error('Credenciales incorrectas. Verificá tu usuario y contraseña.');
-      if (data?.user) navigate('/'); 
+      if (data?.user) navigate('/inicio', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -67,7 +67,7 @@ export default function Login() {
       const emailReal = await obtenerEmailReal(userHandle);
       const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: emailReal, token: otpToken, type: 'email' });
       if (verifyError) throw new Error('PIN incorrecto o vencido.');
-      if (data?.session) navigate('/');
+      if (data?.session) navigate('/inicio', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

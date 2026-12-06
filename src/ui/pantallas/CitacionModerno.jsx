@@ -24,6 +24,7 @@ export default function CitacionModerno({ v }) {
     aplicarSugerencia, limpiar, calculandoRatings, convocados, limite, excedido, arquerosCitados, refuerzos, diagRating,
     otrasCategorias, categoriasExtra, alternarCategoria, evaluacion, seleccion, tildar, mismaCategoria,
     verPlantilla, setVerPlantilla, plantilla, cambiarPlantilla, agregarMarcador, PLACEHOLDERS, guardarPlantillaClub, restaurarPlantilla,
+    ORDENES_CONVOCADOS = [], orden, cambiarOrden, cuartetos = {}, ponerCuarteto,
     mensajeManual, setMensajeManual, textoFinal, copiar, exportarWhatsApp, publicarEnTablon, publicando, abrirPlaca, guardarCitacion, guardando,
     placa, irA,
   } = v;
@@ -177,6 +178,31 @@ export default function CitacionModerno({ v }) {
                 </div>
               </div>
             )}
+
+            {/* Orden de la lista de convocados en el mensaje */}
+            <div className="np-campo">
+              <span className="m-rotulo">Orden de los convocados</span>
+              <div className="m-seg ct-orden">{ORDENES_CONVOCADOS.map(([k, t, ayuda]) => <button key={k} type="button" title={ayuda} aria-pressed={orden === k} onClick={() => cambiarOrden(k)}>{t}</button>)}</div>
+              {orden === 'cuartetos' && (() => {
+                const campo = convocados.filter((j) => !String(j.posicion || '').toLowerCase().includes('arquero'));
+                const max = Math.max(2, Math.ceil(campo.length / 4));
+                return campo.length === 0 ? <small className="ct-ayuda">Tildá a los convocados y después armá los cuartetos acá.</small> : (
+                  <div className="ct-cuartetos">
+                    {[...campo].sort((a, b) => String(a.apellido || '').localeCompare(String(b.apellido || ''), 'es')).map((j) => {
+                      const n = Number(cuartetos[String(j.id)]) || 0;
+                      return (
+                        <div key={j.id} className="ct-cuarteto-fila">
+                          <span>{j.apellido}{j.posicion ? <small> · {j.posicion}</small> : null}</span>
+                          <div className="m-seg m-seg-chico">
+                            {Array.from({ length: max }, (_, i) => i + 1).map((k) => <button key={k} type="button" aria-pressed={n === k} aria-label={`${k}° cuarteto`} onClick={() => ponerCuarteto(j.id, n === k ? 0 : k)}>{k}°</button>)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
 
             <label className="np-campo">
               <span className="m-rotulo">Vista previa{mensajeManual !== null ? ' · editado a mano' : ''}</span>

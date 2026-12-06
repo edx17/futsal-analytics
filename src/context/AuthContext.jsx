@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import { supabase } from '../supabase';
 import { miCuentaJuego, tomarPendiente, resolverPendiente } from '../utils/cuentasJuego';
 
@@ -8,13 +8,19 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [perfil, setPerfil] = useState(null);
   const [loading, setLoading] = useState(true);
+  const perfilDe = useRef(null);   // de qué usuario es el perfil cargado
 
   const checkSession = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     
     if (session?.user) {
+      /* Recién logueado (o cambió la cuenta): se espera el perfil antes de
+         mostrar nada. Si no, por un instante hay usuario sin perfil y la app
+         lo trataría como alguien sin club. */
+      if (perfilDe.current !== session.user.id) setLoading(true);
       setUser(session.user);
       await cargarPerfil(session.user.id);
+      perfilDe.current = session.user.id;
     } else {
       setUser(null);
       setPerfil(null);
@@ -26,6 +32,7 @@ export const AuthProvider = ({ children }) => {
     checkSession();
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
+        perfilDe.current = null;
         setUser(null);
         setPerfil(null);
         setLoading(false);

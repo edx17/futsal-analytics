@@ -236,7 +236,7 @@ function AppRoutes() {
 }
 
 function AppLayout() {
-  const { perfil, logout, loading } = useAuth();
+  const { perfil, user, logout, loading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   
@@ -428,9 +428,10 @@ useEffect(() => {
         <LimiteDeError>
         <Suspense fallback={<CargandoPantalla />}>
           <Routes>
-            <Route path="/" element={perfil ? <Navigate to="/inicio" replace /> : <Landing />} />
-            <Route path="/login" element={perfil ? <Navigate to="/inicio" replace /> : <Login />} />
-            <Route path="/registro" element={perfil ? <Navigate to="/inicio" replace /> : <Registro />} />
+            {/* Con sesión, el Landing, el login y el registro llevan al Centro de mando: así "atrás" nunca vuelve a ellos. */}
+            <Route path="/" element={perfil || user ? <Navigate to="/inicio" replace /> : <Landing />} />
+            <Route path="/login" element={perfil || user ? <Navigate to="/inicio" replace /> : <Login />} />
+            <Route path="/registro" element={perfil || user ? <Navigate to="/inicio" replace /> : <Registro />} />
             <Route path="/kiosco" element={<LoginKiosco />} />
             <Route path="/unirse/:codigo" element={<EntrarAlJuego />} />
             <Route path="/toma-datos" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><TomaDatos /></ProtectedRoute>} />
@@ -444,7 +445,8 @@ useEffect(() => {
   /* SIN CLUB: entró (por ejemplo con Google) y todavía no es de ningún club.
      Antes veía "El club aún no está configurado" sin salida; ahora elige crear
      su club (prueba) o pedirle acceso al suyo. */
-  if (perfil && !perfil.club_id && !permisos.esSuperUser && !isKioscoMode) {
+  // También la cuenta que quedó sin perfil (no tiene permisos, pero tampoco tiene que caer en el Landing).
+  if (((perfil && !perfil.club_id && !permisos.esSuperUser) || (user && !perfil)) && !isKioscoMode && !isKioscoAuth && !isKioscoPath && !isUnirse) {
     return (
       <main className="app-content-fullscreen">
         <LimiteDeError><Suspense fallback={<CargandoPantalla />}><Bienvenida /></Suspense></LimiteDeError>
