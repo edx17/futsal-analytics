@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { PLANES, precioDe, renovar, esFundador } from '../utils/planes';
+import { PLANES, precioDe, renovar, esFundador, estadoSuscripcion, fechaCorta } from '../utils/planes';
 import { useAuth } from '../context/AuthContext';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { Icono } from '../iconos';
@@ -93,9 +93,10 @@ function AdmSuscripciones() {
       : <span style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', padding: '4px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '0.7rem' }}><Icono nombre="prohibido" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />SUSPENDIDA</span> },
     { k: 'venc', t: 'VENCIMIENTO', g: 'gen', r: c => {
       if (!c.fecha_vencimiento) return '-';
-      const dias = Math.ceil((new Date(c.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24));
+      const e = estadoSuscripcion(c);
+      const dias = e.estado === 'por_vencer' || e.estado === 'al_dia' ? e.dias : 0;
       return <>
-        {new Date(c.fecha_vencimiento).toLocaleDateString('es-AR')}
+        {fechaCorta(String(c.fecha_vencimiento))}
         {c.suscripcion_activa && dias <= 5 && dias > 0 && <span style={{ color: '#facc15', marginLeft: '8px', fontSize: '0.7rem' }}><Icono nombre="aviso" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />({dias}d)</span>}
         {c.suscripcion_activa && dias <= 0 && <span style={{ color: '#ef4444', marginLeft: '8px', fontSize: '0.7rem' }}><Icono nombre="error" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Vencida</span>}
       </>;
@@ -160,9 +161,7 @@ function AdmSuscripciones() {
               </thead>
               <tbody>
                 {clubes.map(c => {
-                  const diasRestantes = c.fecha_vencimiento 
-                    ? Math.ceil((new Date(c.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24)) 
-                    : 0;
+                  const eSu = estadoSuscripcion(c); const diasRestantes = eSu.estado === 'por_vencer' || eSu.estado === 'al_dia' ? eSu.dias : 0;
 
                   return (
                     <tr key={c.id} style={{ borderBottom: '1px solid var(--border)' }}>
@@ -180,7 +179,7 @@ function AdmSuscripciones() {
                       <td style={{ padding: '15px 10px', color: 'var(--text-dim)' }}>
                         {c.fecha_vencimiento ? (
                           <>
-                            {new Date(c.fecha_vencimiento).toLocaleDateString('es-AR')}
+                            {fechaCorta(String(c.fecha_vencimiento))}
                             {c.suscripcion_activa && diasRestantes <= 5 && diasRestantes > 0 && <span style={{ color: '#facc15', marginLeft: '10px', fontSize: '0.7rem' }}><Icono nombre="aviso" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />({diasRestantes}d)</span>}
                             {c.suscripcion_activa && diasRestantes <= 0 && <span style={{ color: '#ef4444', marginLeft: '10px', fontSize: '0.7rem' }}><Icono nombre="error" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Vencida</span>}
                           </>

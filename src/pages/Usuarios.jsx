@@ -1,3 +1,4 @@
+import { estadoSuscripcion, fechaCorta } from '../utils/planes';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { useAuth } from '../context/AuthContext';
@@ -512,7 +513,7 @@ function Usuarios() {
                   </thead>
                   <tbody>
                     {clubes.map(c => {
-                      const estaVencido = c.fecha_vencimiento && new Date(c.fecha_vencimiento) < new Date();
+                      const estaVencido = ['gracia', 'solo_lectura'].includes(estadoSuscripcion(c).estado);
                       const estadoAprobado = c.suscripcion_activa && !estaVencido;
                       
                       return (
@@ -534,7 +535,7 @@ function Usuarios() {
                             </div>
                           </td>
                           <td style={{ padding: '12px 10px', color: estaVencido ? '#ef4444' : 'var(--text-dim)' }}>
-                            {c.fecha_vencimiento ? new Date(c.fecha_vencimiento).toLocaleDateString('es-AR') : 'Sin Límite'}
+                            {c.fecha_vencimiento ? fechaCorta(String(c.fecha_vencimiento)) : 'Sin Límite'}
                           </td>
                           <td style={{ padding: '12px 10px', fontFamily: 'monospace', fontSize: '0.7rem', color: 'var(--text-dim)' }}>
                             {c.id.split('-')[0]}...
