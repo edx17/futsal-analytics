@@ -5,6 +5,7 @@ import { Icono } from '../iconos';
 import Marca from './Marca';
 import Campanita from '../components/Campanita';
 import AvisoSuscripcion from './AvisoSuscripcion';
+import AvisosSuperuser from '../components/AvisosSuperuser';
 import SelectorRama from '../components/club/SelectorRama';
 import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
@@ -219,8 +220,11 @@ function Encabezado({ perfil, permisos, clubId, onPersonalizar, esMovil }) {
       {clubes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
     </select>
   );
-  const campanita = clubId && !permisos.esJugador && (
-    <div className="m-campanita"><Campanita clubId={clubId} misCategorias={perfil?.categorias_asignadas || []} perfilId={perfil?.id} /></div>
+  const campanita = (
+    <>
+      {permisos.esSuperUser && <AvisosSuperuser />}
+      {clubId && !permisos.esJugador && <div className="m-campanita"><Campanita clubId={clubId} misCategorias={perfil?.categorias_asignadas || []} perfilId={perfil?.id} /></div>}
+    </>
   );
 
   /* CELULAR: una sola fila (escudo, club, campanita y un botón con lo que

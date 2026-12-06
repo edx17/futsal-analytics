@@ -3,59 +3,80 @@ import { supabase } from '../supabase';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DIAS_TRIAL, planPorId } from '../utils/planes';
 import { Icono } from '../iconos';
+import Marca from '../ui/Marca';
+
+/* REGISTRO CON MAIL · crea la cuenta y el club con la prueba.
+ *
+ * El club y el perfil los crea la base al crearse la cuenta (trigger
+ * zz_vc_registrar_club), con los datos que van en vc_registro: club,
+ * nombre, rol, WhatsApp, ciudad y qué va a manejar. Son los mismos datos que
+ * pide la Bienvenida a quien entra con Google, así el seguimiento sale parejo.
+ * Desde el navegador no se puede crear un club ni darse un rol a uno mismo.
+ */
+
+const ROLES_CLUB = ['Entrenador / DT', 'Coordinador', 'Preparador físico', 'Dirigente / Comisión', 'Otro'];
+const TAMANOS = [['dt', 'Una categoría'], ['ct', '2 o 3 categorías'], ['club', 'Todo el club']];
+const QUE = [
+  ['citacion', 'Citación al grupo', 'El mensaje listo para WhatsApp.'],
+  ['nuevoPartido', 'El partido en vivo', 'Cada acción, con un par de toques.'],
+  ['wellness', 'Wellness y enfermería', 'Cómo llega cada jugador.'],
+  ['descargar', 'Informes en PDF', 'Cada partido, explicado.'],
+];
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
 
 export default function Registro() {
   const [searchParams] = useSearchParams();
-  const planElegido = searchParams.get('plan') || 'trial';
-  const planInteres = planPorId(planElegido);   // null si vino sin plan o con uno viejo
-  
-  const [formData, setFormData] = useState({
-    nombreClub: '',
-    nombreAdmin: '',
-    apellidoAdmin: '',
-    email: '',
-    password: ''
-  });
-  
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const planInteres = planPorId(searchParams.get('plan') || 'trial');   // null si vino sin plan o con uno viejo
   const navigate = useNavigate();
 
+  const [f, setF] = useState({
+    club: '', nombre: '', apellido: '', rol: ROLES_CLUB[0], whatsapp: '', ciudad: '',
+    tamano: planInteres ? planInteres.id : 'ct', email: '', password: '',
+  });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [pendienteConfirmar, setPendienteConfirmar] = useState(false);
+  const cambiar = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
-  /* El club y el perfil los crea la base al crearse la cuenta (trigger
-     zz_vc_registrar_club, migración 20260929120000), con los datos que van
-     en vc_registro. Desde el navegador no se puede crear un club ni darse un
-     rol a uno mismo: antes esta pantalla lo intentaba y el alta fallaba. */
-  const handleRegistro = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  const conGoogle = async () => {
     setError('');
+    const { error: err } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+    if (err) setError('No se pudo entrar con Google. Probá de nuevo.');
+  };
 
+  const registrar = async (e) => {
+    e.preventDefault();
+    setLoading(true); setError('');
     try {
       const { data, error: authError } = await supabase.auth.signUp({
-        email: formData.email.trim(),
-        password: formData.password,
+        email: f.email.trim(),
+        password: f.password,
         options: {
           data: {
             vc_registro: {
-              club: formData.nombreClub.trim(),
-              nombre_completo: `${formData.nombreAdmin} ${formData.apellidoAdmin}`.trim(),
-              plan_interes: planInteres ? planInteres.id : null,
+              club: f.club.trim(),
+              nombre_completo: `${f.nombre} ${f.apellido}`.trim(),
+              rol: f.rol, whatsapp: f.whatsapp.trim(), ciudad: f.ciudad.trim(),
+              plan_interes: f.tamano,
             },
           },
         },
       });
-
       if (authError) throw new Error(authError.message);
-      if (!data.user) throw new Error("No se pudo crear el usuario. Intentá nuevamente.");
-
-      // Con confirmación por mail no hay sesión todavía: el club ya quedó
-      // creado y se entra después de confirmar.
+      if (!data.user) throw new Error('No se pudo crear el usuario. Intentá nuevamente.');
+      // Con confirmación por mail no hay sesión todavía: el club ya quedó creado y se entra después de confirmar.
       if (!data.session) { setPendienteConfirmar(true); return; }
-
-      // A usarlo. Nadie paga antes de probar.
-      navigate('/inicio');
+      navigate('/inicio', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -63,77 +84,81 @@ export default function Registro() {
     }
   };
 
+  const cabecera = (
+    <header className="bv-cab">
+      <button type="button" className="rg-marca" onClick={() => navigate('/')} aria-label="Volver al inicio"><Marca variante={document.documentElement.getAttribute('data-fondo') === 'claro' ? 'claro' : 'oscuro'} /></button>
+      <div className="bv-cab-der">
+        <span className="bv-email rg-ya">¿Ya tenés cuenta?</span>
+        <button type="button" className="m-btn m-btn-s" style={{ minHeight: 36 }} onClick={() => navigate('/login')}>Iniciar sesión</button>
+      </div>
+    </header>
+  );
+
   if (pendienteConfirmar) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', width: '100%', background: 'var(--bg)', padding: '20px' }}>
-        <div style={{ background: 'var(--panel)', padding: 'clamp(24px, 6vw, 40px)', borderRadius: '8px', border: '1px solid var(--border)', width: '100%', maxWidth: '450px', textAlign: 'center' }}>
-          <div style={{ fontSize: '2.5rem' }}><Icono nombre="mail" size="1.2em" relleno="propio" /></div>
-          <h2 style={{ fontFamily: 'Outfit', fontWeight: 900 }}>REVISÁ TU MAIL</h2>
-          <p style={{ color: 'var(--text-dim)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-            Te mandamos un link a <strong style={{ color: 'var(--text)' }}>{formData.email}</strong> para confirmar la cuenta.
-            Tu club <strong style={{ color: 'var(--text)' }}>{formData.nombreClub}</strong> ya está creado: confirmá y entrá con tu mail y contraseña.
-          </p>
-          <button type="button" onClick={() => navigate('/login')} style={{ padding: '15px', background: 'var(--accent)', color: '#000', fontWeight: 800, border: 'none', cursor: 'pointer', borderRadius: '4px', marginTop: '10px', width: '100%' }}>
-            IR A INICIAR SESIÓN
-          </button>
-        </div>
+      <div className="bv-raiz">
+        {cabecera}
+        <main className="bv-cuerpo">
+          <div className="m-card bv-form bv-pendiente">
+            <div className="bv-estado aviso"><Icono nombre="mail" size={30} /></div>
+            <div className="m-rotulo">Falta un paso</div>
+            <h2 className="bv-h2">Revisá tu mail</h2>
+            <p className="bv-sub">Te mandamos un link a <b>{f.email}</b> para confirmar la cuenta. Tu club <b>{f.club}</b> ya está creado: confirmá y entrá con tu mail y contraseña.</p>
+            <div className="bv-botones"><button type="button" className="m-btn m-btn-p" onClick={() => navigate('/login', { replace: true })}>Ir a iniciar sesión</button></div>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', width: '100%', background: 'var(--bg)', padding: '20px' }}>
-      <div style={{ background: 'var(--panel)', padding: 'clamp(24px, 6vw, 40px)', borderRadius: '8px', border: '1px solid var(--border)', width: '100%', maxWidth: '450px' }}>
-        <h2 style={{ textAlign: 'center', marginBottom: '10px', fontFamily: 'Outfit', fontWeight: 900 }}>
-          CREAR <span style={{ color: 'var(--accent)' }}>CUENTA</span>
-        </h2>
-        <p style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: '0.85rem', marginBottom: '30px' }}>
-          {DIAS_TRIAL} días gratis con todo desbloqueado. Sin tarjeta.
-          {planInteres && <><br />Después seguís con el plan <strong style={{ color: 'var(--text)' }}>{planInteres.nombre}</strong>, si te sirve.</>}
-        </p>
-        
-        {error && <div style={{ color: '#ef4444', marginBottom: '15px', fontSize: '0.8rem', textAlign: 'center', background: 'rgba(239, 68, 68, 0.1)', padding: '10px', borderRadius: '4px' }}>{error}</div>}
-        
-        <form onSubmit={handleRegistro} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-dim)', letterSpacing: '1px' }}>NOMBRE DEL CLUB</label>
-            <input type="text" placeholder="Ej: Club Atlético Ejemplo" value={formData.nombreClub} onChange={(e) => setFormData({...formData, nombreClub: e.target.value})} style={inputStyle} required />
+    <div className="bv-raiz">
+      {cabecera}
+      <main className="bv-cuerpo rg-cuerpo">
+        <section className="rg-pitch">
+          <div className="m-rotulo">Prueba gratis · {DIAS_TRIAL} días</div>
+          <h1 className="m-titulo m-titulo-punto rg-h1">Creá la cuenta de tu club</h1>
+          <p className="bv-sub">Todo desbloqueado, sin tarjeta y sin permanencia.{planInteres && <> Después seguís con el plan <b>{planInteres.nombre}</b>, si te sirve.</>}</p>
+          <div className="rg-que">
+            {QUE.map(([ico, t, d]) => (
+              <div key={t} className="rg-que-item"><span className="bv-que-ico"><Icono nombre={ico} size={18} /></span><span><b>{t}</b><small>{d}</small></span></div>
+            ))}
           </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: '10px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-dim)', letterSpacing: '1px' }}>TU NOMBRE</label>
-              <input type="text" placeholder="Ej: Juan" value={formData.nombreAdmin} onChange={(e) => setFormData({...formData, nombreAdmin: e.target.value})} style={inputStyle} required />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-dim)', letterSpacing: '1px' }}>TU APELLIDO</label>
-              <input type="text" placeholder="Ej: Pérez" value={formData.apellidoAdmin} onChange={(e) => setFormData({...formData, apellidoAdmin: e.target.value})} style={inputStyle} required />
-            </div>
+          <div className="m-card rg-aviso">
+            <Icono nombre="usuarios" size={18} />
+            <span><b>¿Tu club ya usa Virtual.Club?</b> No crees otro: entrá con Google o con tu cuenta y pedile acceso a tu club desde la bienvenida.</span>
           </div>
+        </section>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-dim)', letterSpacing: '1px' }}>EMAIL DE ACCESO</label>
-            <input type="email" placeholder="tu@email.com" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} style={inputStyle} required />
+        <form className="m-card bv-form rg-form" onSubmit={registrar}>
+          <button type="button" className="m-btn m-btn-s rg-google" onClick={conGoogle}><GoogleLogo />Seguir con Google</button>
+          <div className="rg-o"><span>o con tu mail</span></div>
+
+          <div className="bv-campos">
+            <label className="bv-campo bv-ancho"><span className="m-rotulo">Nombre del club</span>
+              <input className="m-input" value={f.club} onChange={cambiar('club')} placeholder="Ej: Club Social y Deportivo del Barrio" required minLength={3} /></label>
+            <label className="bv-campo"><span className="m-rotulo">Tu nombre</span>
+              <input className="m-input" value={f.nombre} onChange={cambiar('nombre')} placeholder="Ej: Juan" required autoComplete="given-name" /></label>
+            <label className="bv-campo"><span className="m-rotulo">Tu apellido</span>
+              <input className="m-input" value={f.apellido} onChange={cambiar('apellido')} placeholder="Ej: Pérez" required autoComplete="family-name" /></label>
+            <label className="bv-campo"><span className="m-rotulo">Tu rol en el club</span>
+              <select className="m-input" value={f.rol} onChange={cambiar('rol')}>{ROLES_CLUB.map((r) => <option key={r}>{r}</option>)}</select></label>
+            <label className="bv-campo"><span className="m-rotulo">Tu WhatsApp</span>
+              <input className="m-input" value={f.whatsapp} onChange={cambiar('whatsapp')} placeholder="11 5555-5555" inputMode="tel" autoComplete="tel" /></label>
+            <label className="bv-campo bv-ancho"><span className="m-rotulo">Ciudad</span>
+              <input className="m-input" value={f.ciudad} onChange={cambiar('ciudad')} placeholder="Ej: Lomas de Zamora" autoComplete="address-level2" /></label>
+            <div className="bv-campo bv-ancho"><span className="m-rotulo">¿Qué vas a manejar?</span>
+              <div className="m-seg">{TAMANOS.map(([k, t]) => <button key={k} type="button" aria-pressed={f.tamano === k} onClick={() => setF((x) => ({ ...x, tamano: k }))}>{t}</button>)}</div></div>
+            <label className="bv-campo bv-ancho"><span className="m-rotulo">Email de acceso</span>
+              <input className="m-input" type="email" value={f.email} onChange={cambiar('email')} placeholder="tu@email.com" required autoComplete="email" /></label>
+            <label className="bv-campo bv-ancho"><span className="m-rotulo">Contraseña (mínimo 6 caracteres)</span>
+              <input className="m-input" type="password" value={f.password} onChange={cambiar('password')} placeholder="••••••••" minLength={6} required autoComplete="new-password" /></label>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-dim)', letterSpacing: '1px' }}>CONTRASEÑA (Min. 6 caracteres)</label>
-            <input type="password" placeholder="••••••••" value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} style={inputStyle} minLength="6" required />
-          </div>
-
-          <button type="submit" disabled={loading} style={{ padding: '15px', background: 'var(--accent)', color: '#000', fontWeight: 800, border: 'none', cursor: 'pointer', borderRadius: '4px', marginTop: '10px', transition: 'opacity 0.2s', opacity: loading ? 0.7 : 1 }}>
-            {loading ? 'CREANDO ENTORNO...' : 'COMENZAR AHORA'}
-          </button>
-
-          <div style={{ textAlign: 'center', marginTop: '15px', fontSize: '0.8rem' }}>
-            <span style={{ color: 'var(--text-dim)' }}>¿Ya tenés cuenta? </span>
-            <button type="button" onClick={() => navigate('/login')} style={{ background: 'none', border: 'none', color: 'var(--accent)', fontWeight: 'bold', cursor: 'pointer', textDecoration: 'underline' }}>Iniciá Sesión</button>
-          </div>
+          <p className="bv-nota"><Icono nombre="ok" size={14} />Con tu WhatsApp te escribimos para ayudarte a arrancar. No lo ve nadie más.</p>
+          {error && <p className="bv-error">{error}</p>}
+          <button type="submit" className="m-btn m-btn-p bv-enviar" disabled={loading}>{loading ? 'Creando tu club…' : 'Crear mi club y empezar la prueba'}</button>
         </form>
-      </div>
+      </main>
     </div>
   );
 }
-
-const inputStyle = { padding: '12px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: '4px', outline: 'none', fontSize: '16px' };

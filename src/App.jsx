@@ -354,7 +354,8 @@ useEffect(() => {
   const rutaSinBarra = ['/', '/login', '/registro', '/toma-datos', '/kiosco'].includes(location.pathname)
     || location.pathname.startsWith('/kiosco/') || location.pathname.startsWith('/unirse/');
   const conBarra = !!perfil && !rutaSinBarra && String(perfil?.rol || '').toLowerCase() !== 'juego' && localStorage.getItem('kiosco_mode') !== 'true';
-  const temaModerno = useTemaAplicado(moderna && conBarra, localStorage.getItem('club_id') || perfil?.club_id);
+  // El registro también va con la interfaz nueva (colores de Virtual.Club: todavía no hay club).
+  const temaModerno = useTemaAplicado(moderna && (conBarra || (!perfil && location.pathname === '/registro')), localStorage.getItem('club_id') || perfil?.club_id);
 
   if (loading) return null;
 
