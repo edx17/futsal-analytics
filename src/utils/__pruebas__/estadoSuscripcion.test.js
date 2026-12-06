@@ -30,3 +30,20 @@ describe('estadoSuscripcion', () => {
     expect(estadoSuscripcion(club('2026-12-20', { plan_actual: 'trial' }), NOCHE).esPrueba).toBe(true);
   });
 });
+
+import { semaforoUso, renovar } from '../planes';
+describe('semaforoUso', () => {
+  const ahora = new Date('2026-12-15T12:00:00Z');
+  const hace = (d) => new Date(ahora - d * 864e5).toISOString();
+  it('verde, amarillo y rojo', () => {
+    expect(semaforoUso({ ultimo_ingreso: hace(1), jugadores: 20 }, ahora)).toBe('verde');
+    expect(semaforoUso({ ultimo_ingreso: hace(1), jugadores: 0 }, ahora)).toBe('amarillo');
+    expect(semaforoUso({ ultimo_ingreso: hace(7), jugadores: 20 }, ahora)).toBe('amarillo');
+    expect(semaforoUso({ ultimo_ingreso: hace(12), jugadores: 20 }, ahora)).toBe('rojo');
+    expect(semaforoUso({ ultimo_ingreso: null, jugadores: 5 }, ahora)).toBe('rojo');
+  });
+  it('renovar suma a lo que queda o arranca de hoy (misma regla que registrar_pago)', () => {
+    expect(renovar('2099-01-10', { meses: 1 })).toBe('2099-02-10');
+    expect(renovar('2000-01-10', { meses: 1 }) >= new Date().toISOString().slice(0, 7)).toBe(true);
+  });
+});

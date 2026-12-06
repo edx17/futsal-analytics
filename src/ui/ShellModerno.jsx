@@ -6,6 +6,7 @@ import Marca from './Marca';
 import Campanita from '../components/Campanita';
 import AvisoSuscripcion from './AvisoSuscripcion';
 import AvisosSuperuser from '../components/AvisosSuperuser';
+import PrimeraVez from './PrimeraVez';
 import SelectorRama from '../components/club/SelectorRama';
 import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
@@ -395,6 +396,7 @@ export default function ShellModerno({ perfil, permisos, esMovil, esHerramienta,
         </>
       )}
 
+      {!permisos.esJugador && <PrimeraVez perfil={perfil} esMovil={esMovil} />}
       {personalizar && <Personalizar perfil={perfil} permisos={permisos} clubId={clubId} tema={tema} onCerrar={() => setPersonalizar(false)} />}
     </div>
   );

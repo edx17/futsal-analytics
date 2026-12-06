@@ -62,7 +62,7 @@ function MiSuscripcion() {
 
   const esPrueba = plan_actual === 'trial';
 
-  const club = perfil.clubes;
+  const club = { ...perfil.clubes, id: perfil.club_id };   // el join no trae el id
   const plan = planPorId(plan_actual);
   const limite = limiteDelClub(club);
   const fundador = esFundador(club);
