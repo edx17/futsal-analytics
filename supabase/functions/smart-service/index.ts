@@ -742,6 +742,99 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+
+// ============================================================================
+// Suscripciones: avisos al manager/administración del club y a Virtual.Club
+// (textos aprobados el 07/12/2026). Cada aviso sale una vez (tablon_notificado,
+// avisos_sistema.push_at, suscripcion_pagos.avisado_at).
+// ============================================================================
+
+const fechaCortaTs = (iso: string | null) => { const [a, m, d] = String(iso || "").slice(0, 10).split("-"); return a ? `${d}/${m}/${a}` : ""; };
+const plataTs = (m: any, moneda: string) => (m == null ? "" : moneda === "USD" ? `USD ${Number(m)}` : `$ ${Number(m).toLocaleString("es-AR")}`);
+
+async function avisosSuscripcion(hoy: string, sumar: (p: any) => void) {
+  const r = { club: 0, virtualclub: 0, errores: [] as string[] };
+  const { data: supers } = await supabase.from("perfiles").select("id").eq("rol", "superuser");
+  const idsSuper = (supers || []).map((x: any) => x.id);
+  const { data: subsSuper } = idsSuper.length
+    ? await supabase.from("push_subscriptions").select("*").in("perfil_id", idsSuper).is("jugador_id", null)
+    : { data: [] as any[] };
+  const aVirtualClub = async (payload: object) => { if ((subsSuper || []).length) { sumar(await enviarATodos(subsSuper!, payload)); r.virtualclub++; } };
+  const subsDecisores = async (clubId: string) => {
+    const { data: ps } = await supabase.from("perfiles").select("id").eq("club_id", clubId).in("rol", ["manager", "admin"]);
+    const ids = (ps || []).map((x: any) => x.id);
+    if (!ids.length) return [];
+    const { data } = await supabase.from("push_subscriptions").select("*").in("perfil_id", ids).is("jugador_id", null);
+    return data || [];
+  };
+
+  // 1. Altas, usuarios sin club y pagos informados → a Virtual.Club
+  const { data: avisos, error: eAv } = await supabase.from("avisos_sistema").select("id, tipo, club_id, datos")
+    .is("push_at", null).gte("creado_at", new Date(Date.now() - 2 * 864e5).toISOString());
+  if (eAv) r.errores.push(`avisos_sistema: ${eAv.message}`);
+  for (const a of avisos || []) {
+    const d = a.datos || {};
+    let payload: any = null;
+    if (a.tipo === "club_nuevo") {
+      const { data: c } = await supabase.from("clubes").select("fecha_vencimiento, contacto").eq("id", a.club_id).maybeSingle();
+      payload = { title: `🆕 Club nuevo: ${d.club || ""}`, body: `${c?.contacto?.nombre || d.email || "Alguien"} lo creó desde ${d.origen === "registro" ? "el registro" : "la bienvenida"}. Prueba hasta el ${fechaCortaTs(c?.fecha_vencimiento)}.` };
+    } else if (a.tipo === "usuario_nuevo") {
+      payload = { title: "👤 Usuario nuevo sin club", body: `${d.email || "Alguien"} entró y todavía no eligió club.` };
+    } else if (a.tipo === "pago_informado") {
+      payload = { title: `💸 ${d.club || "Un club"} informó un pago`, body: `${plataTs(d.monto, d.moneda)}. Revisá el comprobante en Suscripciones.` };
+    }
+    if (payload) await aVirtualClub({ ...payload, tag: `vc-${a.tipo}-${a.id}`, data: { url: "/admin/suscripciones" } });
+    await supabase.from("avisos_sistema").update({ push_at: new Date().toISOString() }).eq("id", a.id);
+  }
+
+  // 2. Vencimientos → al club (7/3/1/hoy, venció, solo lectura) y a Virtual.Club (3 días, venció, solo lectura)
+  const { data: clubes } = await supabase.from("clubes").select("id, nombre, plan_actual, suscripcion_activa, fecha_vencimiento, socio_fundador")
+    .eq("socio_fundador", false).not("fecha_vencimiento", "is", null);
+  for (const c of clubes || []) {
+    if (c.suscripcion_activa === false) continue;          // la suspensión a mano no se avisa sola
+    const vence = String(c.fecha_vencimiento).slice(0, 10);
+    const dias = Math.round((Date.parse(`${vence}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 864e5);
+    const que = c.plan_actual === "trial" ? "prueba" : "suscripción";
+    let clave = "", alClub: any = null, aVc: any = null;
+    if (dias >= 0 && dias <= 7) {
+      clave = dias === 0 ? "0" : dias <= 1 ? "1" : dias <= 3 ? "3" : "7";
+      alClub = dias === 0
+        ? { title: `⏳ Hoy vence tu ${que}`, body: "Renová hoy y no se corta nada." }
+        : { title: `⏳ Te quedan ${dias} ${dias === 1 ? "día" : "días"} de ${que}`, body: "Elegí tu plan en Mi suscripción y seguí sin cortes." };
+      if (clave === "3") aVc = { title: `⏳ A ${c.nombre} le quedan ${dias} días`, body: `${c.plan_actual === "trial" ? "Prueba" : `Plan ${String(c.plan_actual).toUpperCase()}`}, vence el ${fechaCortaTs(vence)}.` };
+    } else if (dias < 0 && dias >= -7) {
+      clave = "vencio";
+      const finGracia = new Date(Date.parse(`${vence}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
+      alClub = { title: "🔴 Tu suscripción venció", body: "Tenés 7 días para renovar; después la app queda en solo lectura." };
+      aVc = { title: `🔴 ${c.nombre} venció`, body: `Está en gracia hasta el ${fechaCortaTs(finGracia)}.` };
+    } else if (dias < -7 && dias >= -14) {
+      clave = "lectura";
+      alClub = { title: "🔒 Virtual.Club en solo lectura", body: "Podés ver y exportar todo. Renová para volver a cargar." };
+      aVc = { title: `🔒 ${c.nombre} pasó a solo lectura`, body: "Lleva 7 días vencido sin renovar." };
+    }
+    if (!clave) continue;
+    const runKey = `susc-${clave}-${vence}`;
+    if (await yaNotificado(c.id, runKey)) continue;
+    try {
+      const subs = await subsDecisores(c.id);
+      if (alClub && subs.length) { sumar(await enviarATodos(subs, { ...alClub, tag: runKey, data: { url: "/mi-suscripcion" } })); r.club++; }
+      if (aVc) await aVirtualClub({ ...aVc, tag: `vc-${runKey}-${c.id}`, data: { url: "/admin/suscripciones" } });
+    } catch (err: any) { r.errores.push(`${c.nombre}: ${err?.message || err}`); }
+    await marcarNotificado(c.id, runKey);
+  }
+
+  // 3. Pagos confirmados → al club
+  const { data: pagos, error: ePa } = await supabase.from("suscripcion_pagos").select("id, club_id, hasta")
+    .eq("estado", "confirmado").is("avisado_at", null).not("hasta", "is", null);
+  if (ePa) r.errores.push(`suscripcion_pagos: ${ePa.message}`);
+  for (const pg of pagos || []) {
+    const subs = await subsDecisores(pg.club_id);
+    if (subs.length) { sumar(await enviarATodos(subs, { title: "✅ Recibimos tu pago", body: `Tu acceso sigue hasta el ${fechaCortaTs(pg.hasta)}. ¡Gracias!`, tag: `pago-${pg.id}`, data: { url: "/mi-suscripcion" } })); r.club++; }
+    await supabase.from("suscripcion_pagos").update({ avisado_at: new Date().toISOString() }).eq("id", pg.id);
+  }
+  return r;
+}
+
 Deno.serve(async (req) => {
   // Preflight del navegador (esto es lo que faltaba: sin esto, cualquier
   // fetch() desde una pestaña de navegador falla por CORS antes de llegar acá).
@@ -914,8 +1007,11 @@ Deno.serve(async (req) => {
     }
   }
 
+  let suscripciones: any = null;
+  try { suscripciones = await avisosSuscripcion(hoy, sumar); } catch (err: any) { suscripciones = { error: String(err?.message || err) }; }
+
   return new Response(
-    JSON.stringify({ ok: true, clubesConPush, digestsEnviados, previasEnviadas, citacionesEnviadas, avisosJugadores, entregas }),
+    JSON.stringify({ ok: true, clubesConPush, digestsEnviados, previasEnviadas, citacionesEnviadas, avisosJugadores, suscripciones, entregas }),
     { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
   );
 });
