@@ -293,3 +293,16 @@ export const puedeEscribir = (club, ahora) => !['solo_lectura', 'suspendida'].in
 
 /** 'AAAA-MM-DD' → '04/01/2027'. */
 export const fechaCorta = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+
+/**
+ * Semáforo de uso de un club nuevo (panel de altas).
+ *   verde    · entró alguien en los últimos 3 días y ya cargó jugadores.
+ *   amarillo · entró en los últimos 10 días, o entra pero todavía no cargó jugadores.
+ *   rojo     · hace más de 10 días que nadie entra (o nunca entró).
+ */
+export function semaforoUso({ ultimo_ingreso, jugadores } = {}, ahora = new Date()) {
+  if (!ultimo_ingreso) return 'rojo';
+  const dias = (ahora - new Date(ultimo_ingreso)) / 864e5;
+  if (dias > 10) return 'rojo';
+  return dias <= 3 && Number(jugadores) > 0 ? 'verde' : 'amarillo';
+}

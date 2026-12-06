@@ -6,6 +6,8 @@ import { TablaResponsive } from '../components/TablaResponsive';
 import { Icono } from '../iconos';
 import { useVistaEnPrueba } from '../ui/vista';
 import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
+import PanelAltas from '../components/suscripcion/PanelAltas';
+import PagosClub from '../components/suscripcion/PagosClub';
 
 function AdmSuscripciones() {
   const { perfil } = useAuth();
@@ -133,6 +135,8 @@ function AdmSuscripciones() {
         <div style={{ fontSize: '2rem', fontWeight: 900, color: '#c084fc' }}>ADMINISTRAR SUSCRIPCIONES</div>
       </div>
 
+      <PanelAltas />
+
       <div className="bento-card">
         {loading ? (
           <div style={{ color: 'var(--text-dim)', textAlign: 'center', padding: '20px' }}>Cargando clubes...</div>
@@ -208,7 +212,7 @@ function AdmSuscripciones() {
       {/* MODAL DE EDICIÓN */}
       {clubSeleccionado && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', zIndex: 1100, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
-          <div className="bento-card" style={{ maxWidth: '500px', width: '100%', border: '1px solid #c084fc' }}>
+          <div className="bento-card" style={{ maxWidth: '640px', width: '100%', maxHeight: '92dvh', overflowY: 'auto', border: '1px solid #c084fc' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid var(--border)', paddingBottom: '15px' }}>
               <div style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--text)' }}>EDITAR CLUB: <span style={{ color: '#c084fc' }}>{clubSeleccionado.nombre}</span></div>
               <button aria-label="Cerrar" onClick={() => setClubSeleccionado(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text)', fontSize: '1.5rem', cursor: 'pointer', display: 'flex' }}><Icono nombre="cerrar" size="1em" /></button>
@@ -309,6 +313,7 @@ function AdmSuscripciones() {
               </button>
 
             </form>
+            <PagosClub key={clubSeleccionado.id} club={clubSeleccionado} onCambio={fetchClubes} />
           </div>
         </div>
       )}

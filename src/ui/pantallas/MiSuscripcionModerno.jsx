@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Icono } from '../../iconos';
+import InformarPago from '../../components/suscripcion/InformarPago';
 import { PLANES, COBRO, hayTransferencia, linkMP, whatsappLink, mensajeDePago, precioDe, formatARS, estadoSuscripcion, fechaCorta, DIAS_GRACIA } from '../../utils/planes';
 
 /* MI SUSCRIPCIÓN · interfaz moderna
@@ -115,6 +116,7 @@ export default function MiSuscripcionModerno({ v }) {
               <small className="ct-ayuda">Se abre WhatsApp con el aviso escrito (club, plan, monto y fecha). Mandá el comprobante y se activa el acceso.</small>
             </div>
           )}
+          {plan && <InformarPago club={club} planId={plan.id} ciclo={ciclo} />}
           {mp && (
             <div className="su-via">
               <span className="m-rotulo"><Icono nombre="tarjetaCredito" size={13} />Mercado Pago · tarjeta y cuotas</span>

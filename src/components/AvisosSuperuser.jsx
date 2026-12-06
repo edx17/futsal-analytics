@@ -16,6 +16,7 @@ const TIPOS = {
   club_nuevo: { ico: 'club', tono: 'ok', t: (d) => `Club nuevo: ${d.club || 'sin nombre'}` },
   usuario_nuevo: { ico: 'usuario', tono: 'info', t: () => 'Usuario nuevo sin club' },
   pedido_acceso: { ico: 'usuarios', tono: 'info', t: (d) => `Pedido de acceso a ${d.club || 'un club'}` },
+  pago_informado: { ico: 'recibo', tono: 'ok', t: (d) => `${d.club || 'Un club'} informó un pago` },
 };
 const ORIGEN = { registro: 'se registró con mail', bienvenida: 'lo creó desde la bienvenida' };
 
