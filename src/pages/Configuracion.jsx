@@ -104,7 +104,7 @@ function Configuracion() {
       
       setClubId(finalClubId);
       showToast('¡Club configurado con éxito!', 'success');
-      navigate('/'); 
+      navigate('/inicio', { replace: true });
     } catch (error) {
       showToast('Error al guardar: ' + error.message, 'error');
     }

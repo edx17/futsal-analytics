@@ -15,7 +15,28 @@
    PLANTILLA POR DEFECTO
    ══════════════════════════════════════════════════════════════════════════ */
 
-export const PLANTILLA_DEFAULT = `FECHA {{jornada}} - {{competicion}}🔰
+/* La de fábrica, igual para todos los clubes. Cada club la cambia y la
+   guarda para todo su cuerpo técnico desde Citación → "editar plantilla". */
+export const PLANTILLA_DEFAULT = `{{fecha_torneo}}
+{{cruce}}
+
+📆 Fecha: {{dia_semana}} {{fecha_corta}}
+🏟️ Sede: {{sede}}
+📍 Dirección: {{direccion}}
+
+🕜 Inicio: {{hora_partido}}
+🎽 *Citados: {{hora_citacion}}*
+
+*Convocados ({{cantidad}}):*
+{{convocados}}
+{{indumentaria_bloque}}{{entrada_bloque}}`;
+
+export const INDUMENTARIA_DEFAULT = '';
+
+/* El formato que el club fundador usaba antes de que hubiera plantilla
+   genérica. La migración 20261207120000 se la deja guardada como plantilla
+   propia, así su mensaje no cambia. Queda acá por si hay que restaurarla. */
+export const PLANTILLA_CLUB_FUNDADOR = `FECHA {{jornada}} - {{competicion}}🔰
 {{cruce}}
 
 📆 {{dia_semana}} {{fecha_corta}}
@@ -42,10 +63,12 @@ Entrada general: {{entrada}}
 
 🔰 *CREER PARA CREAR* 🔰`;
 
-export const INDUMENTARIA_DEFAULT = ` *Jugadores:* 
-CAMISETA AMARILLA
-SHORT VERDE
-MEDIAS VERDES`;
+/** Cómo se ordena la lista de convocados en el mensaje. */
+export const ORDENES_CONVOCADOS = [
+  ['alfabetico', 'Alfabético', 'Arqueros primero y el resto por apellido'],
+  ['puesto', 'Por puesto', 'Arqueros, cierres, alas y pivots'],
+  ['cuartetos', 'Por cuartetos', 'Arqueros y cada cuarteto que armes'],
+];
 
 /** Cuánto antes del inicio se cita, si nadie lo cambió. 90' = 1h30. */
 export const MINUTOS_ANTES_DEFAULT = 90;
@@ -88,23 +111,53 @@ export function restarMinutos(hora, minutos) {
 
 export const esArquero = (j) => String(j?.posicion || '').toLowerCase().includes('arquero');
 
+const PUESTOS = [
+  ['Arqueros', (p) => p.includes('arquero')],
+  ['Cierres', (p) => p.includes('cierre')],
+  ['Alas', (p) => p.includes('ala') && !p.includes('pivot')],
+  ['Ala pivots', (p) => p.includes('ala') && p.includes('pivot')],
+  ['Pivots', (p) => p.includes('pivot')],
+];
+
 /**
- * La lista de convocados como va al grupo: arqueros primero, línea en blanco,
- * y el resto ordenado por apellido. Cada renglón es ` *Apellido* , Nombre`.
+ * La lista de convocados como va al grupo. Cada renglón es `*Apellido*, Nombre`
+ * (el apellido en negrita de WhatsApp).
+ *   · alfabetico: arqueros primero, línea en blanco y el resto por apellido.
+ *   · puesto:     un bloque por puesto, con su título.
+ *   · cuartetos:  arqueros y después cada cuarteto (cuartetos = { idJugador: 1..n }).
+ * linea 'espaciada' es el formato del club fundador: ` *Apellido* , Nombre`.
  */
-export function formatearConvocados(jugadores = []) {
+export function formatearConvocados(jugadores = [], { orden = 'alfabetico', cuartetos = {}, linea = 'normal' } = {}) {
   const porApellido = (a, b) =>
     String(a.apellido || a.nombre || '').localeCompare(String(b.apellido || b.nombre || ''), 'es');
+  const renglon = (j) => {
+    const ape = j.apellido || j.nombre || '';
+    const nom = j.apellido ? (j.nombre || '') : '';      // sin apellido, el nombre ya va en negrita
+    if (!nom) return linea === 'espaciada' ? ` *${ape}*` : `*${ape}*`;
+    return linea === 'espaciada' ? ` *${ape}* , ${nom}` : `*${ape}*, ${nom}`;
+  };
+  const bloque = (titulo, lista) => (lista.length ? `${titulo ? `_${titulo}_\n` : ''}${[...lista].sort(porApellido).map(renglon).join('\n')}` : '');
+  const arqueros = jugadores.filter(esArquero);
+  const campo = jugadores.filter((j) => !esArquero(j));
 
-  const linea = (j) => ` *${j.apellido || j.nombre || ''}* , ${j.nombre || ''}`.trimEnd();
-
-  const arqueros = jugadores.filter(esArquero).sort(porApellido);
-  const resto = jugadores.filter(j => !esArquero(j)).sort(porApellido);
-
-  const bloques = [];
-  if (arqueros.length) bloques.push(arqueros.map(linea).join('\n'));
-  if (resto.length) bloques.push(resto.map(linea).join('\n'));
-  return bloques.join('\n\n');
+  let bloques;
+  if (orden === 'puesto') {
+    const usados = new Set();
+    bloques = PUESTOS.map(([titulo, es]) => {
+      const lista = jugadores.filter((j) => !usados.has(j) && es(String(j.posicion || '').toLowerCase()));
+      lista.forEach((j) => usados.add(j));
+      return bloque(titulo, lista);
+    });
+    bloques.push(bloque('Sin puesto', jugadores.filter((j) => !usados.has(j))));
+  } else if (orden === 'cuartetos') {
+    const nro = (j) => Number(cuartetos?.[String(j.id)]) || 0;
+    const numeros = [...new Set(campo.map(nro).filter((n) => n > 0))].sort((a, b) => a - b);
+    bloques = [bloque('Arqueros', arqueros), ...numeros.map((n) => bloque(`${n}° cuarteto`, campo.filter((j) => nro(j) === n))),
+      bloque(numeros.length ? 'Sin cuarteto' : '', campo.filter((j) => nro(j) === 0))];
+  } else {
+    bloques = [bloque('', arqueros), bloque('', campo)];
+  }
+  return bloques.filter(Boolean).join('\n\n');
 }
 
 /** 'Local' → `*Mi Club* vs Rival`. De visitante, al revés: el local va primero. */
@@ -120,6 +173,7 @@ export function formatearCruce({ miClub, rival, condicion }) {
 
 /** Los reemplazos disponibles, para poder listarlos en la ayuda de la pantalla. */
 export const PLACEHOLDERS = [
+  ['{{fecha_torneo}}', 'Fecha 5 - Torneo (lo que haya cargado)'],
   ['{{jornada}}', 'Número de fecha del torneo'],
   ['{{competicion}}', 'Nombre del torneo'],
   ['{{cruce}}', 'Local vs Visitante, con tu club en negrita'],
@@ -134,10 +188,12 @@ export const PLACEHOLDERS = [
   ['{{direccion}}', 'Calle y altura'],
   ['{{hora_partido}}', 'Hora de inicio (20.30hs.)'],
   ['{{hora_citacion}}', 'Hora de citación (19.00hs.)'],
-  ['{{convocados}}', 'La lista, arqueros primero'],
+  ['{{convocados}}', 'La lista, en el orden elegido'],
   ['{{cantidad}}', 'Cuántos convocados son'],
-  ['{{indumentaria}}', 'El bloque de indumentaria'],
+  ['{{indumentaria}}', 'La indumentaria, tal cual'],
+  ['{{indumentaria_bloque}}', 'Indumentaria con título (no sale si está vacía)'],
   ['{{entrada}}', 'Valor de la entrada'],
+  ['{{entrada_bloque}}', 'Entrada con título (no sale si está vacía)'],
 ];
 
 /**
@@ -149,11 +205,18 @@ export function resolverPlantilla(plantilla, datos = {}) {
   const {
     partido = {}, convocados = [], miClub = '',
     horaCitacion = '', indumentaria = '', entrada = '', direccion = '', sede = '',
+    orden = 'alfabetico', cuartetos = {}, linea = 'normal',
   } = datos;
 
   const f = partesDeFecha(partido.fecha);
 
+  const jornada = String(partido.jornada ?? '').trim();
+  const jornadaTxt = /^\d+$/.test(jornada) ? `Fecha ${jornada}` : jornada;
+  const indu = String(indumentaria || '').trim();
+  const ent = String(entrada || '').trim();
+
   const valores = {
+    fecha_torneo: [jornadaTxt, partido.competicion].filter(Boolean).join(' - '),
     jornada: partido.jornada ?? '',
     competicion: partido.competicion || '',
     cruce: formatearCruce({ miClub, rival: partido.rival, condicion: partido.condicion }),
@@ -168,10 +231,12 @@ export function resolverPlantilla(plantilla, datos = {}) {
     direccion: direccion || partido.direccion || '',
     hora_partido: formatearHora(partido.horario),
     hora_citacion: formatearHora(horaCitacion),
-    convocados: formatearConvocados(convocados),
+    convocados: formatearConvocados(convocados, { orden, cuartetos, linea }),
     cantidad: String(convocados.length),
     indumentaria: indumentaria || '',
     entrada: entrada || '',
+    indumentaria_bloque: indu ? `\n*Indumentaria:*\n${indu}\n` : '',
+    entrada_bloque: ent ? `\nEntrada: ${ent}\n` : '',
   };
 
   return String(plantilla || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (original, clave) =>

@@ -3,6 +3,7 @@
  * Motor táctico: FutsalBoard canvas (nativo, sin react-konva)
  */
 
+import { useVolver } from '../utils/useVolver';
 import { useState, useRef, useEffect, useReducer, useCallback, useMemo } from 'react'
 import { useConfigClub, segunClub } from '../club/useConfigClub';
 import { useEsMovil } from '../utils/useEsMovil'
@@ -248,6 +249,7 @@ const CreadorTareas = () => {
   const moderna = useVistaModerna();
   const location  = useLocation()
   const navigate  = useNavigate()
+  const volver = useVolver()
   const { showToast } = useToast()
   
   const { perfil } = useAuth()
@@ -1088,7 +1090,7 @@ const CreadorTareas = () => {
 
       {!esMovil && (
         <div className={`ct-header${tareaIdEditando?' edit-mode':''}`}>
-          <button className="ct-tbtn" onClick={()=>navigate(-1)} title="Volver a la pantalla anterior" style={{flexShrink:0}}><Icono nombre="volver" size="1.1em" relleno="propio" style={{ marginRight: 4 }} />Volver</button>
+          <button className="ct-tbtn" onClick={volver} title="Volver a la pantalla anterior" style={{flexShrink:0}}><Icono nombre="volver" size="1.1em" relleno="propio" style={{ marginRight: 4 }} />Volver</button>
           <div style={{width:1,height:26,background:'var(--border)',flexShrink:0}}/>
 
           {tareaIdEditando && <div style={{background:'var(--blue)',color:'#fff',padding:'4px 10px',borderRadius:'6px',fontSize:'0.75rem',fontWeight:'bold',flexShrink:0}}>MODO EDICIÓN</div>}
@@ -1184,7 +1186,7 @@ const CreadorTareas = () => {
           {esMovil && (
             <>
               <div style={{position:'absolute',top:0,left:0,right:0,height:'calc(env(safe-area-inset-top, 0px) + 60px)',background:'linear-gradient(to bottom,rgba(0,0,0,.85),transparent)',zIndex:10,pointerEvents:'none'}}/>
-              <button aria-label="Volver" onClick={()=>navigate(-1)} style={{position:'absolute',top:'calc(env(safe-area-inset-top, 0px) + 10px)',left:12,zIndex:20,background:'rgba(0,0,0,.7)',border:'1px solid #3a3f55',color:'#fff',width:38,height:38,borderRadius:'50%',fontSize:'1.1rem',display:'flex',alignItems:'center',justifyContent:'center',backdropFilter:'blur(8px)',WebkitBackdropFilter:'blur(8px)'}}><Icono nombre="volver" size="1.1em" /></button>
+              <button aria-label="Volver" onClick={volver} style={{position:'absolute',top:'calc(env(safe-area-inset-top, 0px) + 10px)',left:12,zIndex:20,background:'rgba(0,0,0,.7)',border:'1px solid #3a3f55',color:'#fff',width:38,height:38,borderRadius:'50%',fontSize:'1.1rem',display:'flex',alignItems:'center',justifyContent:'center',backdropFilter:'blur(8px)',WebkitBackdropFilter:'blur(8px)'}}><Icono nombre="volver" size="1.1em" /></button>
               {tareaIdEditando && <div style={{position:'absolute',top:'calc(env(safe-area-inset-top, 0px) + 14px)',left:60,zIndex:20,background:'var(--blue)',color:'#fff',padding:'4px 8px',borderRadius:5,fontSize:'0.7rem',fontWeight:'bold'}}>EDICIÓN</div>}
               <button onClick={()=>setShowModal(true)} style={{position:'absolute',top:'calc(env(safe-area-inset-top, 0px) + 10px)',right:12,zIndex:20,background:tareaIdEditando?'var(--blue)':'var(--accent)',color:tareaIdEditando?'#fff':'#000',border:'none',padding:'0 16px',height:38,borderRadius:18,fontSize:'.82rem',fontWeight:'bold',display:'flex',alignItems:'center',justifyContent:'center',backdropFilter:'blur(8px)',WebkitBackdropFilter:'blur(8px)'}}>
                 <Icono nombre="guardar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />{tareaIdEditando?'ACT.':'GUARDAR'}

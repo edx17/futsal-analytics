@@ -222,13 +222,14 @@ export default function Bienvenida() {
     .eq('user_id', id).in('estado', ['pendiente', 'rechazada']).order('created_at', { ascending: false }).limit(1)
     .then(({ data }) => data?.[0] || null);
   const mostrar = (p) => { setPedido(p); setPaso(p ? 'pendiente' : 'elegir'); };
-  const leerPedido = () => consultar(perfil?.id).then(mostrar);
+  const uid = perfil?.id || user?.id;   // la cuenta puede no tener perfil todavía
+  const leerPedido = () => consultar(uid).then(mostrar);
   useEffect(() => {
-    if (!perfil?.id) return undefined;
+    if (!uid) return undefined;
     let vivo = true;
-    consultar(perfil.id).then((p) => { if (vivo) mostrar(p); });
+    consultar(uid).then((p) => { if (vivo) mostrar(p); });
     return () => { vivo = false; };
-  }, [perfil?.id]);
+  }, [uid]);
 
   const cancelar = async () => {
     if (pedido) await supabase.rpc('cancelar_pedido_acceso', { p_id: pedido.id });

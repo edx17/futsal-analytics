@@ -46,7 +46,7 @@ function ItemNav({ s, nav, conEstrella = true }) {
 }
 
 /* ── Barra lateral ─────────────────────────────────────────────────────── */
-function Lateral({ permisos, perfilId, chica = false, onChica, onSalir, onManual, onIr, modo }) {
+function Lateral({ permisos, perfilId, chica = false, flotante = false, onChica, onSalir, onManual, onIr, modo }) {
   const { pathname } = useLocation();
   const grupos = useMemo(() => menuPara(permisos), [permisos]);
   const secciones = useMemo(() => seccionesPara(permisos), [permisos]);
@@ -80,13 +80,14 @@ function Lateral({ permisos, perfilId, chica = false, onChica, onSalir, onManual
   const ultimos = recientes.map((id) => porId.get(id)).filter((s) => s && !favs.includes(s.id)).slice(0, 4);
 
   return (
-    <aside className={`m-lateral${chica ? ' chica' : ''}`}>
+    <aside className={`m-lateral${chica ? ' chica' : ''}${flotante ? ' flotante' : ''}`}>
       <div className="m-lateral-cabeza">
         {!chica && <Marca variante={modo === 'claro' ? 'claro' : 'oscuro'} />}
         {onChica && (
           <button type="button" className="m-icono-btn" style={{ width: 36, height: 36, background: 'transparent', border: 'none' }}
-            aria-label={chica ? 'Abrir la barra' : 'Achicar la barra'} onClick={() => onChica(!chica)}>
-            <Icono nombre={chica ? 'barraCerrada' : 'barraAbierta'} size={18} />
+            aria-label={flotante ? 'Dejar la barra abierta' : chica ? 'Abrir la barra' : 'Achicar la barra'} title={flotante ? 'Dejar la barra abierta' : undefined}
+            onClick={() => onChica(flotante ? false : !chica)}>
+            <Icono nombre={chica || flotante ? 'barraCerrada' : 'barraAbierta'} size={18} />
           </button>
         )}
       </div>
@@ -357,14 +358,25 @@ export default function ShellModerno({ perfil, permisos, esMovil, esHerramienta,
     raiz.setProperty('--vc-seguro-abajo', esMovil ? '6px' : 'env(safe-area-inset-bottom, 12px)');
   }, [esMovil, chica]);
 
+  /* BARRA QUE SE REPLIEGA SOLA (compu): al entrar a una pantalla desde la
+     barra, queda en íconos para no molestar. Con el mouse encima se asoma
+     entera, flotando sobre la pantalla (no corre el contenido), y se vuelve a
+     replegar al salir. La flechita de arriba la deja abierta hasta la próxima
+     vez que se entre a una pantalla. */
+  const [asomada, setAsomada] = useState(false);
+  const demora = useRef(null);
+  const asomar = () => { if (!chica) return; clearTimeout(demora.current); demora.current = setTimeout(() => setAsomada(true), 160); };
+  const esconder = () => { clearTimeout(demora.current); setAsomada(false); };
   const lateral = (enCajon) => (
-    <Lateral permisos={permisos} perfilId={perfilId} chica={!enCajon && chica} onChica={enCajon ? null : cambiarChica}
-      onSalir={onSalir} onManual={() => { setCajon(false); onManual(); }} onIr={() => setCajon(false)} modo={tema.modo} />
+    <Lateral permisos={permisos} perfilId={perfilId} chica={!enCajon && chica && !asomada} flotante={!enCajon && chica && asomada}
+      onChica={enCajon ? null : (v) => { esconder(); cambiarChica(v); }}
+      onSalir={onSalir} onManual={() => { setCajon(false); onManual(); }}
+      onIr={() => { setCajon(false); if (!enCajon) { esconder(); cambiarChica(true); } }} modo={tema.modo} />
   );
 
   return (
     <div className="m-shell">
-      {!esMovil && lateral(false)}
+      {!esMovil && <div className={`m-lateral-hueco${chica ? ' chica' : ''}`} onMouseEnter={asomar} onMouseLeave={esconder}>{lateral(false)}</div>}
       <div className="m-principal">
         <div className="m-scroll">
           {!(esHerramienta && !esMovil) && (

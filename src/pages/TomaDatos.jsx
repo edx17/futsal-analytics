@@ -1,3 +1,4 @@
+import { useVolver } from '../utils/useVolver';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
@@ -20,6 +21,7 @@ const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 function TomaDatos() {
   const location = useLocation();
   const navigate = useNavigate();
+  const volver = useVolver();
   const partido = location.state?.partido;
   const clubId = localStorage.getItem('club_id');
   const pitchRef = useRef(null);
@@ -124,7 +126,7 @@ function TomaDatos() {
   const [optBajoPresion, setOptBajoPresion] = useState(false);
 
   useEffect(() => {
-    if (!partido) navigate('/');
+    if (!partido) navigate('/inicio', { replace: true });
   }, [partido, navigate]);
 
   useEffect(() => {
@@ -1616,13 +1618,13 @@ function TomaDatos() {
               Si no gira, revisá que no esté bloqueada la rotación.
             </div>
             <button onClick={girarYPantallaCompleta} style={{ ...itemMenu, background: 'var(--accent)', color: '#000', border: 'none', maxWidth: '280px' }}>⤢ PANTALLA COMPLETA</button>
-            <button onClick={() => navigate(-1)} style={{ ...itemMenu, maxWidth: '280px' }}><Icono nombre="volver" size="1.1em" relleno="propio" style={{ marginRight: 6 }} />VOLVER</button>
+            <button onClick={volver} style={{ ...itemMenu, maxWidth: '280px' }}><Icono nombre="volver" size="1.1em" relleno="propio" style={{ marginRight: 6 }} />VOLVER</button>
           </div>
         )}
 
         {/* Barra de arriba */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 8px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-          <button onClick={() => navigate(-1)} style={tBtn} aria-label="Volver"><Icono nombre="volver" size="1.1em" /></button>
+          <button onClick={volver} style={tBtn} aria-label="Volver"><Icono nombre="volver" size="1.1em" /></button>
           <div style={{ ...tBtn, fontFamily: 'JetBrains Mono', fontSize: '1.1rem', gap: '6px', cursor: 'default' }}>
             <span style={{ color: 'var(--accent)' }}>{statsEnVivo.golesMios}</span><span style={{ color: '#555' }}>-</span><span style={{ color: '#ef4444' }}>{statsEnVivo.golesRival}</span>
           </div>
@@ -1767,7 +1769,7 @@ function TomaDatos() {
           
           <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
             <button 
-              onClick={() => navigate(-1)} 
+              onClick={volver} 
               style={{ padding: '6px 12px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-dim)', borderRadius: '4px', cursor: 'pointer', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', transition: '0.2s' }}
               onMouseOver={(e) => e.target.style.color = '#fff'}
               onMouseOut={(e) => e.target.style.color = 'var(--text-dim)'}

@@ -351,3 +351,10 @@ html[data-ui="moderna"] { --mb-pad: 20px; }
   .m-centro-tit h1 { font-size: 28px; }
   .m-centro-tit .m-btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
 }
+
+/* Barra que se repliega sola: el hueco guarda el ancho de los íconos y la barra
+   asomada flota encima del contenido (ShellModerno.jsx). */
+.m-lateral-hueco { position: relative; flex: 0 0 auto; display: flex; height: 100%; }
+.m-lateral-hueco.chica { width: var(--m-lateral-chica); }
+.m-lateral.flotante { position: absolute; top: 0; left: 0; bottom: 0; z-index: 1200; box-shadow: 18px 0 50px rgb(0 0 0 / .35); animation: m-asoma .14s ease-out; }
+@keyframes m-asoma { from { transform: translateX(-12px); opacity: .6; } to { transform: none; opacity: 1; } }

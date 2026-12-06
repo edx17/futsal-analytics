@@ -1,3 +1,4 @@
+import { hayPantallaAnterior } from '../utils/useVolver';
 import React, { useState, useEffect } from 'react';
 import { useCategorias } from '../utils/useCategorias';
 import { supabase } from '../supabase';
@@ -75,7 +76,7 @@ const CreadorFisico = () => {
   }, [hayCambios]);
   const volver = () => {
     if (hayCambios && !window.confirm('Tenés cambios sin guardar en la rutina. ¿Salir igual?')) return;
-    navigate(-1);
+    if (hayPantallaAnterior()) navigate(-1); else navigate('/inicio', { replace: true });
   };
 
   // --- FUNCIONES GIMNASIO ---
