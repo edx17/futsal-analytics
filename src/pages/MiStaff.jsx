@@ -6,6 +6,7 @@ import { useToast } from '../components/ToastContext';
 import { useEsMovil } from '../utils/useEsMovil';
 import { useVistaModerna } from '../ui/vista';
 import MiStaffModerno from '../ui/pantallas/MiStaffModerno';
+import PedidosAcceso from '../components/PedidosAcceso';
 
 // --- Iconos ---
 const IconEdit = () => (
@@ -121,9 +122,11 @@ export default function MiStaff() {
 
   if (loading) return <div style={{ color: 'var(--text-dim)', padding: '20px' }}>Cargando staff...</div>;
 
+  const pedidos = <PedidosAcceso clubId={clubIdObjetivo} categorias={segunClub(categoriasClub, configClub)} onCambio={fetchStaffYClubData} />;
+
   if (moderna) {
     return (
-      <MiStaffModerno v={{
+      <MiStaffModerno v={{ pedidos,
         staff, categorias: segunClub(categoriasClub, configClub), categoriasModal: segunClub(categoriasClub, configClub),
         abrirModalEdicion, modalAbierto, setModalAbierto, usuarioEditando, categoriasSeleccionadas, toggleCategoria, guardarCambios, guardando,
       }} />
@@ -138,6 +141,7 @@ export default function MiStaff() {
         </h1>
         <p style={{ color: 'var(--text-dim)', fontSize: '0.85rem' }}>Gestioná los accesos de tu cuerpo técnico.</p>
       </div>
+      {pedidos}
 
       <div style={{ display: 'grid', gridTemplateColumns: esMovil ? '1fr' : 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '20px' }}>
         {staff.map(usuario => {

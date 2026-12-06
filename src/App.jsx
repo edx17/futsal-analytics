@@ -28,6 +28,8 @@ import Login from './pages/Login';
 import Inicio from './pages/Inicio';
 
 const NuevoPartido        = lazy(() => import('./pages/NuevoPartido'));
+const Bienvenida          = lazy(() => import('./pages/Bienvenida'));
+import { estadoSuscripcion } from './utils/planes';
 const ContinuarPartido    = lazy(() => import('./pages/ContinuarPartido'));
 const TomaDatos           = lazy(() => import('./pages/TomaDatos'));
 const TomaDatosOffline    = lazy(() => import('./pages/TomaDatosOffline'));
@@ -407,10 +409,11 @@ useEffect(() => {
     return <Navigate to={esStaff ? `/${atajo[1]}` : `/kiosco?ir=${atajo[1]}`} replace />;
   }
 
+  /* Suscripción: vencida no bloquea (7 días de gracia y después solo lectura,
+     con el cartel de AvisoSuscripcion y la base que no deja cargar). Sólo la
+     suspensión a mano de Virtual.Club manda a Mi suscripción. */
   const club = perfil?.clubes;
-  const isVencido = club?.fecha_vencimiento ? new Date(club.fecha_vencimiento) < new Date() : false;
-
-  if (perfil && !permisos.esSuperUser && club && (club.suscripcion_activa === false || isVencido) && !isSuscripcionPath) {
+  if (perfil && !permisos.esSuperUser && club && estadoSuscripcion(club).estado === 'suspendida' && !isSuscripcionPath) {
     return <Navigate to="/mi-suscripcion" replace />;
   }
 
@@ -433,6 +436,17 @@ useEffect(() => {
           </Routes>
         </Suspense>
         </LimiteDeError>
+      </main>
+    );
+  }
+
+  /* SIN CLUB: entró (por ejemplo con Google) y todavía no es de ningún club.
+     Antes veía "El club aún no está configurado" sin salida; ahora elige crear
+     su club (prueba) o pedirle acceso al suyo. */
+  if (perfil && !perfil.club_id && !permisos.esSuperUser && !isKioscoMode) {
+    return (
+      <main className="app-content-fullscreen">
+        <LimiteDeError><Suspense fallback={<CargandoPantalla />}><Bienvenida /></Suspense></LimiteDeError>
       </main>
     );
   }

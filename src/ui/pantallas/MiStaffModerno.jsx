@@ -37,7 +37,7 @@ function Persona({ u, categorias, onEditar }) {
 }
 
 export default function MiStaffModerno({ v }) {
-  const { staff, categorias, abrirModalEdicion, modalAbierto, setModalAbierto, usuarioEditando, categoriasSeleccionadas, toggleCategoria, guardarCambios, guardando, categoriasModal } = v;
+  const { pedidos, staff, categorias, abrirModalEdicion, modalAbierto, setModalAbierto, usuarioEditando, categoriasSeleccionadas, toggleCategoria, guardarCambios, guardando, categoriasModal } = v;
   const direccion = staff.filter((u) => DIRECCION.includes(u.rol));
   const ct = staff.filter((u) => !DIRECCION.includes(u.rol));
   const cobertura = categorias.map((c) => ({ c, n: ct.filter((u) => catsDe(u).includes(c)).length }));
@@ -50,6 +50,8 @@ export default function MiStaffModerno({ v }) {
           <h1 className="m-titulo m-titulo-punto">Mi staff</h1>
         </div>
       </div>
+
+      {pedidos}
 
       <section className="m-card fs-sec">
         <div className="mb-cab"><span className="mb-rotulo"><Icono nombre="plantel" size={15} />Cuerpo técnico por categoría</span></div>

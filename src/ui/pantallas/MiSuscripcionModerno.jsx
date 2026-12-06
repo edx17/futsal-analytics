@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Icono } from '../../iconos';
-import { PLANES, COBRO, hayTransferencia, linkMP, whatsappLink, mensajeDePago, precioDe, formatARS } from '../../utils/planes';
+import { PLANES, COBRO, hayTransferencia, linkMP, whatsappLink, mensajeDePago, precioDe, formatARS, estadoSuscripcion, fechaCorta, DIAS_GRACIA } from '../../utils/planes';
 
 /* MI SUSCRIPCIÓN · interfaz moderna
  *
@@ -22,12 +22,14 @@ function Copiar({ etiqueta, valor }) {
 }
 
 export default function MiSuscripcionModerno({ v }) {
-  const { club, plan, limite, fundador, categoriasUsadas, esPrueba, diasRestantes, fechaFormateada, hayVencimiento, pagarPorWhatsapp } = v;
+  const { club, plan, limite, fundador, categoriasUsadas, esPrueba, fechaFormateada, hayVencimiento, pagarPorWhatsapp } = v;
   const [ciclo, setCiclo] = useState('mensual');
-  const activa = !!club.suscripcion_activa;
-  const estado = !activa ? ['susp', 'Suspendida', 'El acceso está pausado hasta registrar el pago.']
-    : esPrueba ? ['borde', 'En prueba', hayVencimiento ? `La prueba termina el ${fechaFormateada}.` : 'Período de prueba.']
-      : ['ok', 'Al día', fundador ? 'Socio fundador: sin cargo.' : hayVencimiento ? `Próximo vencimiento: ${fechaFormateada}.` : 'Sin vencimiento registrado.'];
+  const es = estadoSuscripcion(club);
+  const estado = es.estado === 'suspendida' ? ['susp', 'Suspendida', 'El acceso está pausado hasta registrar el pago.']
+    : es.estado === 'solo_lectura' ? ['susp', 'Solo lectura', `Venció el ${fechaCorta(es.vence)} y pasaron los ${DIAS_GRACIA} días de gracia. Se puede ver y exportar todo, pero no cargar nada hasta renovar. El kiosco de los jugadores está en pausa.`]
+      : es.estado === 'gracia' ? ['susp', 'Vencida · en gracia', `Venció el ${fechaCorta(es.vence)}. Todo sigue andando hasta el ${fechaCorta(es.finGracia)}; después queda en solo lectura.`]
+        : esPrueba ? ['borde', 'En prueba', hayVencimiento ? `La prueba termina el ${fechaFormateada}.` : 'Período de prueba.']
+          : ['ok', 'Al día', fundador ? 'Socio fundador: sin cargo.' : hayVencimiento ? `Próximo vencimiento: ${fechaFormateada}.` : 'Sin vencimiento registrado.'];
   const pct = limite && categoriasUsadas != null ? Math.min(100, Math.round((categoriasUsadas / limite) * 100)) : null;
   const precio = plan ? precioDe(plan.id, ciclo) : null;
   const mp = plan ? linkMP(plan.id, ciclo) : '';
@@ -54,7 +56,7 @@ export default function MiSuscripcionModerno({ v }) {
           </div>
         </div>
         <p className="su-txt">{estado[2]}</p>
-        {activa && hayVencimiento && diasRestantes > 0 && diasRestantes <= 5 && <div className="m-aviso"><Icono nombre="aviso" size={15} />Vence en {diasRestantes} {diasRestantes === 1 ? 'día' : 'días'}.</div>}
+        {es.estado === 'por_vencer' && <div className="m-aviso"><Icono nombre="aviso" size={15} />{es.dias === 0 ? 'Vence hoy.' : `Vence en ${es.dias} ${es.dias === 1 ? 'día' : 'días'}.`}</div>}
 
         <div className="su-uso">
           <div className="su-uso-cab"><span>Categorías en uso</span><b>{categoriasUsadas == null ? '…' : limite == null ? `${categoriasUsadas} · sin límite` : `${categoriasUsadas} de ${limite}`}</b></div>

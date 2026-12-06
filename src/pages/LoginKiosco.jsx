@@ -1,3 +1,5 @@
+import { puedeEscribir } from '../utils/planes';
+import KioscoPausado from '../components/KioscoPausado';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useConfigClub, segunClub } from '../club/useConfigClub';
 import { supabase } from '../supabase';
@@ -190,6 +192,8 @@ export default function LoginKiosco() {
   const [clubId, setClubId] = useState(
     searchParams.get('club') || localStorage.getItem('kiosco_club_id')
   );
+  // Suscripción pausada (pasada la gracia o suspendida): el kiosco no deja entrar.
+  const [pausado, setPausado] = useState(null);
 
   // 🔐 FORZAR SESIÓN KIOSCO REAL
   useEffect(() => {
@@ -210,6 +214,9 @@ export default function LoginKiosco() {
         if (clubId) {
           localStorage.setItem('kiosco_club_id', clubId);
           localStorage.setItem('club_id', clubId);
+          const { data: est } = await supabase.rpc('estado_suscripcion_kiosco', { p_club_id: clubId });
+          const fila = Array.isArray(est) ? est[0] : est;
+          setPausado(fila && !puedeEscribir(fila) ? fila : null);
           fetchPlantel(clubId);
         }
       } catch (err) {
@@ -489,6 +496,8 @@ export default function LoginKiosco() {
     if (filtroCategoria === 'Todas') return jugadores;
     return jugadores.filter(j => j.categoria === filtroCategoria);
   }, [jugadores, filtroCategoria]);
+
+  if (clubId && pausado) return <KioscoPausado club={pausado} onDesvincular={() => { localStorage.removeItem('kiosco_club_id'); setPausado(null); setClubId(null); }} />;
 
   if (!clubId) {
     return (
