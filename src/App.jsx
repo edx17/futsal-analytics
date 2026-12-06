@@ -32,7 +32,6 @@ const Bienvenida          = lazy(() => import('./pages/Bienvenida'));
 import { estadoSuscripcion } from './utils/planes';
 const ContinuarPartido    = lazy(() => import('./pages/ContinuarPartido'));
 const TomaDatos           = lazy(() => import('./pages/TomaDatos'));
-const TomaDatosOffline    = lazy(() => import('./pages/TomaDatosOffline'));
 const Resumen             = lazy(() => import('./pages/Resumen'));
 const JugadorPerfil       = lazy(() => import('./pages/JugadorPerfil'));
 const Temporada           = lazy(() => import('./pages/Temporada'));
@@ -167,7 +166,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/inicio" element={<ProtectedRoute><Inicio /></ProtectedRoute>} />
-      <Route path="/analisis-offline" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><TomaDatosOffline /></ProtectedRoute>} />
+      {/* /analisis-offline: dado de baja (08/12/2026), cae en el comodín y vuelve al inicio. */}
       <Route path="/nuevo-partido" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><NuevoPartido /></ProtectedRoute>} />
       <Route path="/continuar-partido" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><ContinuarPartido /></ProtectedRoute>} />
       <Route path="/presentismo" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><Presentismo /></ProtectedRoute>} />
@@ -267,7 +266,7 @@ function AppLayout() {
 
    HERRAMIENTAS: el análisis offline y el creador táctico ocupan todo el alto
    del área de trabajo, sin el margen de las demás pantallas. */
-const RUTAS_HERRAMIENTA = ['/analisis-offline', '/creador-tareas'];
+const RUTAS_HERRAMIENTA = ['/creador-tareas'];
 const esHerramienta = RUTAS_HERRAMIENTA.includes(location.pathname);
 
 useEffect(() => {

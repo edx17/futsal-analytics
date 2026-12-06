@@ -20,7 +20,7 @@ import { getColorAccion } from '../utils/helpers';
 import { disponibilidadDe } from '../utils/disponibilidad';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaJugador from '../placas/PlacaJugador';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import JugadorModerno, { DirectorioModerno } from '../ui/pantallas/JugadorModerno';
 import Expl from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
@@ -422,7 +422,7 @@ function JugadorPerfil() {
   const [mostrarPlaca, setMostrarPlaca] = useState(null);
   const [mostrarInforme, setMostrarInforme] = useState(false);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna (nunca el kiosco).
-  const enPrueba = useVistaEnPrueba() && !isKiosco;
+  const enPrueba = useVistaModerna() && !isKiosco;
   const [explicar, cambiarExplicar] = useExplicaciones();
   const ex = enPrueba && explicar;
 

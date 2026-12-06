@@ -35,7 +35,7 @@ import InformePartido from '../components/informe/InformePartido';
 import CanchasTodas from '../components/analisis/CanchasTodas';
 import Expl, { InterruptorExpl } from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import ResumenModerno from '../ui/pantallas/ResumenModerno';
 
 // Componente para la Malla de Microzonas Tácticas (Filtro ZONAS)
@@ -363,7 +363,7 @@ function Resumen() {
 
   const esMovil = useEsMovil();
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
 
   // NUEVO ESTADO: VISTA EXPRESS O AVANZADA
   const [vistaActiva, setVistaActiva] = useState('express');

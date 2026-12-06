@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { createClient } from '@supabase/supabase-js';
 import { useCategorias } from '../utils/useCategorias';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
 
 function Usuarios() {
@@ -46,7 +46,7 @@ function Usuarios() {
   // --- TABS PARA SUPERUSER ---
   const [tabActiva, setTabActiva] = useState('usuarios'); // 'usuarios' | 'clubes'
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
 
   useEffect(() => {
     fetchUsuarios();

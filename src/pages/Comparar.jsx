@@ -5,7 +5,7 @@ import { useDatosPlantel } from '../utils/useDatosPlantel';
 import { procesarPlantel } from '../analytics/plantel';
 import { METRICAS, conPorcentajes, valorDe, ganador, reparto, resumen, DUR_PARTIDO } from '../analytics/comparar';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno, { Lista, Seg, BotonExplicar } from '../ui/pantallas/AnalisisModerno';
 import Expl from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
@@ -43,7 +43,7 @@ export default function Comparar() {
      alguien de 120 premia al que jugó más, no al que rindió mejor. */
   const [normalizar, setNormalizar] = useState(true);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna (nunca el kiosco).
-  const enPrueba = useVistaEnPrueba() && !isKiosco;
+  const enPrueba = useVistaModerna() && !isKiosco;
   const [explicar, cambiarExplicar] = useExplicaciones();
   const ex = enPrueba && explicar;
 

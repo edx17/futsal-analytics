@@ -16,7 +16,7 @@ export const useVistaModerna = () => useContext(VistaModerna);
  * useVistaEnPrueba() se ve sólo si el que entra es el superusuario (y tiene
  * prendida la interfaz moderna); el resto sigue viendo la versión de siempre
  * dentro del marco nuevo. Para soltarla a todos, la pantalla pasa a
- * useVistaModerna(). (Hoy no hay ninguna en prueba.)
+ * useVistaModerna(). (Hoy no hay ninguna en prueba: el 08/12/2026 se soltaron todas.)
  */
 export const VistaEnPrueba = createContext(false);
 export const useVistaEnPrueba = () => {

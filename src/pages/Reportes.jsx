@@ -18,7 +18,7 @@ import { leerDevolucionYStaff, leerFisicoYCondicion } from '../reportes/devoluci
 import '../reportes/reportes.css';
 import { useNavigate } from 'react-router-dom';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno, { Lista } from '../ui/pantallas/AnalisisModerno';
 
 /* REPORTES DE CIERRE DE AÑO
@@ -111,7 +111,7 @@ export default function Reportes() {
   const [presentando, setPresentando] = useState(false);
   /* Rediseño en prueba (sólo superusuario): "Jugador vs jugador" sale de
      Reportes y se hace desde Comparar, que es la pantalla para eso. */
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
   const navigate = useNavigate();
 
   const temporadas = useMemo(

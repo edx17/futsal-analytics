@@ -10,7 +10,7 @@ import { Icono } from '../iconos';
 import ModalPlaca from '../placas/ModalPlaca';
 import PlacaPlantel from '../placas/PlacaPlantel';
 import { datosDelClub } from '../placas/club';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno, { Chips, Lista, Seg, BotonExplicar } from '../ui/pantallas/AnalisisModerno';
 import Expl from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
@@ -34,7 +34,7 @@ export default function ResumenPlantel() {
   const [sortDir, setSortDir] = useState('desc');
   const [verPlaca, setVerPlaca] = useState(false);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
   const [explicar, cambiarExplicar] = useExplicaciones();
   const ex = enPrueba && explicar;
 

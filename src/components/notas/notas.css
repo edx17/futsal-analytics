@@ -58,3 +58,7 @@
 .nt-acciones button:hover { color: var(--text, #fff); }
 .nt-acciones .nt-borrar:hover { color: #ef4444; }
 .nt-compacto .nt-lista { max-height: 360px; overflow-y: auto; }
+/* Interfaz moderna */
+.nt-buscar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.nt-buscar .m-input { flex: 1 1 240px; }
+.nt-moderna .nt-nota { background: var(--s1); border: 1px solid var(--line); border-radius: var(--m-radio, 16px); }

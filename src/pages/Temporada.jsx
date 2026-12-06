@@ -57,7 +57,7 @@ const analizarRachas = (historial = []) => {
 import { useAuth } from '../context/AuthContext'; 
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import TemporadaModerno from '../ui/pantallas/TemporadaModerno';
 import Expl from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
@@ -305,7 +305,7 @@ function Temporada() {
   const [mostrarReporte, setMostrarReporte] = useState(false);
   const [mostrarInforme, setMostrarInforme] = useState(false);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
   const [explicar, cambiarExplicar] = useExplicaciones();
   const ex = enPrueba && explicar;
 

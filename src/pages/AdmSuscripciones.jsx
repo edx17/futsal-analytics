@@ -4,7 +4,7 @@ import { PLANES, precioDe, renovar, esFundador, estadoSuscripcion, fechaCorta } 
 import { useAuth } from '../context/AuthContext';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { Icono } from '../iconos';
-import { useVistaEnPrueba } from '../ui/vista';
+import { useVistaModerna } from '../ui/vista';
 import AnalisisModerno from '../ui/pantallas/AnalisisModerno';
 import PanelAltas from '../components/suscripcion/PanelAltas';
 import PagosClub from '../components/suscripcion/PagosClub';
@@ -23,7 +23,7 @@ function AdmSuscripciones() {
   });
   const [guardando, setGuardando] = useState(false);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
-  const enPrueba = useVistaEnPrueba();
+  const enPrueba = useVistaModerna();
   const [ahora] = useState(() => Date.now());
 
   // Verificación de seguridad: Solo el SuperUser debería ver esto
