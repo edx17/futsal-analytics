@@ -4,6 +4,7 @@ import { supabase } from '../supabase';
 import { Icono } from '../iconos';
 import Marca from './Marca';
 import Campanita from '../components/Campanita';
+import AvisoSuscripcion from './AvisoSuscripcion';
 import SelectorRama from '../components/club/SelectorRama';
 import SelectorCategoria from './SelectorCategoria';
 import Personalizar from './Personalizar';
@@ -365,6 +366,7 @@ export default function ShellModerno({ perfil, permisos, esMovil, esHerramienta,
           {!(esHerramienta && !esMovil) && (
             <Encabezado perfil={perfil} permisos={permisos} clubId={clubId} esMovil={esMovil} onPersonalizar={() => setPersonalizar(true)} />
           )}
+          {!esHerramienta && <AvisoSuscripcion club={perfil?.clubes} rol={permisos.rolActual} esSuperUser={permisos.esSuperUser} />}
           <main className={`m-contenido${esHerramienta && !esMovil ? ' herramienta' : ''}`}><VistaModerna.Provider value><VistaEnPrueba.Provider value={!!permisos.esSuperUser}>{children}</VistaEnPrueba.Provider></VistaModerna.Provider></main>
         </div>
       </div>

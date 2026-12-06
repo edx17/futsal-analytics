@@ -241,3 +241,55 @@ export const categoriasDe = (jugadores = []) => {
   });
   return [...set];
 };
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ESTADO DE LA SUSCRIPCIÓN
+   Una sola regla para la app, el kiosco y los avisos:
+   · al día / en prueba ........ todo anda.
+   · por vencer (≤ 7 días) ..... todo anda, con un aviso amarillo.
+   · en gracia (7 días después del vencimiento) ... todo anda, con un cartel rojo.
+   · solo lectura (pasada la gracia) .............. se ve y se exporta, no se carga nada;
+                                                    el kiosco muestra "suscripción pausada".
+   · suspendida (la apagó Virtual.Club a mano) ..... sólo Mi suscripción, como siempre.
+   Las fechas son días de Argentina: el club vence al terminar el día de su
+   vencimiento, no a las 21 hs del día anterior (que es lo que pasaba al
+   comparar contra la medianoche de Londres).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+export const DIAS_GRACIA = 7;
+export const DIAS_AVISO_VENCIMIENTO = 7;
+
+/** El día de hoy en Argentina, como 'AAAA-MM-DD'. */
+export function hoyArgentina(ahora = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora);
+}
+
+const diasEntre = (desdeISO, hastaISO) =>
+  Math.round((Date.UTC(...hastaISO.split('-').map((n, i) => Number(n) - (i === 1 ? 1 : 0))) -
+              Date.UTC(...desdeISO.split('-').map((n, i) => Number(n) - (i === 1 ? 1 : 0)))) / 864e5);
+
+/**
+ * Cómo está la suscripción de un club hoy.
+ * Devuelve { estado, dias, vence, finGracia, esPrueba } donde `dias` es
+ * cuántos días quedan (para vencer o para que termine la gracia).
+ */
+export function estadoSuscripcion(club, ahora = new Date()) {
+  if (!club) return { estado: 'sin_club', dias: null, vence: null, finGracia: null, esPrueba: false };
+  const esPrueba = String(club.plan_actual || '').toLowerCase() === 'trial';
+  const vence = club.fecha_vencimiento ? String(club.fecha_vencimiento).slice(0, 10) : null;
+  if (club.suscripcion_activa === false) return { estado: 'suspendida', dias: null, vence, finGracia: null, esPrueba };
+  if (!vence) return { estado: 'al_dia', dias: null, vence: null, finGracia: null, esPrueba };
+  const hoy = hoyArgentina(ahora);
+  const quedan = diasEntre(hoy, vence);           // 0 = vence hoy (todavía vale)
+  if (quedan >= 0) return { estado: quedan < DIAS_AVISO_VENCIMIENTO ? 'por_vencer' : 'al_dia', dias: quedan, vence, finGracia: null, esPrueba };
+  const finGracia = (() => { const d = new Date(`${vence}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + DIAS_GRACIA); return d.toISOString().slice(0, 10); })();
+  const restanGracia = diasEntre(hoy, finGracia);
+  if (restanGracia >= 0) return { estado: 'gracia', dias: restanGracia, vence, finGracia, esPrueba };
+  return { estado: 'solo_lectura', dias: 0, vence, finGracia, esPrueba };
+}
+
+/** ¿Puede cargar o modificar datos? (La base lo controla igual.) */
+export const puedeEscribir = (club, ahora) => !['solo_lectura', 'suspendida'].includes(estadoSuscripcion(club, ahora).estado);
+
+/** 'AAAA-MM-DD' → '04/01/2027'. */
+export const fechaCorta = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');

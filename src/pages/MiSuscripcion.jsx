@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabase';
 import { planPorId, limiteDelClub, esFundador, categoriasDe, formatARS, whatsappLink,
-         COBRO, hayTransferencia, linkMP, precioDe, mensajeDePago } from '../utils/planes';
+         COBRO, hayTransferencia, linkMP, precioDe, mensajeDePago, estadoSuscripcion, fechaCorta } from '../utils/planes';
 import { Icono } from '../iconos';
 import { useVistaModerna } from '../ui/vista';
 import MiSuscripcionModerno from '../ui/pantallas/MiSuscripcionModerno';
@@ -56,13 +56,9 @@ function MiSuscripcion() {
   const { nombre, plan_actual, suscripcion_activa, fecha_vencimiento } = perfil.clubes;
 
   // Formatear fecha (si existe)
-  const fechaFormateada = fecha_vencimiento 
-    ? new Date(fecha_vencimiento).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    : 'No registrada';
-
-  const diasRestantes = fecha_vencimiento 
-    ? Math.ceil((new Date(fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24))
-    : 0;
+  // Días de Argentina (antes se calculaba contra la medianoche de Londres y salía un día corrido).
+  const fechaFormateada = fecha_vencimiento ? fechaCorta(String(fecha_vencimiento)) : 'No registrada';
+  const diasRestantes = fecha_vencimiento ? Math.max(0, estadoSuscripcion(perfil.clubes).dias ?? 0) : 0;
 
   const esPrueba = plan_actual === 'trial';
 

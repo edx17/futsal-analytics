@@ -42,57 +42,27 @@ import { leerReglasDisciplina } from '../utils/reglasDisciplina';
    VERSION_ACTUAL en localStorage y no vuelve hasta el próximo release.
    Para publicar novedades: subí VERSION_ACTUAL y editá NOVEDADES_VERSION.
 ============================================================================ */
-const VERSION_ACTUAL = 'v0.00202612011602';
+const VERSION_ACTUAL = 'v1.00202612061026';
 const LS_VERSION_VISTA = 'vc_version_novedades_vista';
 
-const NOVEDADES_TITULO = 'Planificación y Disciplina, renovadas';
-const NOVEDADES_BAJADA = 'Banco de tareas, Libro táctico y Videoanálisis con el diseño nuevo, y Disciplina con una sola cuenta de amarillas para toda la app, que ahora se reinicia por período.';
+const NOVEDADES_TITULO = 'Más rápida y con manual nuevo';
+const NOVEDADES_BAJADA = 'El Microciclo carga mucho más rápido, las ventanas en el celular ya no quedan tapadas y el Manual de uso muestra la app como es hoy.';
 
 const NOVEDADES_VERSION = [
   {
-    grupo: 'Planificación',
-    color: '#a855f7',
-    items: [
-      { t: 'Banco de tareas', d: 'Tarjetas con la pizarra de cada tarea, filtros por naturaleza y orden. Nueva tarea desde la pizarra, una rutina física o un video.' },
-      { t: 'Libro táctico', d: 'Las jugadas por situación, arrancando en "Todas". "Nueva jugada" abre la pizarra lista para el libro, y el PDF sale de lo que estás viendo.' },
-      { t: 'Videoanálisis', d: 'Tus videos con miniatura, botonera con colores y atajos de teclado, modo cine, y el explorador para armar playlists y compartirlas con los jugadores.' },
-      { t: 'Microciclo y creadores', d: 'Resumen de la semana con la carga de cada día, creador físico con plantillas de cancha y rutinas que se cargan en la sesión.' },
-    ],
-  },
-  {
-    grupo: 'Disciplina',
-    color: '#facc15',
-    items: [
-      { t: 'Una sola cuenta', d: 'Disciplina, el Inicio, la Citación y el kiosco cuentan igual las amarillas y las suspensiones. Antes, en enero, podían no coincidir.' },
-      { t: 'Reinicio por período', d: 'Las amarillas vuelven a cero el 1° de enero, o cuando el staff reinicia (por ejemplo, al empezar el Clausura), de una categoría o de todas.' },
-      { t: 'Lo pendiente se decide', d: 'Si alguien termina el período con una fecha sin cumplir, elegís jugador por jugador si la cumple igual o se anula. Las rojas siguen hasta cumplirse.' },
-      { t: 'El corte del club', d: 'Elegís cada cuántas amarillas se gana una fecha, y vale en toda la app.' },
-    ],
-  },
-  {
-    grupo: 'Interfaz nueva',
+    grupo: 'Mejoras',
     color: '#00ff88',
     items: [
-      { t: 'Con la cara de tu club', d: 'Toda la app toma los colores y el escudo del club, en modo oscuro o claro. Se cambia desde Personalizar.' },
-      { t: 'Centro de mando', d: 'El próximo partido fijo arriba, y bloques que elegís, ordenás y agrandás. El manager define con qué arranca cada rol.' },
-      { t: 'Colores que no engañan', d: 'Ganado, empatado y perdido son siempre verde, gris y rojo, sea cual sea el color del club.' },
+      { t: 'Microciclo más rápido', d: 'Todo lo de la semana se pide a la vez: arma la pantalla en mucho menos tiempo.' },
+      { t: 'Guardar en el celular', d: 'Las ventanas ya no quedan detrás de la barra de abajo: el botón Guardar siempre se ve.' },
+      { t: 'Resumen por partido', d: 'El marcador entra en un renglón en cualquier celular, y goles y tarjetas salen en orden.' },
     ],
   },
   {
-    grupo: 'Agenda',
-    color: '#22d3ee',
+    grupo: 'Manual de uso',
+    color: '#38bdf8',
     items: [
-      { t: 'Tu agenda personal', d: 'Tus reuniones, tareas y recordatorios junto a partidos, entrenamientos, aptos, cuotas y cumpleaños.' },
-      { t: 'Avisos', d: 'Elegís cuándo te avisa. Llega a la campanita y al celular, aunque la app esté cerrada.' },
-      { t: 'Con el staff', d: 'Es privada, pero podés invitar a otros del staff o compartirla con el cuerpo técnico.' },
-    ],
-  },
-  {
-    grupo: 'Competición',
-    color: '#fbbf24',
-    items: [
-      { t: 'Mis torneos y Otras competencias', d: 'Resumen, tabla con escudos, fixture por fecha, reportes y la llave de la copa, con el diseño nuevo.' },
-      { t: 'Partido', d: 'Nuevo partido, Continuar partido, Citación y Rivales también estrenan diseño.' },
+      { t: 'Todo al día', d: 'Pantallas nuevas en compu y celular, y dos secciones nuevas: cómo moverse en la app y Personalizar.' },
     ],
   },
 ];
@@ -1514,14 +1484,14 @@ export default function Inicio() {
       {/* MODAL NOVEDADES DE VERSIÓN */}
       {mostrarNovedadesVersion && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.92)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 3500, padding: esMovil ? 12 : 20 }}>
-          <div style={{ background: '#0d0d0d', border: '1px solid var(--accent)', borderRadius: 10, maxWidth: 640, width: '100%', maxHeight: '92vh', display: 'flex', flexDirection: 'column', animation: 'fadeIn 0.3s', boxShadow: '0 10px 50px rgba(0,0,0,0.9)' }}>
+          <div style={{ background: 'var(--panel, #0d0d0d)', border: '1px solid var(--accent)', borderRadius: 10, maxWidth: 640, width: '100%', maxHeight: '92vh', display: 'flex', flexDirection: 'column', animation: 'fadeIn 0.3s', boxShadow: '0 10px 50px rgba(0,0,0,0.9)' }}>
 
             {/* Encabezado */}
             <div style={{ padding: esMovil ? '22px 20px 16px' : '30px 30px 20px', textAlign: 'center', borderBottom: '1px solid var(--border)' }}>
               <span style={{ background: 'rgba(0,255,136,0.1)', color: 'var(--accent)', padding: '6px 12px', borderRadius: 20, fontSize: '0.65rem', fontWeight: 900, letterSpacing: '1px', border: '1px solid rgba(0,255,136,0.3)', fontFamily: 'JetBrains Mono, monospace' }}>
                 {VERSION_ACTUAL.toUpperCase()}
               </span>
-              <h2 style={{ color: '#fff', marginTop: 18, marginBottom: 6, fontSize: esMovil ? '1.25rem' : '1.6rem', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+              <h2 style={{ color: 'var(--text)', marginTop: 18, marginBottom: 6, fontSize: esMovil ? '1.25rem' : '1.6rem', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
                 {NOVEDADES_TITULO}
               </h2>
               <p style={{ color: 'var(--text-dim)', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
