@@ -52,7 +52,8 @@ export default function PanelAltas() {
           return (
             <div key={c.id} className="pal-fila" role="row">
               <span className="pal-club"><i className={`pal-luz ${luz}`} title={SEMAFORO[luz] || 'Socio fundador'} />
-                <span><b>{c.nombre}</b><small>{[c.contacto?.nombre, c.contacto?.ciudad].filter(Boolean).join(' · ') || '—'}{link && <> · <a href={link} target="_blank" rel="noreferrer" title="Abre WhatsApp con el mensaje de seguimiento escrito">Escribirle</a></>}</small></span></span>
+                <span><b>{c.nombre}</b><small>{[c.contacto?.nombre, c.contacto?.ciudad].filter(Boolean).join(' · ') || '—'}{link && <> · <a href={link} target="_blank" rel="noreferrer" title="Abre WhatsApp con el mensaje de seguimiento escrito">Escribirle</a></>}
+                  {!link && c.contacto?.email && <> · <a href={`mailto:${c.contacto.email}?subject=${encodeURIComponent('Tu prueba de Virtual.Club')}&body=${encodeURIComponent(mensajeSeguimiento(c, e, luz))}`} title="No dejó WhatsApp: le escribís por mail">Mail</a></>}</small></span></span>
               <span data-t="Alta">{hace(c.fecha_creacion)}</span>
               <span data-t="Plan" className={e.estado === 'gracia' || e.estado === 'solo_lectura' ? 'pal-mal' : ''}>{plan}</span>
               <span data-t="Jugadores">{c.jugadores}</span>
