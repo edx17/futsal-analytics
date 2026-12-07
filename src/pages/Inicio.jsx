@@ -292,24 +292,28 @@ export default function Inicio() {
 
   // CT: forzado a la categoría de mayor jerarquía entre sus asignadas (Primera antes que Tercera, etc.)
   // El CT no tiene opción "Todas" en el selector, así que siempre cae en una categoría concreta.
+  /* Con la interfaz moderna la categoría la resuelve el selector del encabezado
+     (SelectorCategoria). Resolverla también acá, con otra lista (la de partidos),
+     los hacía pisarse sin fin: club con jugadores en Quinta y partidos en Primera. */
   useEffect(() => {
+    if (moderna) return;
     if (misCategorias.length > 0 && (!categoriaActiva || categoriaActiva === 'Todas' || !misCategorias.includes(categoriaActiva))) {
       const top = categoriaInicial(misCategorias);
       if (top && top !== categoriaActiva) { setCategoriaActiva(top); localStorage.setItem('dash_categoria', top); }
     }
-  }, [esCT, misCategorias, categoriaActiva]);
+  }, [esCT, misCategorias, categoriaActiva, moderna]);
 
   // Resto de roles: NO arrancar en "Todas", pero respetarla si el usuario la elige a propósito.
   // Solo resolvemos a la categoría de mayor jerarquía cuando no hay una selección válida todavía
   // ('' = sin resolver, o una categoría que ya no existe). "Todas" cuenta como válida y se respeta.
   useEffect(() => {
-    if (misCategorias.length > 0 || categoriasDisponibles.length === 0) return;
+    if (moderna || misCategorias.length > 0 || categoriasDisponibles.length === 0) return;
     const valida = categoriaActiva === 'Todas' || categoriasDisponibles.includes(categoriaActiva);
     if (!valida) {
       const top = categoriaInicial(categoriasDisponibles);
       if (top) { setCategoriaActiva(top); localStorage.setItem('dash_categoria', top); }
     }
-  }, [categoriasDisponibles, categoriaActiva, misCategorias.length]);
+  }, [categoriasDisponibles, categoriaActiva, misCategorias.length, moderna]);
 
   /* ---- DATOS ---- */
   const [novedades, setNovedades] = useState([]);
