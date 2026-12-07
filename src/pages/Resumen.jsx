@@ -167,8 +167,9 @@ const calcularRatingQuintetoAvanzado = (q) => {
   return Math.max(1, Math.min(10, rating));
 };
 
-export const PitchLinesOptimized = ({ stroke = "rgba(255,255,255,0.2)", strokeWidth = 0.5 }) => (
-  <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 0, pointerEvents: 'none' }}>
+// Líneas en currentColor: --cancha-linea las oscurece en modo claro (blancas sobre blanco no se veían).
+export const PitchLinesOptimized = ({ stroke = "currentColor", strokeWidth = 0.5 }) => (
+  <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 0, pointerEvents: 'none', color: 'var(--cancha-linea, rgba(255,255,255,0.2))' }}>
     <rect x="0" y="0" width="100" height="50" fill="none" stroke={stroke} strokeWidth={strokeWidth} />
     <line x1="50" y1="0" x2="50" y2="50" stroke={stroke} strokeWidth={strokeWidth} />
     <circle cx="50" cy="25" r="7.5" fill="none" stroke={stroke} strokeWidth={strokeWidth} />
@@ -278,7 +279,7 @@ const GraficoMomentumPartido = ({ eventos }) => {
   if (!eventos || eventos.length === 0) return null;
 
   return (
-    <div style={{ background: 'rgba(20, 20, 20, 0.8)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)', marginTop: '20px', marginBottom: '20px' }}>
+    <div style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)', marginTop: '20px', marginBottom: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
         <h3 style={{ color: 'var(--text)', margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Momentum del Partido</h3>
         <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontWeight: 600 }}>PRESIÓN MINUTO A MINUTO</span>
@@ -1748,7 +1749,7 @@ const COLORS_ORIGEN = {
             </div>
             
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <div className="pitch-container" style={{ width: '100%', maxWidth: '800px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid rgba(255,255,255,0.2)' }}>
+              <div className="pitch-container" style={{ width: '100%', maxWidth: '800px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid var(--border)' }}>
                 <PitchLinesOptimized />
                 
                 {tipoMapa === 'calor' && (

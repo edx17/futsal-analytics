@@ -56,6 +56,9 @@
 /* Sin el relieve, en claro las tarjetas siguen siendo rectángulos blancos
    pegados a un fondo casi blanco. La sombra es lo que hace el trabajo que
    en oscuro hace la diferencia de brillo. */
+/* Líneas de las canchas (PitchLinesOptimized): oscuras sobre el fondo claro. */
+:root[data-theme='light'], html[data-ui="moderna"][data-fondo="claro"] { --cancha-linea: rgba(15, 23, 42, 0.28); }
+
 :root[data-theme='light'] .bento-card,
 :root[data-theme='light'] .pitch-container {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.10);
