@@ -85,7 +85,7 @@ function Elegir({ nombre, onClub, onUnirse }) {
 }
 
 function ClubNuevo({ nombre, onVolver, onCreado }) {
-  const [f, setF] = useState({ club: '', nombre: nombre || '', rol: ROLES_CLUB[0], whatsapp: '', ciudad: '', tamano: 'ct' });
+  const [f, setF] = useState({ club: '', nombre: nombre || '', rol: '', whatsapp: '', ciudad: '', tamano: 'ct' });
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const cambiar = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -108,15 +108,15 @@ function ClubNuevo({ nombre, onVolver, onCreado }) {
       <p className="bv-sub">Vas a quedar como manager: después sumás a tu cuerpo técnico y a los jugadores.</p>
       <div className="bv-campos">
         <label className="bv-campo bv-ancho"><span className="m-rotulo">Nombre del club</span>
-          <input className="m-input" value={f.club} onChange={cambiar('club')} placeholder="Ej: Club Social y Deportivo del Barrio" autoFocus /></label>
+          <input className="m-input" value={f.club} onChange={cambiar('club')} placeholder="Ej: Club Social y Deportivo del Barrio" autoFocus required minLength={3} /></label>
         <label className="bv-campo"><span className="m-rotulo">Tu nombre</span>
-          <input className="m-input" value={f.nombre} onChange={cambiar('nombre')} placeholder="Nombre y apellido" /></label>
+          <input className="m-input" value={f.nombre} onChange={cambiar('nombre')} placeholder="Nombre y apellido" required pattern=".*\S\s+\S.*" title="Tu nombre y tu apellido" /></label>
         <label className="bv-campo"><span className="m-rotulo">Tu rol en el club</span>
-          <select className="m-input" value={f.rol} onChange={cambiar('rol')}>{ROLES_CLUB.map((r) => <option key={r}>{r}</option>)}</select></label>
+          <select className="m-input" value={f.rol} onChange={cambiar('rol')} required><option value="" disabled>Elegí tu rol</option>{ROLES_CLUB.map((r) => <option key={r}>{r}</option>)}</select></label>
         <label className="bv-campo"><span className="m-rotulo">Tu WhatsApp</span>
-          <input className="m-input" value={f.whatsapp} onChange={cambiar('whatsapp')} placeholder="11 5555-5555" inputMode="tel" /></label>
+          <input className="m-input" value={f.whatsapp} onChange={cambiar('whatsapp')} placeholder="11 5555-5555" inputMode="tel" required pattern="[\d\s\(\)\+\-]{8,}" title="Tu número de WhatsApp, con característica" /></label>
         <label className="bv-campo"><span className="m-rotulo">Ciudad</span>
-          <input className="m-input" value={f.ciudad} onChange={cambiar('ciudad')} placeholder="Ej: Lomas de Zamora" /></label>
+          <input className="m-input" value={f.ciudad} onChange={cambiar('ciudad')} placeholder="Ej: Lomas de Zamora" required /></label>
         <div className="bv-campo bv-ancho"><span className="m-rotulo">¿Qué vas a manejar?</span>
           <div className="m-seg">{TAMANOS.map(([k, t]) => <button key={k} type="button" aria-pressed={f.tamano === k} onClick={() => setF((x) => ({ ...x, tamano: k }))}>{t}</button>)}</div></div>
       </div>

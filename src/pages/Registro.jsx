@@ -40,7 +40,7 @@ export default function Registro() {
   const navigate = useNavigate();
 
   const [f, setF] = useState({
-    club: '', nombre: '', apellido: '', rol: ROLES_CLUB[0], whatsapp: '', ciudad: '',
+    club: '', nombre: '', apellido: '', rol: '', whatsapp: '', ciudad: '',
     tamano: planInteres ? planInteres.id : 'ct', email: '', password: '',
   });
   const [error, setError] = useState('');
@@ -142,11 +142,11 @@ export default function Registro() {
             <label className="bv-campo"><span className="m-rotulo">Tu apellido</span>
               <input className="m-input" value={f.apellido} onChange={cambiar('apellido')} placeholder="Ej: Pérez" required autoComplete="family-name" /></label>
             <label className="bv-campo"><span className="m-rotulo">Tu rol en el club</span>
-              <select className="m-input" value={f.rol} onChange={cambiar('rol')}>{ROLES_CLUB.map((r) => <option key={r}>{r}</option>)}</select></label>
+              <select className="m-input" value={f.rol} onChange={cambiar('rol')} required><option value="" disabled>Elegí tu rol</option>{ROLES_CLUB.map((r) => <option key={r}>{r}</option>)}</select></label>
             <label className="bv-campo"><span className="m-rotulo">Tu WhatsApp</span>
-              <input className="m-input" value={f.whatsapp} onChange={cambiar('whatsapp')} placeholder="11 5555-5555" inputMode="tel" autoComplete="tel" /></label>
+              <input className="m-input" value={f.whatsapp} onChange={cambiar('whatsapp')} placeholder="11 5555-5555" inputMode="tel" required pattern="[\d\s\(\)\+\-]{8,}" title="Tu número de WhatsApp, con característica" autoComplete="tel" /></label>
             <label className="bv-campo bv-ancho"><span className="m-rotulo">Ciudad</span>
-              <input className="m-input" value={f.ciudad} onChange={cambiar('ciudad')} placeholder="Ej: Lomas de Zamora" autoComplete="address-level2" /></label>
+              <input className="m-input" value={f.ciudad} onChange={cambiar('ciudad')} placeholder="Ej: Lomas de Zamora" required autoComplete="address-level2" /></label>
             <div className="bv-campo bv-ancho"><span className="m-rotulo">¿Qué vas a manejar?</span>
               <div className="m-seg">{TAMANOS.map(([k, t]) => <button key={k} type="button" aria-pressed={f.tamano === k} onClick={() => setF((x) => ({ ...x, tamano: k }))}>{t}</button>)}</div></div>
             <label className="bv-campo bv-ancho"><span className="m-rotulo">Email de acceso</span>
