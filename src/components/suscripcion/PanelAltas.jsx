@@ -13,17 +13,25 @@ const hace = (iso) => {
 const wa = (n) => { const d = String(n || '').replace(/\D/g, ''); return d.length >= 8 ? `https://wa.me/${d.startsWith('54') ? d : `549${d}`}` : null; };
 const SEMAFORO = { verde: 'Lo está usando', amarillo: 'Tibio', rojo: 'Frío' };
 
-/* Mensaje de seguimiento según cómo viene el club (textos aprobados el 07/12/2026). */
+/* Mensaje de seguimiento según cómo viene el club (textos aprobados el 07/12/2026).
+ * Devuelve { asunto, texto }: el asunto y la firma van sólo en el mail. */
+const FIRMA = '\n\n—\nEdu Theunynck\nVirtual.Club · La app que le ordena la semana a tu club\nWhatsApp: +54 9 11 6718-2751';
+
 function mensajeSeguimiento(c, e, luz) {
   const nombre = String(c.contacto?.nombre || '').split(' ')[0] || '';
   const hola = `¡Hola${nombre ? ` ${nombre}` : ''}!`;
   if (e.estado === 'por_vencer') {
     const plan = planPorId(c.plan_actual) || planPorId('ct');
-    return `${hola} A ${c.nombre} le quedan ${e.dias} días de prueba. ¿Seguimos? El plan ${plan.nombre} sale ${precioDe(plan.id).etiqueta}. Si querés te paso los datos para transferir, o desde Mi suscripción podés subir el comprobante.`;
+    const quedan = e.dias === 1 ? 'queda 1 día' : `quedan ${e.dias} días`;
+    return { asunto: e.dias === 0 ? 'Hoy termina tu prueba' : `Te ${quedan} de prueba`,
+      texto: `${hola} ${e.dias === 0 ? `Hoy se termina la prueba de Virtual.Club en ${c.nombre}.` : `A ${c.nombre} le ${quedan} de prueba de Virtual.Club.`}\nSi les está sirviendo, el plan ${plan.nombre} sale ${precioDe(plan.id).etiqueta}. Pueden pagar por transferencia o Mercado Pago y subir el comprobante desde Mi suscripción: sigue todo igual, sin cortes y con lo que ya cargaron.\n¿Te paso los datos?` };
   }
-  if (luz === 'verde') return `${hola} Vi que ya están usando Virtual.Club en ${c.nombre} 🙌 ¿Cómo les va? Si querés te muestro cómo sacar el informe PDF del partido o cómo citar al grupo en un minuto.`;
-  if (luz === 'amarillo' && !Number(c.jugadores)) return `${hola} Te escribo de Virtual.Club. Vi que creaste ${c.nombre} pero todavía no cargaste el plantel. ¿Te paso la planilla para cargarlo de una? En 10 minutos lo dejamos andando.`;
-  return `${hola} ¿Cómo va todo en ${c.nombre}? Hace unos días que no entran a Virtual.Club. ¿Hubo algo que no les cerró?${e.esPrueba && e.dias != null ? ` Te quedan ${e.dias} días de prueba y` : ''} te ayudo con lo que necesites.`;
+  if (luz === 'verde') return { asunto: '¿Cómo vienen con Virtual.Club?',
+    texto: `${hola} Soy Edu, de Virtual.Club. Vi que en ${c.nombre} ya arrancaron 💪\n¿Cómo vienen? Dos cosas que al principio ahorran mucho tiempo:\n• La citación: el mensaje para el grupo de WhatsApp sale armado en un minuto.\n• El informe del partido: un PDF que entiende cualquiera, para el cuerpo técnico o los jugadores.\nSi querés, te cuento cómo sacarlos.` };
+  if (luz === 'amarillo' && !Number(c.jugadores)) return { asunto: 'Falta un paso para arrancar',
+    texto: `${hola} Soy Edu, de Virtual.Club. Vi que crearon ${c.nombre}, pero todavía falta cargar el plantel, que es lo que hace andar todo lo demás.\nSi me pasás la lista (sirve una foto o un Excel), la cargamos juntos en 10 minutos. ¿Te sirve?` };
+  return { asunto: '¿Les cerró Virtual.Club?',
+    texto: `${hola} Soy Edu, de Virtual.Club. Hace unos días que no veo movimiento en ${c.nombre} y quería saber cómo vienen.\n¿Hubo algo que no les cerró o que no encontraron?${e.esPrueba && e.dias != null && e.dias >= 0 ? ` Les quedan ${e.dias} días de prueba: contame` : ' Contame'} qué necesitan y lo vemos juntos.` };
 }
 
 export default function PanelAltas() {
@@ -48,12 +56,13 @@ export default function PanelAltas() {
             : e.esPrueba ? (e.estado === 'gracia' || e.estado === 'solo_lectura' ? 'Prueba vencida' : `Prueba · ${e.dias ?? '–'} días`)
               : `${String(c.plan_actual || '').toUpperCase()}${c.fecha_vencimiento ? ` · ${fechaCorta(String(c.fecha_vencimiento))}` : ''}`;
           const base = wa(c.contacto?.whatsapp);
-          const link = base && !c.socio_fundador ? `${base}?text=${encodeURIComponent(mensajeSeguimiento(c, e, luz))}` : base;
+          const msj = mensajeSeguimiento(c, e, luz);
+          const link = base && !c.socio_fundador ? `${base}?text=${encodeURIComponent(msj.texto)}` : base;
           return (
             <div key={c.id} className="pal-fila" role="row">
               <span className="pal-club"><i className={`pal-luz ${luz}`} title={SEMAFORO[luz] || 'Socio fundador'} />
                 <span><b>{c.nombre}</b><small>{[c.contacto?.nombre, c.contacto?.ciudad].filter(Boolean).join(' · ') || '—'}{link && <> · <a href={link} target="_blank" rel="noreferrer" title="Abre WhatsApp con el mensaje de seguimiento escrito">Escribirle</a></>}
-                  {!link && c.contacto?.email && <> · <a href={`mailto:${c.contacto.email}?subject=${encodeURIComponent('Tu prueba de Virtual.Club')}&body=${encodeURIComponent(mensajeSeguimiento(c, e, luz))}`} title="No dejó WhatsApp: le escribís por mail">Mail</a></>}</small></span></span>
+                  {!link && c.contacto?.email && <> · <a href={`mailto:${c.contacto.email}?subject=${encodeURIComponent(msj.asunto)}&body=${encodeURIComponent(msj.texto + FIRMA)}`} title="No dejó WhatsApp: le escribís por mail">Mail</a></>}</small></span></span>
               <span data-t="Alta">{hace(c.fecha_creacion)}</span>
               <span data-t="Plan" className={e.estado === 'gracia' || e.estado === 'solo_lectura' ? 'pal-mal' : ''}>{plan}</span>
               <span data-t="Jugadores">{c.jugadores}</span>
