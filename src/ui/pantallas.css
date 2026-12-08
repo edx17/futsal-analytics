@@ -2326,3 +2326,6 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
 .rav-cancha > *, .rav-cancha-cuerpo > * { min-width: 0; }
 .rav-cancha .m-seg { max-width: 100%; overflow-x: auto; }
 .rav-cancha .m-seg button { white-space: nowrap; }
+/* Leyendas del mapa (Tiros, Pelota parada) en el panel de al lado: una debajo de la otra, alineadas a la izquierda */
+.rav-cancha-cuerpo aside .rav-leyenda { flex-direction: column; align-items: flex-start !important; justify-content: flex-start !important; margin: 0 !important; font-size: 13px !important; }
+.rav-cancha-cuerpo aside .rav-leyenda > span { text-align: left !important; flex-basis: auto !important; font-size: 13px !important; }
