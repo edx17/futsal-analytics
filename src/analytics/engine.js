@@ -100,6 +100,51 @@ function minutosPorQuinteto(eventos, reloj) {
   return min;
 }
 
+/* PELOTA PARADA (ABP), a favor y en contra, por tipo y por zona.
+ *   A favor: nuestros laterales y córners, y los tiros libres que nos dan
+ *   (falta recibida por nosotros o cometida por el rival). En contra, al revés.
+ *   "Falta cometida (Ventaja)" no cuenta: se siguió jugando.
+ *   Resultado: remate del que la ejecutó en los 10 s siguientes (hasta 3
+ *   eventos, mismo período), con su xG y si fue gol.
+ * Espera eventos ordenados y con zona_x_norm / zona_y_norm. */
+const TIPO_ABP = { 'Lateral': 'lateral', 'Córner': 'corner', 'Falta recibida': 'libre', 'Falta cometida': 'libre' };
+export function analizarABP(eventos, equipoPropio) {
+  const vacio = () => ({ lateral: {}, corner: {}, libre: {} });
+  const zonas = { favor: vacio(), contra: vacio() };
+  const totales = { favor: {}, contra: {} };
+  eventos.forEach((ev, i) => {
+    const tipo = TIPO_ABP[ev.accion];
+    if (!tipo) return;
+    const nuestro = ev.equipo === equipoPropio;
+    // La falta la cometió uno y la patea el otro.
+    const patea = tipo === 'libre' && ev.accion === 'Falta cometida' ? !nuestro : nuestro;
+    const lado = patea ? 'favor' : 'contra';
+    const ejecutor = patea ? equipoPropio : null;
+    const t0 = (ev.minuto || 0) * 60 + (ev.segundos || 0);
+    let remate = false, gol = false, xg = 0;
+    eventos.slice(i + 1, i + 4).forEach((v) => {
+      if (v.periodo !== ev.periodo || ((v.minuto || 0) * 60 + (v.segundos || 0)) - t0 > 10) return;
+      const delQuePatea = patea ? v.equipo === ejecutor : v.equipo !== equipoPropio;
+      if (!delQuePatea || !(v.accion?.includes('Remate') || v.accion === 'Gol')) return;
+      remate = true; xg += calcularXGEvento(v) || 0;
+      if (v.accion === 'Gol' || v.accion === 'Remate - Gol') gol = true;
+    });
+    const t = (totales[lado][tipo] ||= { n: 0, remates: 0, goles: 0, xg: 0 });
+    t.n++; if (remate) t.remates++; if (gol) t.goles++; t.xg += xg;
+    const mz = obtenerMicroZona(ev.zona_x_norm, ev.zona_y_norm);
+    if (!mz) return;
+    const z = (zonas[lado][tipo][mz] ||= { n: 0, remates: 0, goles: 0, xg: 0 });
+    z.n++; if (remate) z.remates++; if (gol) z.goles++; z.xg += xg;
+  });
+  // La forma de siempre (todas las de a favor juntas), para el informe y los insights.
+  const mapaClasico = {};
+  Object.values(zonas.favor).forEach((porZona) => Object.entries(porZona).forEach(([mz, z]) => {
+    const m = (mapaClasico[mz] ||= { favor: 0, rematesGenerados: 0, xGTotal: 0 });
+    m.favor += z.n; m.rematesGenerados += z.remates; m.xGTotal += z.xg;
+  }));
+  return { zonas, totales, mapaClasico };
+}
+
 const obtenerMicroZona = (x, y) => {
   if (x == null || y == null) return null;
   let zX = x < 25 ? 'Z1' : x < 50 ? 'Z2' : x < 75 ? 'Z3' : 'Z4';
@@ -123,9 +168,7 @@ export function analizarPartido(eventos = [], equipoPropio, huboCambioDeLado = f
     porTramo: { '0-10': [], '10-20': [], '20-30': [], '30-40+': [] }
   };
 
-  const abpMicroZonas = {};
-
-  evSeguros.forEach((ev, index) => {
+  evSeguros.forEach((ev) => {
     // Normalización de coordenadas (sobre la copia, no sobre el evento original)
     if (huboCambioDeLado && ev.periodo === 'ST' && ev.zona_x !== undefined) {
       ev.zona_x_norm = 100 - ev.zona_x;
@@ -153,46 +196,10 @@ export function analizarPartido(eventos = [], equipoPropio, huboCambioDeLado = f
     else if (ev.minuto > 30) tramo = '30-40+';
     diccionarios.porTramo[tramo].push(ev);
 
-    // --- LÓGICA CORREGIDA PARA ABP (MALLA) ---
-    if (ev.accion?.includes('Falta') || ev.accion === 'Lateral' || ev.accion === 'Córner') {
-      const isRival = equipoKey === 'rival';
-      
-      // Solo procesamos ABPs a favor para la malla de efectividad
-      if (!isRival) {
-        const sig1 = evSeguros[index + 1];
-        const sig2 = evSeguros[index + 2];
-        const sig3 = evSeguros[index + 3];
-        
-        const tInicio = (ev.minuto * 60) + (ev.segundos || 0);
-        
-        // Ventana de 10 segundos para considerar éxito
-        const ventana = [sig1, sig2, sig3].filter(e => 
-          e && 
-          e.periodo === ev.periodo && 
-          ((e.minuto * 60 + (e.segundos || 0)) - tInicio) <= 10
-        );
-        
-        let xgGenerado = 0;
-        let remateEncontrado = false;
-        ventana.forEach(v => {
-          if (v.equipo === equipoPropio && v.accion?.includes('Remate')) {
-            xgGenerado += calcularXGEvento(v);
-            remateEncontrado = true;
-          }
-        });
-
-        const mz = obtenerMicroZona(ev.zona_x_norm, ev.zona_y_norm);
-        if (mz) {
-          // Usamos 'favor' en lugar de 'total' para que coincida con Resumen.jsx
-          if (!abpMicroZonas[mz]) abpMicroZonas[mz] = { favor: 0, rematesGenerados: 0, xGTotal: 0 };
-          abpMicroZonas[mz].favor++; 
-          if (remateEncontrado) abpMicroZonas[mz].rematesGenerados++;
-          abpMicroZonas[mz].xGTotal += xgGenerado;
-        }
-      }
-    }
   });
 
+  const abpZonas = analizarABP(evSeguros, equipoPropio);
+  const abpMicroZonas = abpZonas.mapaClasico;
   const posesiones = generarPosesiones(diccionarios.porEquipo.propio);
   const transiciones = detectarTransiciones(diccionarios.porEquipo.propio);
   
@@ -341,7 +348,7 @@ export function analizarPartido(eventos = [], equipoPropio, huboCambioDeLado = f
 
   return {
     posesiones, xgPropio, xgRival, transiciones, gridPropio, gridRival, 
-    duelos, insights, quintetos, plusMinusJugador, minutosJugados, diccionarios, abpMicroZonas,
+    duelos, insights, quintetos, plusMinusJugador, minutosJugados, diccionarios, abpMicroZonas, abpZonas,
     participacion, totalEventos
   };
 }
