@@ -59,6 +59,7 @@ import { useAuth } from '../context/AuthContext';
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
 import { useVistaModerna } from '../ui/vista';
+import TemporadaRendimiento from '../ui/pantallas/TemporadaRendimiento';
 import TemporadaModerno from '../ui/pantallas/TemporadaModerno';
 import Expl from '../components/analisis/Expl';
 import { useExplicaciones } from '../components/analisis/useExplicaciones';
@@ -307,6 +308,7 @@ function Temporada() {
   const [mostrarInforme, setMostrarInforme] = useState(false);
   // Rediseño en prueba: sólo lo ve el superusuario con la interfaz moderna.
   const enPrueba = useVistaModerna();
+  const [seccionT, setSeccionT] = useState('rend');
   const [explicar, cambiarExplicar] = useExplicaciones();
   const ex = enPrueba && explicar;
 
@@ -929,6 +931,7 @@ function Temporada() {
       `${partidosFiltrados.length} ${partidosFiltrados.length === 1 ? 'partido' : 'partidos'}`].filter(Boolean).join(' · '),
   } : null;
 
+  const verSecT = (k) => !enPrueba || seccionT === k;
   const cuerpoTemporada = analiticaGlobal ? (
         <div className={enPrueba ? 'rpm-leg' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: enPrueba ? '16px' : '20px' }}>
           
@@ -967,6 +970,14 @@ function Temporada() {
           </div>
           )}
 
+          {enPrueba && (
+            <div className="m-seg rav-tabs" role="tablist" aria-label="Secciones de la temporada">
+              {[['rend', 'Rendimiento'], ['jug', 'Jugadores'], ['quin', 'Quintetos'], ['part', 'Partidos y cancha']].map(([k, t]) => (
+                <button key={k} type="button" role="tab" aria-pressed={seccionT === k} onClick={() => setSeccionT(k)}>{t}</button>
+              ))}
+            </div>
+          )}
+          {verSecT('rend') && <>
           {/* ═══ ESTADO DE FORMA · EN QUÉ DÍAS JUGAMOS · MOMENTUM ═══
               En el celular van uno debajo del otro, a todo el ancho. En la
               compu, apilados, ocupaban casi una pantalla entera cada uno:
@@ -1161,6 +1172,7 @@ function Temporada() {
                 </div>
               </div>
 
+              {!enPrueba && <>
               <div className="bento-card" style={{ padding: '20px', borderTop: '3px solid #00ff88' }}>
                 <div className="stat-label" style={{ marginBottom: '15px', color: '#00ff88', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   EFICIENCIA OFENSIVA <InfoBox texto="Métricas avanzadas para entender la calidad y rentabilidad de los ataques a lo largo del torneo." />
@@ -1277,10 +1289,14 @@ function Temporada() {
                 </div>
               </div>
 
+              </>}
           </div>
 
+          {enPrueba && <TemporadaRendimiento a={analiticaGlobal} explicar={ex} />}
+          </>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
             
+            {verSecT('jug') && <>
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center' }}>
                 APORTE OFENSIVO TOTAL <InfoBox texto="Suma del xG Buildup (Creación) y Goles Anotados (Finalización). Muestra quiénes son los motores ofensivos del equipo y en qué rol destacan." />
@@ -1341,6 +1357,8 @@ function Temporada() {
               )}
             </div>
 
+            </>}
+            {verSecT('rend') && <>
             <div className="bento-card">
               <div className="stat-label" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center' }}>GOLES PT VS ST <InfoBox texto="Compara desgaste físico y táctico. Si recibís muchos más goles en el ST, puede haber un déficit de resistencia aeróbica en el plantel." /></div>
               <Expl on={ex}>Goles hechos y recibidos en cada tiempo. Si recibimos mucho más en el segundo, puede ser cansancio o cambios.</Expl>
@@ -1369,8 +1387,10 @@ function Temporada() {
                 </RadarChart>
               </ResponsiveContainer>
             </div>
+            </>}
           </div>
 
+          {verSecT('jug') && <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '20px' }}>
             
             <div className="bento-card">
@@ -1427,6 +1447,8 @@ function Temporada() {
 
           </div>
 
+          </>}
+          {verSecT('quin') && <>
           {/* --- ZONA DE QUINTETOS --- */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '10px' }}>
             
@@ -1585,6 +1607,8 @@ function Temporada() {
           </div>
           {/* --- FIN ZONA DE QUINTETOS --- */}
 
+          </>}
+          {verSecT('part') && <>
           {/* --- ZONA INFERIOR CON FLEXBOX --- */}
           <div style={{ display: 'flex', flexDirection: esMovil ? 'column' : 'row', gap: '20px' }}>
             
@@ -1706,7 +1730,7 @@ function Temporada() {
               </div>
               
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: esMovil ? 'auto' : 'calc(100% - 90px)' }}>
-                <div className="pitch-container" style={{ width: '100%', maxWidth: '100%', aspectRatio: '2/1', overflow: 'hidden', position: 'relative' }}>
+                <div className="pitch-container" style={{ width: '100%', maxWidth: 'min(100%, 1200px, calc((100vh - 220px) * 2))', aspectRatio: '2/1', overflow: 'hidden', position: 'relative' }}>
                   <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '1px', backgroundColor: 'var(--border)', transform: 'translateX(-50%)', pointerEvents: 'none', zIndex: 0 }}></div>
                   <div style={{ position: 'absolute', left: '50%', top: '50%', width: '15%', height: '30%', border: '1px solid var(--border)', borderRadius: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 0 }}></div>
                   <div style={{ position: 'absolute', left: 0, top: '25%', bottom: '25%', width: '15%', border: '1px solid var(--border)', borderLeft: 'none', borderRadius: '0 50% 50% 0', pointerEvents: 'none', zIndex: 0 }}></div>
@@ -1773,6 +1797,7 @@ function Temporada() {
             </div>
           </div>
 
+          </>}
         </div>
   ) : null;
 

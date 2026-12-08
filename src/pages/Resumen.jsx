@@ -1371,9 +1371,10 @@ const COLORS_ORIGEN = {
               </div>
             )}
   </>) : null;
+  // La cancha crece con la pantalla pero nunca más alta que la ventana (2:1): en monitores anchos no queda chica.
   const mapaCancha = partidoSeleccionado && analitica ? (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <div className="pitch-container" style={{ width: '100%', maxWidth: '800px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid var(--border)' }}>
+              <div className="pitch-container" style={{ width: '100%', maxWidth: 'min(100%, 1200px, calc((100vh - 220px) * 2))', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid var(--border)' }}>
                 <PitchLinesOptimized />
                 
                 {tipoMapa === 'calor' && (
