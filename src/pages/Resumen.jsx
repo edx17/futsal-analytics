@@ -1347,7 +1347,7 @@ const COLORS_ORIGEN = {
               const xg = tiros.reduce((a, ev) => a + (calcularXGEvento(ev) || 0), 0);
               const punto = (bg, borde, redondo = true, tam = 12) => <span style={{ display: 'inline-block', width: tam, height: tam, background: bg, border: borde, borderRadius: redondo ? '50%' : '2px', verticalAlign: 'middle', marginRight: 5 }} />;
               return (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px', fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                <div className="rav-leyenda" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px', fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                   <b style={{ color: 'var(--text)' }}>{tiros.length} remates · {goles} {goles === 1 ? 'gol' : 'goles'} · xG {xg.toFixed(2)}</b>
                   <span>{punto('#00ff88', '2px solid #fff', false)}Gol</span>
                   <span>{punto('#3b82f6', '1px solid #000')}Atajado</span>
@@ -1359,8 +1359,9 @@ const COLORS_ORIGEN = {
               );
             })()}
             {tipoMapa === 'abp' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px' }}>
-                {[[[['favor', 'A FAVOR'], ['contra', 'EN CONTRA']], abpLado, setAbpLado], [[['todas', 'TODAS'], ['corner', 'CÓRNERS'], ['lateral', 'LATERALES'], ['libre', 'TIROS LIBRES']], abpTipo, setAbpTipo]].map(([ops, val, set], k) => (
+              <div className="rav-leyenda" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px' }}>
+                {/* Con la interfaz moderna estos botones van en la barra de arriba del mapa (canchaModerna). */}
+                {!enPrueba && [[[['favor', 'A FAVOR'], ['contra', 'EN CONTRA']], abpLado, setAbpLado], [[['todas', 'TODAS'], ['corner', 'CÓRNERS'], ['lateral', 'LATERALES'], ['libre', 'TIROS LIBRES']], abpTipo, setAbpTipo]].map(([ops, val, set], k) => (
                   <div key={k} style={{ display: 'flex', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)' }}>
                     {ops.map(([id, t]) => <button key={id} onClick={() => set(id)} style={{ ...btnTab, background: val === id ? 'var(--hover)' : 'transparent', color: val === id ? (abpLado === 'contra' && k === 0 ? '#ef4444' : 'var(--accent)') : 'var(--text-dim)' }}>{t}</button>)}
                   </div>
@@ -1500,6 +1501,14 @@ const COLORS_ORIGEN = {
         <div className="m-seg rav-tabs" role="group" aria-label="Qué mapa">
           {[['tiros', 'Tiros (xG)'], ['puntos', 'Puntos'], ['calor', 'Calor'], ['zonas', 'Zonas'], ['transiciones', 'Transiciones'], ['abp', 'Pelota parada']].map(([k, t]) => <button key={k} type="button" aria-pressed={tipoMapa === k} onClick={() => setTipoMapa(k)}>{t}</button>)}
         </div>
+        {tipoMapa === 'abp' && <>
+          <div className="m-seg" role="group" aria-label="De quién">
+            {[['favor', 'A favor'], ['contra', 'En contra']].map(([k, t]) => <button key={k} type="button" aria-pressed={abpLado === k} onClick={() => setAbpLado(k)}>{t}</button>)}
+          </div>
+          <div className="m-seg" role="group" aria-label="Qué pelota parada">
+            {[['todas', 'Todas'], ['corner', 'Córners'], ['lateral', 'Laterales'], ['libre', 'Tiros libres']].map(([k, t]) => <button key={k} type="button" aria-pressed={abpTipo === k} onClick={() => setAbpTipo(k)}>{t}</button>)}
+          </div>
+        </>}
         {QUE_MUESTRA[tipoMapa] && tipoMapa !== 'transiciones' && (
           <select className="m-input" style={{ width: 'auto' }} aria-label="Qué acción" value={filtroAccionMapa} onChange={(e) => setFiltroAccionMapa(e.target.value)}>
             {ACCIONES_MAPA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
