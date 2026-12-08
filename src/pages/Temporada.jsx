@@ -1730,7 +1730,7 @@ function Temporada() {
               </div>
               
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: esMovil ? 'auto' : 'calc(100% - 90px)' }}>
-                <div className="pitch-container" style={{ width: '100%', maxWidth: '100%', aspectRatio: '2/1', overflow: 'hidden', position: 'relative' }}>
+                <div className="pitch-container" style={{ width: '100%', maxWidth: 'min(100%, 1200px, calc((100vh - 220px) * 2))', aspectRatio: '2/1', overflow: 'hidden', position: 'relative' }}>
                   <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '1px', backgroundColor: 'var(--border)', transform: 'translateX(-50%)', pointerEvents: 'none', zIndex: 0 }}></div>
                   <div style={{ position: 'absolute', left: '50%', top: '50%', width: '15%', height: '30%', border: '1px solid var(--border)', borderRadius: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 0 }}></div>
                   <div style={{ position: 'absolute', left: 0, top: '25%', bottom: '25%', width: '15%', border: '1px solid var(--border)', borderLeft: 'none', borderRadius: '0 50% 50% 0', pointerEvents: 'none', zIndex: 0 }}></div>
