@@ -191,25 +191,31 @@ export const PitchLinesOptimized = ({ stroke = "currentColor", strokeWidth = 0.5
   </svg>
 );
 
-const MallaABP = ({ microZonas }) => {
-  if (!microZonas) return null;
-  const zX = ['Z1', 'Z2', 'Z3', 'Z4'];
-  const zY = ['I', 'C', 'D'];
+/* Mapa de pelota parada: 12 zonas, pintadas por cuántas hubo; en cada una,
+   remates/pelotas paradas y, si hubo, el xG y los goles. */
+const MallaABP = ({ zonas, lado = 'favor', tipo = 'todas' }) => {
+  if (!zonas) return null;
+  const tipos = tipo === 'todas' ? ['lateral', 'corner', 'libre'] : [tipo];
+  const celda = (mz) => tipos.reduce((a, t) => { const z = zonas[lado]?.[t]?.[mz]; return z ? { n: a.n + z.n, remates: a.remates + z.remates, goles: a.goles + z.goles, xg: a.xg + z.xg } : a; }, { n: 0, remates: 0, goles: 0, xg: 0 });
+  const zX = ['Z1', 'Z2', 'Z3', 'Z4'], zY = ['I', 'C', 'D'];
+  const datos = Object.fromEntries(zX.flatMap((x) => zY.map((y) => [`${x}-${y}`, celda(`${x}-${y}`)])));
+  const max = Math.max(1, ...Object.values(datos).map((d) => d.n));
+  const color = lado === 'favor' ? '16, 185, 129' : '239, 68, 68';
   return (
-    <svg viewBox="0 0 100 50" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 1, pointerEvents: 'none' }}>
-      {zX.map((xVal, colIdx) => (
-        zY.map((yVal, rowIdx) => {
-          const key = `${xVal}-${yVal}`;
-          const data = microZonas[key];
-          const efectividad = data && data.favor > 0 ? data.rematesGenerados / data.favor : 0;
-          return (
-            <g key={key}>
-              <rect x={colIdx * 25} y={rowIdx * 16.66} width="25" height="16.66" fill={`rgba(0, 230, 118, ${efectividad * 0.7})`} stroke="rgba(255,255,255,0.05)" strokeWidth="0.2" />
-              {data && data.favor > 0 && <text x={(colIdx * 25) + 12.5} y={(rowIdx * 16.66) + 9} fill="#fff" fontSize="3" textAnchor="middle" fontWeight="bold">{data.rematesGenerados}/{data.favor}</text>}
-            </g>
-          );
-        })
-      ))}
+    <svg viewBox="0 0 100 50" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 1, pointerEvents: 'none', color: 'var(--text)' }}>
+      {zX.map((x, c) => zY.map((y, r) => {
+        const d = datos[`${x}-${y}`];
+        const cx = c * 25 + 12.5, cy = r * 16.66;
+        return (
+          <g key={`${x}-${y}`}>
+            <rect x={c * 25} y={cy} width="25" height="16.66" fill={`rgba(${color}, ${d.n ? 0.08 + 0.5 * (d.n / max) : 0})`} stroke="currentColor" strokeOpacity="0.08" strokeWidth="0.2" />
+            {d.n > 0 && <>
+              <text x={cx} y={cy + 8} fill="currentColor" fontSize="3.4" textAnchor="middle" fontWeight="bold">{d.remates}/{d.n}</text>
+              {(d.xg > 0 || d.goles > 0) && <text x={cx} y={cy + 12.5} fill="currentColor" fillOpacity="0.75" fontSize="2.2" textAnchor="middle">{[d.xg > 0 && `xG ${d.xg.toFixed(2)}`, d.goles > 0 && `${d.goles} ${d.goles === 1 ? 'gol' : 'goles'}`].filter(Boolean).join(' · ')}</text>}
+            </>}
+          </g>
+        );
+      }))}
     </svg>
   );
 };
@@ -385,6 +391,8 @@ function Resumen() {
   const [filtroAsimetria, setFiltroAsimetria] = useState('Todos');
   
   const [tipoMapa, setTipoMapa] = useState('calor');
+  const [abpLado, setAbpLado] = useState('favor');
+  const [abpTipo, setAbpTipo] = useState('todas');
   const [filtroAccionMapa, setFiltroAccionMapa] = useState('Todas');
   const [filtroEquipoMapa, setFiltroEquipoMapa] = useState('Propio');
 
@@ -785,18 +793,12 @@ return 'Todas';
       if (ev.accion === 'Córner') {
         if (p) {
           abp.corners.favor++;
-          for(let j=1; j<=2 && i+j < evFiltrados.length; j++) {
-              if (evFiltrados[i+j].equipo === 'Propio' && evFiltrados[i+j].accion?.includes('Remate')) { abp.corners.rematesGenerados++; break; }
-          }
         } else { abp.corners.contra++; }
       }
       if (ev.accion === 'Lateral') {
         if (p) {
           abp.laterales.favor++;
           if (xNorm < 25) abp.zonasLatFavor.z1++; else if (xNorm < 50) abp.zonasLatFavor.z2++; else if (xNorm < 75) abp.zonasLatFavor.z3++; else abp.zonasLatFavor.z4++;
-          for(let j=1; j<=2 && i+j < evFiltrados.length; j++) {
-            if (evFiltrados[i+j].equipo === 'Propio' && evFiltrados[i+j].accion?.includes('Remate')) { abp.laterales.rematesGenerados++; break; }
-          }
         } else { abp.laterales.contra++; }
       }
     });
@@ -920,11 +922,15 @@ return 'Todas';
     const dataOrigenGolRival = Object.entries(origenGolesRival).filter(([, valor]) => valor > 0).map(([nombre, valor]) => ({ name: nombre, value: valor }));
 
     return { 
-      evFiltrados, stats, abp, ranking, eficaciaTiro, shotRate, goalRate, lossDanger, chaosIndex, matchControl, territoryPct,
+      evFiltrados, stats, abp: { ...abp,
+        // Misma regla que el mapa de ABP (analizarABP): remate propio en los 10 s siguientes.
+        corners: { ...abp.corners, rematesGenerados: datosProcesados.abpZonas?.totales.favor.corner?.remates || 0 },
+        laterales: { ...abp.laterales, rematesGenerados: datosProcesados.abpZonas?.totales.favor.lateral?.remates || 0 } },
+      ranking, eficaciaTiro, shotRate, goalRate, lossDanger, chaosIndex, matchControl, territoryPct,
       xgPorRemate, golesVsXg, rematesPorPosesion, perfilRemate, modificadoresRemate, dataOrigenGol, dataOrigenGolRival,
       xgPropio: datosProcesados.xgPropio, xgRival: datosProcesados.xgRival, marcadorReal,
       insights: datosProcesados.insights, posesiones: datosProcesados.posesiones, transiciones: datosProcesados.transiciones,
-      duelos: datosProcesados.duelos, quintetos: datosProcesados.quintetos, plusMinusJugador: datosProcesados.plusMinusJugador, abpMicroZonas: datosProcesados.abpMicroZonas
+      duelos: datosProcesados.duelos, quintetos: datosProcesados.quintetos, plusMinusJugador: datosProcesados.plusMinusJugador, abpMicroZonas: datosProcesados.abpMicroZonas, abpZonas: datosProcesados.abpZonas
     };
   }, [eventosPartido, filtroPeriodo, filtroEstadoPartido, filtroAsimetria, jugadores]);
 
@@ -1713,7 +1719,7 @@ const COLORS_ORIGEN = {
                   <Icono nombre="pantallaCompleta" size="1.1em" style={{ marginRight: 6 }} />VER TODAS LAS CANCHAS
                 </button>
               </div>
-              <Expl on={explicar} style={{ flexBasis: '100%', order: 9 }}>Dónde pasó cada acción. Nosotros atacamos hacia la derecha. Puntos = cada acción; Calor = dónde se juntaron; Zonas = cuántas en cada sector; Tiros = cada remate con su xG; Transic. = de recuperar a rematar; ABP = pelota parada por zona. "Ver todas las canchas" abre una cancha por acción.</Expl>
+              <Expl on={explicar} style={{ flexBasis: '100%', order: 9 }}>Dónde pasó cada acción. Nosotros atacamos hacia la derecha. Puntos = cada acción; Calor = dónde se juntaron; Zonas = cuántas en cada sector; Tiros = cada remate con su xG; Transic. = de recuperar a rematar; ABP = pelota parada (laterales, córners y tiros libres), a favor o en contra: en cada zona, cuántas terminaron en remate en los 10 s siguientes, con su xG y goles. "Ver todas las canchas" abre una cancha por acción.</Expl>
               
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: esMovil ? '100%' : 'auto' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)', flex: esMovil ? '1 1 100%' : 'auto' }}>
@@ -1748,6 +1754,18 @@ const COLORS_ORIGEN = {
               </div>
             </div>
             
+            {tipoMapa === 'abp' && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px' }}>
+                {[[[['favor', 'A FAVOR'], ['contra', 'EN CONTRA']], abpLado, setAbpLado], [[['todas', 'TODAS'], ['corner', 'CÓRNERS'], ['lateral', 'LATERALES'], ['libre', 'TIROS LIBRES']], abpTipo, setAbpTipo]].map(([ops, val, set], k) => (
+                  <div key={k} style={{ display: 'flex', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)' }}>
+                    {ops.map(([id, t]) => <button key={id} onClick={() => set(id)} style={{ ...btnTab, background: val === id ? 'var(--hover)' : 'transparent', color: val === id ? (abpLado === 'contra' && k === 0 ? '#ef4444' : 'var(--accent)') : 'var(--text-dim)' }}>{t}</button>)}
+                  </div>
+                ))}
+                <span style={{ flexBasis: '100%', textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                  En cada zona: remates / pelotas paradas {abpLado === 'favor' ? 'nuestras' : 'del rival'} (remate en los 10 s siguientes). Más color = más pelotas paradas. Atacamos hacia la derecha.
+                </span>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
               <div className="pitch-container" style={{ width: '100%', maxWidth: '800px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid var(--border)' }}>
                 <PitchLinesOptimized />
@@ -1842,8 +1860,8 @@ const COLORS_ORIGEN = {
                   </svg>
                 )}
 
-                {tipoMapa === 'abp' && analitica.abpMicroZonas && (
-                   <MallaABP microZonas={analitica.abpMicroZonas} />
+                {tipoMapa === 'abp' && analitica.abpZonas && (
+                   <MallaABP zonas={analitica.abpZonas.zonas} lado={abpLado} tipo={abpTipo} />
                 )}
               </div>
             </div>
