@@ -2287,3 +2287,42 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
 .va-nav small { min-width: 34px; padding: 0 6px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font: 700 12px var(--m-fuente); }
 .va-mesa.cine .va-player-botones button, .va-mesa.cine .va-nav small, .va-player.completa .va-player-botones button, .va-player.completa .va-nav small { min-width: 48px; height: 48px; }
 .va-ordenar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ── Resumen por partido · Avanzada: pestañas y "El juego" (ResumenJuego.jsx) ── */
+.rav-tabs { overflow-x: auto; max-width: 100%; }
+.rav-tabs button { white-space: nowrap; }
+.rj-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start; }
+.rj-tarjeta { display: grid; gap: 12px; align-content: start; }
+.rj-sub { margin: -4px 0 0; font-size: 13px; color: var(--mut); }
+.rj-cara { display: grid; gap: 4px; }
+.rj-cara-num { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--mut); }
+.rj-cara-num b { font-size: 18px; }
+.rj-tarjeta .nos { color: var(--okt); } .rj-tarjeta .riv { color: var(--alertat); }
+.rj-barra { display: flex; justify-content: space-between; height: 6px; border-radius: 3px; overflow: hidden; background: var(--s2); }
+.rj-barra i.nos { background: var(--ok); } .rj-barra i.riv { background: var(--alerta); }
+.rj-fila { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.rj-fila:last-child { border-bottom: 0; }
+.rj-fila span { color: var(--mut); } .rj-fila b { text-align: right; }
+.rj-fila b.ok { color: var(--okt); } .rj-fila b.mal { color: var(--alertat); }
+.rj-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rj-dos .m-rotulo.nos { color: var(--okt); } .rj-dos .m-rotulo.riv { color: var(--alertat); }
+.rj-cuadros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rj-cuadros span, .rj-zonas div span { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: var(--s2); text-align: center; }
+.rj-cuadros b { font-size: 24px; } .rj-cuadros small, .rj-zonas small { font-size: 11px; color: var(--mut); }
+.rj-zonas { display: grid; gap: 6px; }
+.rj-zonas div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rj-zonas b { font-size: 18px; } .rj-zonas span.peligro { box-shadow: inset 0 0 0 1px var(--alerta); }
+/* Tablas de siempre (jugadores, quintetos, remates) con la piel nueva */
+.rpm-leg table { font-family: var(--m-fuente); }
+.rpm-leg table th { font: 600 11px var(--m-fuente); letter-spacing: .06em; color: var(--mut); background: transparent; }
+.rpm-leg table td { border-color: var(--line) !important; }
+.rpm-leg table tbody tr { height: 42px; }
+.rpm-leg table tbody tr:hover { background: var(--s2); }
+/* Cancha: barra de controles y panel al costado */
+.rav-cancha { display: grid; gap: 14px; }
+.rav-cancha-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+.rav-cancha-cuerpo > aside { display: grid; gap: 10px; font-size: 13px; color: var(--mut); }
+@media (max-width: 900px) { .rav-cancha-cuerpo { grid-template-columns: 1fr; } }
+.rav-cancha > *, .rav-cancha-cuerpo > * { min-width: 0; }
+.rav-cancha .m-seg { max-width: 100%; overflow-x: auto; }
+.rav-cancha .m-seg button { white-space: nowrap; }

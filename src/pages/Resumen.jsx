@@ -28,6 +28,7 @@ import { exportarEventosCSV } from '../utils/exportadorVideo';
 import { calcularXGEvento, distanciaAlArco } from '../analytics/xg';
 import { useUltimoPedido } from '../utils/ultimoPedido';
 import { fetchPaginado } from '../utils/supaPaginado';
+import ResumenJuego from '../ui/pantallas/ResumenJuego';
 import { TablaResponsive } from '../components/TablaResponsive';
 import { esModoKiosco, tablaJugadores } from '../utils/kiosco';
 import { Icono } from '../iconos';
@@ -193,6 +194,11 @@ export const PitchLinesOptimized = ({ stroke = "currentColor", strokeWidth = 0.5
 
 /* Mapa de pelota parada: 12 zonas, pintadas por cuántas hubo; en cada una,
    remates/pelotas paradas y, si hubo, el xG y los goles. */
+// Las acciones que se pueden mirar en Puntos, Calor y Zonas (mismas que el select de siempre).
+const ACCIONES_MAPA = [['Todas', 'Todas las acciones'], ['Gol', 'Goles'], ['Remate', 'Remates'], ['Recuperación', 'Recuperaciones'], ['Pérdida', 'Pérdidas'],
+  ['Pase Incompleto', 'Pases incompletos'], ['Ocasión Fallada', 'Ocasiones falladas'], ['DUELO_OFE_GAN', 'Duelos ofensivos ganados'], ['DUELO_OFE_PER', 'Duelos ofensivos perdidos'],
+  ['DUELO_DEF_GAN', 'Duelos defensivos ganados'], ['DUELO_DEF_PER', 'Duelos defensivos perdidos'], ['Falta', 'Faltas']];
+
 const MallaABP = ({ zonas, lado = 'favor', tipo = 'todas' }) => {
   if (!zonas) return null;
   const tipos = tipo === 'todas' ? ['lateral', 'corner', 'libre'] : [tipo];
@@ -391,6 +397,7 @@ function Resumen() {
   const [filtroAsimetria, setFiltroAsimetria] = useState('Todos');
   
   const [tipoMapa, setTipoMapa] = useState('calor');
+  const [seccionAv, setSeccionAv] = useState('juego');
   const [abpLado, setAbpLado] = useState('favor');
   const [abpTipo, setAbpTipo] = useState('todas');
   const [filtroAccionMapa, setFiltroAccionMapa] = useState('Todas');
@@ -1333,6 +1340,181 @@ const COLORS_ORIGEN = {
     'Ataque Posicional': '#3b82f6', 'Contraataque': '#f59e0b', 'Recuperación Alta': '#10b981', 'Error No Forzado': '#ef4444', 'Córner': '#a855f7', 'Lateral': '#06b6d4', 'Tiro Libre': '#f472b6', 'Penal / Sexta Falta': '#ffffff', '5v4 / 4v3': '#0a7fec', '4v5 / 3v4': '#b6df03', 'No Especificado': '#4b5563' 
   };
 
+  const leyendaMapa = partidoSeleccionado && analitica ? (<>
+            {tipoMapa === 'tiros' && (() => {
+              const tiros = (evMapa || []).filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol');
+              const goles = tiros.filter(ev => ev.accion === 'Remate - Gol' || ev.accion === 'Gol').length;
+              const xg = tiros.reduce((a, ev) => a + (calcularXGEvento(ev) || 0), 0);
+              const punto = (bg, borde, redondo = true, tam = 12) => <span style={{ display: 'inline-block', width: tam, height: tam, background: bg, border: borde, borderRadius: redondo ? '50%' : '2px', verticalAlign: 'middle', marginRight: 5 }} />;
+              return (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px', fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  <b style={{ color: 'var(--text)' }}>{tiros.length} remates · {goles} {goles === 1 ? 'gol' : 'goles'} · xG {xg.toFixed(2)}</b>
+                  <span>{punto('#00ff88', '2px solid #fff', false)}Gol</span>
+                  <span>{punto('#3b82f6', '1px solid #000')}Atajado</span>
+                  <span>{punto('#555', '1px solid #000')}Afuera o rebatido</span>
+                  {filtroEquipoMapa === 'Ambos' && <span>{punto('transparent', '2px solid #ef4444')}Del rival</span>}
+                  <span>{punto('#555', 'none', true, 7)}{punto('#555', 'none', true, 12)}{punto('#555', 'none', true, 18)}Más grande = más xG (más chance de gol)</span>
+                  <span style={{ flexBasis: '100%', textAlign: 'center' }}>Cada marca es un remate, donde se pateó. Atacamos hacia la derecha. Pasá el mouse para ver quién y su xG.</span>
+                </div>
+              );
+            })()}
+            {tipoMapa === 'abp' && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px' }}>
+                {[[[['favor', 'A FAVOR'], ['contra', 'EN CONTRA']], abpLado, setAbpLado], [[['todas', 'TODAS'], ['corner', 'CÓRNERS'], ['lateral', 'LATERALES'], ['libre', 'TIROS LIBRES']], abpTipo, setAbpTipo]].map(([ops, val, set], k) => (
+                  <div key={k} style={{ display: 'flex', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)' }}>
+                    {ops.map(([id, t]) => <button key={id} onClick={() => set(id)} style={{ ...btnTab, background: val === id ? 'var(--hover)' : 'transparent', color: val === id ? (abpLado === 'contra' && k === 0 ? '#ef4444' : 'var(--accent)') : 'var(--text-dim)' }}>{t}</button>)}
+                  </div>
+                ))}
+                <span style={{ flexBasis: '100%', textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                  En cada zona: remates / pelotas paradas {abpLado === 'favor' ? 'nuestras' : 'del rival'} (remate en los 10 s siguientes). Más color = más pelotas paradas. Atacamos hacia la derecha.
+                </span>
+              </div>
+            )}
+  </>) : null;
+  const mapaCancha = partidoSeleccionado && analitica ? (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+              <div className="pitch-container" style={{ width: '100%', maxWidth: '800px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid var(--border)' }}>
+                <PitchLinesOptimized />
+                
+                {tipoMapa === 'calor' && (
+                  <canvas ref={heatmapRef} width={800} height={400} style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 1, pointerEvents: 'none', opacity: 0.85 }} />
+                )}
+
+                {tipoMapa === 'puntos' && evMapa.map((ev, i) => {
+                  const xNorm = ev.zona_x_norm !== undefined ? ev.zona_x_norm : ev.zona_x;
+                  const yNorm = ev.zona_y_norm !== undefined ? ev.zona_y_norm : ev.zona_y;
+                  if (xNorm == null || yNorm == null) return null;
+                  
+                  return (
+                    <div 
+                      key={ev.id || i} 
+                      title={`${ev.accion} - ${getNombreJugador(ev.id_jugador)}`}
+                      style={{ 
+                        position: 'absolute', left: `${xNorm}%`, top: `${yNorm}%`, width: '12px', height: '12px', 
+                        backgroundColor: getColorAccion(ev.accion), 
+                        border: '1px solid #000', borderRadius: '50%', transform: 'translate(-50%, -50%)', opacity: 0.8, zIndex: 2,
+                        boxShadow: '0 0 5px rgba(0,0,0,0.5)'
+                      }} 
+                    />
+                  )
+                })}
+
+                {tipoMapa === 'tiros' && evMapa.filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol').map((ev, i) => {
+                  const xNorm = ev.zona_x_norm !== undefined ? ev.zona_x_norm : ev.zona_x;
+                  const yNorm = ev.zona_y_norm !== undefined ? ev.zona_y_norm : ev.zona_y;
+                  if (xNorm == null || yNorm == null) return null;
+                  
+                  const esGol = ev.accion === 'Remate - Gol' || ev.accion === 'Gol';
+                  const esAtajado = ev.accion === 'Remate - Atajado';
+                  
+                  // El tamaño sigue al xG del remate (el mismo modelo que el total).
+                  const xgTiro = calcularXGEvento(ev);
+                  let size = 10;
+                  if (xgTiro >= 0.4) size = 22;
+                  else if (xgTiro >= 0.15) size = 16;
+                  else if (xgTiro >= 0.06) size = 12;
+                  
+                  const esRival = ev.equipo !== 'Propio';
+                  return (
+                    <div 
+                      key={ev.id || i} 
+                      title={`${esRival ? 'Rival · ' : ''}${ev.accion.replace('Remate - ', '')}${esRival ? '' : ` · ${getNombreJugador(ev.id_jugador)}`} · xG ${xgTiro.toFixed(2)}`}
+                      style={{ 
+                        position: 'absolute', left: `${xNorm}%`, top: `${yNorm}%`, 
+                        width: `${size}px`, height: `${size}px`, 
+                        backgroundColor: esGol ? '#00ff88' : (esAtajado ? '#3b82f6' : '#555'), 
+                        // Los del rival, con borde rojo: con "Ambos" se mezclan en la misma cancha.
+                        border: esRival ? '2px solid #ef4444' : esGol ? '2px solid #fff' : '1px solid #000', 
+                        borderRadius: esGol ? '2px' : '50%', 
+                        transform: 'translate(-50%, -50%)', opacity: 0.9, zIndex: esGol ? 3 : 2,
+                        boxShadow: esGol ? '0 0 10px #00ff88' : 'none'
+                      }} 
+                    />
+                  )
+                })}
+
+                {tipoMapa === 'zonas' && (
+                   <MallaTacticaInteractiva eventos={evMapa} maxCount={15} />
+                )}
+
+                {tipoMapa === 'transiciones' && (
+                  <svg style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 2, pointerEvents: 'none' }}>
+                    <defs>
+                      <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                        <polygon points="0 0, 10 3.5, 0 7" fill="var(--accent)" />
+                      </marker>
+                    </defs>
+                    {transicionesMapa.map((t, i) => {
+                      const recX = t.recuperacion.zona_x_norm !== undefined ? t.recuperacion.zona_x_norm : t.recuperacion.zona_x;
+                      const recY = t.recuperacion.zona_y_norm !== undefined ? t.recuperacion.zona_y_norm : t.recuperacion.zona_y;
+                      const remX = t.remate.zona_x_norm !== undefined ? t.remate.zona_x_norm : t.remate.zona_x;
+                      const remY = t.remate.zona_y_norm !== undefined ? t.remate.zona_y_norm : t.remate.zona_y;
+                      
+                      if (recX == null || remX == null) return null;
+                      
+                      return (
+                        <g key={i}>
+                          <circle cx={`${recX}%`} cy={`${recY}%`} r="4" fill="var(--accent)" />
+                          <line 
+                            x1={`${recX}%`} y1={`${recY}%`} 
+                            x2={`${remX}%`} y2={`${remY}%`} 
+                            stroke="var(--accent)" strokeWidth="2.5" strokeDasharray="5 5"
+                            markerEnd="url(#arrowhead)" opacity="0.85"
+                          />
+                          <circle cx={`${remX}%`} cy={`${remY}%`} r="5" fill="#fff" stroke="#000" strokeWidth="2" />
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
+
+                {tipoMapa === 'abp' && analitica.abpZonas && (
+                   <MallaABP zonas={analitica.abpZonas.zonas} lado={abpLado} tipo={abpTipo} />
+                )}
+              </div>
+            </div>
+  ) : null;
+  const verSec = (k) => !enPrueba || seccionAv === k;
+  // Qué muestra cada vista de la cancha (para el panel de al lado, en la interfaz moderna).
+  const QUE_MUESTRA = {
+    puntos: 'Cada punto es una acción, en el lugar donde pasó. Arriba elegís qué acción mirar.',
+    calor: 'Dónde se juntaron las acciones: rojo = muchas, azul = pocas. Arriba elegís qué acción mirar.',
+    zonas: 'La cancha en zonas, con cuántas acciones hubo en cada una. Arriba elegís qué acción mirar.',
+    transiciones: 'Cada flecha va de una recuperación nuestra al remate que salió de esa jugada.',
+  };
+  const canchaModerna = partidoSeleccionado && analitica ? (
+    <section className="m-card rav-cancha">
+      <div className="mb-cab" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <span className="mb-rotulo"><Icono nombre="cancha" size={15} />Mapeo táctico</span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {tipoMapa !== 'abp' && (
+            <div className="m-seg" role="group" aria-label="De qué equipo">
+              {[['Ambos', 'Ambos'], ['Propio', 'Mi equipo'], ['Rival', 'Rival']].map(([k, t]) => <button key={k} type="button" aria-pressed={filtroEquipoMapa === k} onClick={() => setFiltroEquipoMapa(k)}>{t}</button>)}
+            </div>
+          )}
+          <button type="button" className="m-btn m-btn-s" onClick={() => setVerCanchas(true)}><Icono nombre="pantallaCompleta" size={15} />Todas las canchas</button>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="m-seg rav-tabs" role="group" aria-label="Qué mapa">
+          {[['tiros', 'Tiros (xG)'], ['puntos', 'Puntos'], ['calor', 'Calor'], ['zonas', 'Zonas'], ['transiciones', 'Transiciones'], ['abp', 'Pelota parada']].map(([k, t]) => <button key={k} type="button" aria-pressed={tipoMapa === k} onClick={() => setTipoMapa(k)}>{t}</button>)}
+        </div>
+        {QUE_MUESTRA[tipoMapa] && tipoMapa !== 'transiciones' && (
+          <select className="m-input" style={{ width: 'auto' }} aria-label="Qué acción" value={filtroAccionMapa} onChange={(e) => setFiltroAccionMapa(e.target.value)}>
+            {ACCIONES_MAPA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="rav-cancha-cuerpo">
+        {mapaCancha}
+        <aside>
+          {QUE_MUESTRA[tipoMapa] && <p style={{ margin: 0 }}>{QUE_MUESTRA[tipoMapa]} Atacamos hacia la derecha.</p>}
+          {leyendaMapa}
+        </aside>
+      </div>
+    </section>
+  ) : null;
+
   const avanzadaBloque = partidoSeleccionado && analitica && vistaActiva === 'avanzada' ? (
         <div id="printable-area" className={enPrueba ? 'rpm-leg' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: enPrueba ? '16px' : '20px', animation: 'fadeIn 0.3s' }}>
 {!enPrueba && <>
@@ -1437,6 +1619,14 @@ const COLORS_ORIGEN = {
           </div>
           
           </>}
+          {enPrueba && (
+            <div className="m-seg rav-tabs" role="tablist" aria-label="Secciones del análisis">
+              {[['juego', 'El juego'], ['cancha', 'En la cancha'], ['jugadores', 'Jugadores'], ['quintetos', 'Quintetos'], ['remates', 'Remates y video']].map(([k, t]) => (
+                <button key={k} type="button" role="tab" aria-pressed={seccionAv === k} onClick={() => setSeccionAv(k)}>{t}</button>
+              ))}
+            </div>
+          )}
+          {verSec('juego') && <>
           {/* MOMENTUM DEL PARTIDO TAMBIÉN ACÁ EN AVANZADA */}
           <GraficoMomentumPartido eventos={eventosPartido} />
 
@@ -1508,6 +1698,7 @@ const COLORS_ORIGEN = {
             </div>
           )}
 
+          {enPrueba ? <ResumenJuego a={analitica} explicar={explicar} /> : (<>
           {/* Diez tarjetas: van de a 5, de a 2 o de a 1 para que ninguna fila
               quede renga (ver .vc-grilla-pareja en index.css). Si se agrega o
               se saca una, hay que volver a llegar a 10. */}
@@ -1711,6 +1902,11 @@ const COLORS_ORIGEN = {
           </div>
           </div>
 
+          </>)}
+          </>}
+
+          {enPrueba && seccionAv === 'cancha' && canchaModerna}
+          {!enPrueba && <>
           <div className="bento-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -1754,138 +1950,12 @@ const COLORS_ORIGEN = {
               </div>
             </div>
             
-            {tipoMapa === 'tiros' && (() => {
-              const tiros = (evMapa || []).filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol');
-              const goles = tiros.filter(ev => ev.accion === 'Remate - Gol' || ev.accion === 'Gol').length;
-              const xg = tiros.reduce((a, ev) => a + (calcularXGEvento(ev) || 0), 0);
-              const punto = (bg, borde, redondo = true, tam = 12) => <span style={{ display: 'inline-block', width: tam, height: tam, background: bg, border: borde, borderRadius: redondo ? '50%' : '2px', verticalAlign: 'middle', marginRight: 5 }} />;
-              return (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px', fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                  <b style={{ color: 'var(--text)' }}>{tiros.length} remates · {goles} {goles === 1 ? 'gol' : 'goles'} · xG {xg.toFixed(2)}</b>
-                  <span>{punto('#00ff88', '2px solid #fff', false)}Gol</span>
-                  <span>{punto('#3b82f6', '1px solid #000')}Atajado</span>
-                  <span>{punto('#555', '1px solid #000')}Afuera o rebatido</span>
-                  {filtroEquipoMapa === 'Ambos' && <span>{punto('transparent', '2px solid #ef4444')}Del rival</span>}
-                  <span>{punto('#555', 'none', true, 7)}{punto('#555', 'none', true, 12)}{punto('#555', 'none', true, 18)}Más grande = más xG (más chance de gol)</span>
-                  <span style={{ flexBasis: '100%', textAlign: 'center' }}>Cada marca es un remate, donde se pateó. Atacamos hacia la derecha. Pasá el mouse para ver quién y su xG.</span>
-                </div>
-              );
-            })()}
-            {tipoMapa === 'abp' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px' }}>
-                {[[[['favor', 'A FAVOR'], ['contra', 'EN CONTRA']], abpLado, setAbpLado], [[['todas', 'TODAS'], ['corner', 'CÓRNERS'], ['lateral', 'LATERALES'], ['libre', 'TIROS LIBRES']], abpTipo, setAbpTipo]].map(([ops, val, set], k) => (
-                  <div key={k} style={{ display: 'flex', gap: '5px', background: 'var(--bg)', padding: '3px', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                    {ops.map(([id, t]) => <button key={id} onClick={() => set(id)} style={{ ...btnTab, background: val === id ? 'var(--hover)' : 'transparent', color: val === id ? (abpLado === 'contra' && k === 0 ? '#ef4444' : 'var(--accent)') : 'var(--text-dim)' }}>{t}</button>)}
-                  </div>
-                ))}
-                <span style={{ flexBasis: '100%', textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-                  En cada zona: remates / pelotas paradas {abpLado === 'favor' ? 'nuestras' : 'del rival'} (remate en los 10 s siguientes). Más color = más pelotas paradas. Atacamos hacia la derecha.
-                </span>
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <div className="pitch-container" style={{ width: '100%', maxWidth: '800px', aspectRatio: '2/1', overflow: 'hidden', position: 'relative', background: 'var(--panel)', border: '2px solid var(--border)' }}>
-                <PitchLinesOptimized />
-                
-                {tipoMapa === 'calor' && (
-                  <canvas ref={heatmapRef} width={800} height={400} style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 1, pointerEvents: 'none', opacity: 0.85 }} />
-                )}
-
-                {tipoMapa === 'puntos' && evMapa.map((ev, i) => {
-                  const xNorm = ev.zona_x_norm !== undefined ? ev.zona_x_norm : ev.zona_x;
-                  const yNorm = ev.zona_y_norm !== undefined ? ev.zona_y_norm : ev.zona_y;
-                  if (xNorm == null || yNorm == null) return null;
-                  
-                  return (
-                    <div 
-                      key={ev.id || i} 
-                      title={`${ev.accion} - ${getNombreJugador(ev.id_jugador)}`}
-                      style={{ 
-                        position: 'absolute', left: `${xNorm}%`, top: `${yNorm}%`, width: '12px', height: '12px', 
-                        backgroundColor: getColorAccion(ev.accion), 
-                        border: '1px solid #000', borderRadius: '50%', transform: 'translate(-50%, -50%)', opacity: 0.8, zIndex: 2,
-                        boxShadow: '0 0 5px rgba(0,0,0,0.5)'
-                      }} 
-                    />
-                  )
-                })}
-
-                {tipoMapa === 'tiros' && evMapa.filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol').map((ev, i) => {
-                  const xNorm = ev.zona_x_norm !== undefined ? ev.zona_x_norm : ev.zona_x;
-                  const yNorm = ev.zona_y_norm !== undefined ? ev.zona_y_norm : ev.zona_y;
-                  if (xNorm == null || yNorm == null) return null;
-                  
-                  const esGol = ev.accion === 'Remate - Gol' || ev.accion === 'Gol';
-                  const esAtajado = ev.accion === 'Remate - Atajado';
-                  
-                  // El tamaño sigue al xG del remate (el mismo modelo que el total).
-                  const xgTiro = calcularXGEvento(ev);
-                  let size = 10;
-                  if (xgTiro >= 0.4) size = 22;
-                  else if (xgTiro >= 0.15) size = 16;
-                  else if (xgTiro >= 0.06) size = 12;
-                  
-                  const esRival = ev.equipo !== 'Propio';
-                  return (
-                    <div 
-                      key={ev.id || i} 
-                      title={`${esRival ? 'Rival · ' : ''}${ev.accion.replace('Remate - ', '')}${esRival ? '' : ` · ${getNombreJugador(ev.id_jugador)}`} · xG ${xgTiro.toFixed(2)}`}
-                      style={{ 
-                        position: 'absolute', left: `${xNorm}%`, top: `${yNorm}%`, 
-                        width: `${size}px`, height: `${size}px`, 
-                        backgroundColor: esGol ? '#00ff88' : (esAtajado ? '#3b82f6' : '#555'), 
-                        // Los del rival, con borde rojo: con "Ambos" se mezclan en la misma cancha.
-                        border: esRival ? '2px solid #ef4444' : esGol ? '2px solid #fff' : '1px solid #000', 
-                        borderRadius: esGol ? '2px' : '50%', 
-                        transform: 'translate(-50%, -50%)', opacity: 0.9, zIndex: esGol ? 3 : 2,
-                        boxShadow: esGol ? '0 0 10px #00ff88' : 'none'
-                      }} 
-                    />
-                  )
-                })}
-
-                {tipoMapa === 'zonas' && (
-                   <MallaTacticaInteractiva eventos={evMapa} maxCount={15} />
-                )}
-
-                {tipoMapa === 'transiciones' && (
-                  <svg style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 2, pointerEvents: 'none' }}>
-                    <defs>
-                      <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
-                        <polygon points="0 0, 10 3.5, 0 7" fill="var(--accent)" />
-                      </marker>
-                    </defs>
-                    {transicionesMapa.map((t, i) => {
-                      const recX = t.recuperacion.zona_x_norm !== undefined ? t.recuperacion.zona_x_norm : t.recuperacion.zona_x;
-                      const recY = t.recuperacion.zona_y_norm !== undefined ? t.recuperacion.zona_y_norm : t.recuperacion.zona_y;
-                      const remX = t.remate.zona_x_norm !== undefined ? t.remate.zona_x_norm : t.remate.zona_x;
-                      const remY = t.remate.zona_y_norm !== undefined ? t.remate.zona_y_norm : t.remate.zona_y;
-                      
-                      if (recX == null || remX == null) return null;
-                      
-                      return (
-                        <g key={i}>
-                          <circle cx={`${recX}%`} cy={`${recY}%`} r="4" fill="var(--accent)" />
-                          <line 
-                            x1={`${recX}%`} y1={`${recY}%`} 
-                            x2={`${remX}%`} y2={`${remY}%`} 
-                            stroke="var(--accent)" strokeWidth="2.5" strokeDasharray="5 5"
-                            markerEnd="url(#arrowhead)" opacity="0.85"
-                          />
-                          <circle cx={`${remX}%`} cy={`${remY}%`} r="5" fill="#fff" stroke="#000" strokeWidth="2" />
-                        </g>
-                      );
-                    })}
-                  </svg>
-                )}
-
-                {tipoMapa === 'abp' && analitica.abpZonas && (
-                   <MallaABP zonas={analitica.abpZonas.zonas} lado={abpLado} tipo={abpTipo} />
-                )}
-              </div>
-            </div>
+            {leyendaMapa}
+            {mapaCancha}
           </div>
 
+          </>}
+          {verSec('jugadores') && <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             
             <Expl on={explicar} style={{ marginBottom: '-10px' }}>Jugadores: el rating va de 1 a 10 (6 es un partido normal). +/- = goles a favor menos en contra con él en cancha. Rem (G) = remates (goles). Pases clave = pases que dejaron a alguien en posición de remate. xG buildup = peligro que ayudó a construir con sus pases. Duelos = ganados / jugados; "ind." = sin pelota. Rec = recuperaciones; Perd = pérdidas. Faltas = cometidas / recibidas.</Expl>
@@ -2090,6 +2160,8 @@ const COLORS_ORIGEN = {
             
           </div>
 
+          </>}
+          {verSec('quintetos') && <>
           <div className="bento-card">
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
               <div className="stat-label" style={{ color: 'var(--accent)' }}>
@@ -2191,6 +2263,8 @@ const COLORS_ORIGEN = {
             </div>
           </div>
 
+          </>}
+          {verSec('remates') && <>
           <div className="bento-card">
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
                <div className="stat-label" style={{ color: 'var(--accent)' }}>DETALLE DE REMATES</div>
@@ -2350,6 +2424,7 @@ const COLORS_ORIGEN = {
             )}
           </div>
 
+          </>}
         </div>
   ) : null;
 
