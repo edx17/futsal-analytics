@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 
 import { analizarTemporadaGlobal } from '../analytics/seasonEngine';
+import { analizarABP, ordenarEventos } from '../analytics/engine';
 import InfoBox from '../components/InfoBox';
 import { getColorAccion } from '../utils/helpers';
 import ModalPlaca from '../placas/ModalPlaca';
@@ -664,13 +665,6 @@ function Temporada() {
       if (ev.accion === 'Córner') {
         if (p) {
           abp.corners.favor++;
-          for(let j=1; j<=2 && i+j < baseAnalytics.evFiltrados.length; j++) {
-              if (baseAnalytics.evFiltrados[i+j].id_partido === ev.id_partido) {
-                  if (baseAnalytics.evFiltrados[i+j].equipo === 'Propio' && baseAnalytics.evFiltrados[i+j].accion?.includes('Remate')) {
-                      abp.corners.rematesGenerados++; break;
-                  }
-              } else break;
-          }
         } else {
           abp.corners.contra++;
         }
@@ -682,14 +676,6 @@ function Temporada() {
           else if (xNorm < 50) abp.zonasLatFavor.z2++;
           else if (xNorm < 75) abp.zonasLatFavor.z3++;
           else abp.zonasLatFavor.z4++;
-
-          for(let j=1; j<=2 && i+j < baseAnalytics.evFiltrados.length; j++) {
-            if (baseAnalytics.evFiltrados[i+j].id_partido === ev.id_partido) {
-                if (baseAnalytics.evFiltrados[i+j].equipo === 'Propio' && baseAnalytics.evFiltrados[i+j].accion?.includes('Remate')) {
-                    abp.laterales.rematesGenerados++; break;
-                }
-            } else break;
-          }
         } else {
           abp.laterales.contra++;
         }
@@ -705,6 +691,16 @@ function Temporada() {
     const dataOrigenGolRival = Object.entries(origenGolesRival)
       .filter(([, valor]) => valor > 0)
       .map(([nombre, valor]) => ({ name: nombre, value: valor }));
+
+    /* Remates de córners y laterales a favor con la misma regla que el Resumen
+       por partido (analizarABP: remate propio en los 10 s siguientes), partido por partido. */
+    const porPartido = new Map();
+    baseAnalytics.evFiltrados.forEach((ev) => { if (!porPartido.has(ev.id_partido)) porPartido.set(ev.id_partido, []); porPartido.get(ev.id_partido).push(ev); });
+    porPartido.forEach((evs) => {
+      const t = analizarABP(ordenarEventos(evs), 'Propio').totales.favor;
+      abp.corners.rematesGenerados += t.corner?.remates || 0;
+      abp.laterales.rematesGenerados += t.lateral?.remates || 0;
+    });
 
     return { 
       ...baseAnalytics, 
@@ -1234,7 +1230,7 @@ function Temporada() {
                 <div className="stat-label" style={{ marginBottom: '15px', color: '#06b6d4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   EFECTIVIDAD ABP <InfoBox texto="Resumen de eficacia ofensiva en pelota parada en toda la temporada. Las zonas de los laterales van de la Z1 (Defensa) a la Z4 (Ataque)." />
                 </div>
-              <Expl on={ex}>ABP = pelota parada. Cuántos córners y laterales a favor terminaron en remate, y en qué franja sacamos los laterales.</Expl>
+              <Expl on={ex}>ABP = pelota parada. Cuántos córners y laterales a favor terminaron en un remate nuestro en los 10 segundos siguientes (la misma regla que el Resumen por partido), y en qué franja sacamos los laterales.</Expl>
                 <div style={kpiFila}>
                   <span>CÓRNERS (TIRO GENERADO)</span>
                   <strong>
@@ -1258,9 +1254,9 @@ function Temporada() {
                 <div style={{ marginTop: '15px', paddingTop: '10px', borderTop: '1px dashed var(--border)' }}>
                   <div className="stat-label" style={{ fontSize: '0.65rem', color: 'var(--text-dim)', marginBottom: '8px', textAlign: 'center' }}>LATERALES FAVOR POR ZONAS</div>
                   <div style={{ display: 'flex', gap: '5px', justifyContent: 'space-between' }}>
-                     <div style={zonePill}>Z1 (0-10) <br/><strong style={{color:'#fff', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z1}</strong></div>
-                     <div style={zonePill}>Z2 (10-20)<br/><strong style={{color:'#fff', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z2}</strong></div>
-                     <div style={zonePill}>Z3 (20-30)<br/><strong style={{color:'#fff', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z3}</strong></div>
+                     <div style={zonePill}>Z1 (0-10) <br/><strong style={{color:'var(--text)', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z1}</strong></div>
+                     <div style={zonePill}>Z2 (10-20)<br/><strong style={{color:'var(--text)', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z2}</strong></div>
+                     <div style={zonePill}>Z3 (20-30)<br/><strong style={{color:'var(--text)', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z3}</strong></div>
                      <div style={zonePill}>Z4 (30-40)<br/><strong style={{color:'#00ff88', fontSize:'1rem'}}>{analiticaGlobal.abp.zonasLatFavor.z4}</strong></div>
                   </div>
                 </div>

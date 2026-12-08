@@ -1754,6 +1754,23 @@ const COLORS_ORIGEN = {
               </div>
             </div>
             
+            {tipoMapa === 'tiros' && (() => {
+              const tiros = (evMapa || []).filter(ev => ev.accion?.includes('Remate') || ev.accion === 'Gol');
+              const goles = tiros.filter(ev => ev.accion === 'Remate - Gol' || ev.accion === 'Gol').length;
+              const xg = tiros.reduce((a, ev) => a + (calcularXGEvento(ev) || 0), 0);
+              const punto = (bg, borde, redondo = true, tam = 12) => <span style={{ display: 'inline-block', width: tam, height: tam, background: bg, border: borde, borderRadius: redondo ? '50%' : '2px', verticalAlign: 'middle', marginRight: 5 }} />;
+              return (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px', fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  <b style={{ color: 'var(--text)' }}>{tiros.length} remates · {goles} {goles === 1 ? 'gol' : 'goles'} · xG {xg.toFixed(2)}</b>
+                  <span>{punto('#00ff88', '2px solid #fff', false)}Gol</span>
+                  <span>{punto('#3b82f6', '1px solid #000')}Atajado</span>
+                  <span>{punto('#555', '1px solid #000')}Afuera o rebatido</span>
+                  {filtroEquipoMapa === 'Ambos' && <span>{punto('transparent', '2px solid #ef4444')}Del rival</span>}
+                  <span>{punto('#555', 'none', true, 7)}{punto('#555', 'none', true, 12)}{punto('#555', 'none', true, 18)}Más grande = más xG (más chance de gol)</span>
+                  <span style={{ flexBasis: '100%', textAlign: 'center' }}>Cada marca es un remate, donde se pateó. Atacamos hacia la derecha. Pasá el mouse para ver quién y su xG.</span>
+                </div>
+              );
+            })()}
             {tipoMapa === 'abp' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', alignItems: 'center', marginBottom: '12px' }}>
                 {[[[['favor', 'A FAVOR'], ['contra', 'EN CONTRA']], abpLado, setAbpLado], [[['todas', 'TODAS'], ['corner', 'CÓRNERS'], ['lateral', 'LATERALES'], ['libre', 'TIROS LIBRES']], abpTipo, setAbpTipo]].map(([ops, val, set], k) => (
@@ -1808,15 +1825,17 @@ const COLORS_ORIGEN = {
                   else if (xgTiro >= 0.15) size = 16;
                   else if (xgTiro >= 0.06) size = 12;
                   
+                  const esRival = ev.equipo !== 'Propio';
                   return (
                     <div 
                       key={ev.id || i} 
-                      title={`${ev.accion} - ${getNombreJugador(ev.id_jugador)}`}
+                      title={`${esRival ? 'Rival · ' : ''}${ev.accion.replace('Remate - ', '')}${esRival ? '' : ` · ${getNombreJugador(ev.id_jugador)}`} · xG ${xgTiro.toFixed(2)}`}
                       style={{ 
                         position: 'absolute', left: `${xNorm}%`, top: `${yNorm}%`, 
                         width: `${size}px`, height: `${size}px`, 
                         backgroundColor: esGol ? '#00ff88' : (esAtajado ? '#3b82f6' : '#555'), 
-                        border: esGol ? '2px solid #fff' : '1px solid #000', 
+                        // Los del rival, con borde rojo: con "Ambos" se mezclan en la misma cancha.
+                        border: esRival ? '2px solid #ef4444' : esGol ? '2px solid #fff' : '1px solid #000', 
                         borderRadius: esGol ? '2px' : '50%', 
                         transform: 'translate(-50%, -50%)', opacity: 0.9, zIndex: esGol ? 3 : 2,
                         boxShadow: esGol ? '0 0 10px #00ff88' : 'none'
