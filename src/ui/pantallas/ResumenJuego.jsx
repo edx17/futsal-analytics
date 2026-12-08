@@ -1,42 +1,12 @@
 import React from 'react';
-import { Icono } from '../../iconos';
-import Expl from '../../components/analisis/Expl';
+import { Cara, Fila, Zonas, Tarjeta, Origen } from './tarjetasAnalisis';
+
+const pct = (g, t) => (t > 0 ? `${Math.round((g / t) * 100)}%` : '–');
 
 /* RESUMEN POR PARTIDO · Avanzada · pestaña "El juego" (interfaz moderna).
  * Las mismas cuentas que las tarjetas de siempre (pages/Resumen.jsx), en
  * tarjetas parejas: nosotros a la izquierda en verde, el rival a la derecha
  * en rojo, y una barra que dice quién sacó ventaja. */
-
-const pct = (g, t) => (t > 0 ? `${Math.round((g / t) * 100)}%` : '–');
-
-function Cara({ t, a, b, fmt = (x) => x }) {
-  const na = Number(a) || 0, nb = Number(b) || 0, tot = na + nb;
-  return (
-    <div className="rj-cara">
-      <div className="rj-cara-num"><b className="m-numero nos">{fmt(a)}</b><span>{t}</span><b className="m-numero riv">{fmt(b)}</b></div>
-      <div className="rj-barra">{tot > 0 && <><i className="nos" style={{ width: `${(na / tot) * 100}%` }} /><i className="riv" style={{ width: `${(nb / tot) * 100}%` }} /></>}</div>
-    </div>
-  );
-}
-const Fila = ({ t, v, tono }) => <div className="rj-fila"><span>{t}</span><b className={tono}>{v}</b></div>;
-const Zonas = ({ t, z }) => (
-  <div className="rj-zonas"><span className="m-rotulo">{t}</span>
-    <div>{[['Z1', 'Salida'], ['Z2', 'Elaboración'], ['Z3', 'Ataque'], ['Z4', 'Definición']].map(([k, n], i) => (
-      <span key={k} className={i === 0 ? 'peligro' : ''}><b className="m-numero">{z[k.toLowerCase()] ?? 0}</b><small>{k} · {n}</small></span>
-    ))}</div>
-  </div>
-);
-const Tarjeta = ({ ico, t, sub, explicar, ayuda, children }) => (
-  <section className="m-card rj-tarjeta">
-    <div className="mb-cab"><span className="mb-rotulo"><Icono nombre={ico} size={15} />{t}</span></div>
-    {sub && <p className="rj-sub">{sub}</p>}
-    {ayuda && <Expl on={explicar}>{ayuda}</Expl>}
-    {children}
-  </section>
-);
-const Origen = ({ datos, vacio }) => (datos?.length
-  ? <div className="rj-origen">{datos.map((d) => <Fila key={d.name} t={d.name} v={d.value} />)}</div>
-  : <p className="rj-sub">{vacio}</p>);
 
 export default function ResumenJuego({ a, explicar }) {
   const p = a.stats.propio, r = a.stats.rival, d = a.duelos, m = a.modificadoresRemate || {};
