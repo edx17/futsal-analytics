@@ -112,7 +112,8 @@ describe('pruebas: el motor', () => {
     const ev = [...cargar('a', ['con_pelota'], 5), ...cargar('b', ['con_pelota'], 2)];
     const r = evaluarCandidato({ evaluaciones: ev, puesto: 'Ala', config, etapa: 1 });
     expect(r.divergencias).toEqual([{ id: 'con_pelota', nombre: 'Activación con pelota', diferencia: 3 }]);
-    expect(evaluarCandidato({ evaluaciones: cargar('a', ['con_pelota'], 5), puesto: 'Ala', config, etapa: 1 }).suficiente).toBe(false);
+    const dos = restaurar(config); dos.umbrales.evaluadores_min = 2;
+    expect(evaluarCandidato({ evaluaciones: cargar('a', ['con_pelota'], 5), puesto: 'Ala', config: dos, etapa: 1 }).suficiente).toBe(false);
   });
   it('el mínimo de evaluadores es configurable: con 1 alcanza con el DT', () => {
     const solo = restaurar(config); solo.umbrales.evaluadores_min = 1;
@@ -177,14 +178,14 @@ describe('pruebas: ligas y evaluadores por puesto', () => {
     expect(ligasSugeridas(config, { puntaje: null })).toEqual([]);
   });
 
-  it('el mínimo de evaluadores se puede fijar por puesto; con asignado y sin mínimo alcanza con 1', () => {
+  it('el mínimo de evaluadores se puede fijar por puesto; de fábrica alcanza con 1', () => {
     const base = resolverConfig([], 'Primera').config;
-    expect(minimoDelPuesto(base, 'Arquero')).toBe(2);
+    expect(minimoDelPuesto(base, 'Arquero')).toBe(1);
     const c = resolverConfig([{ categoria: null, evaluadores_puesto: { Arquero: { min: null, asignado: 'ent-arq' }, Pivot: { min: 3 } } }], 'Primera').config;
     expect(minimoDelPuesto(c, 'Arquero')).toBe(1);
     expect(asignadoDelPuesto(c, 'Arquero')).toBe('ent-arq');
     expect(minimoDelPuesto(c, 'Pivot')).toBe(3);
-    expect(minimoDelPuesto(c, 'Ala')).toBe(2);
+    expect(minimoDelPuesto(c, 'Ala')).toBe(1);
     expect(asignadoDelPuesto(c, 'Ala')).toBeNull();
   });
 

@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { bloquesDeEtapa, esArquero } from '../../pruebas/rubrica';
 import { asignadoDelPuesto } from '../../pruebas/configDefault';
 import { edadRelativa } from '../../pruebas/edadRelativa';
-import { crearSesion, guardarCandidato, guardarEntrega, borrarEntrega, MENSAJE_SIN_ENTREGAS } from '../../pruebas/datos';
+import { crearSesion, guardarCandidato, guardarEntrega, borrarEntrega, cerrarCarga, MENSAJE_SIN_ENTREGAS } from '../../pruebas/datos';
+import { minimoEvaluadores } from '../../pruebas/evaluacionPrueba';
 import { useColaPruebas, claveDePuntaje } from '../../pruebas/useColaPruebas';
 import { MONO, ACENTO, dim, rotulo, input, boton, botonSec, chip, campo } from './estilos';
 
@@ -17,20 +18,30 @@ import { MONO, ACENTO, dim, rotulo, input, boton, botonSec, chip, campo } from '
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 const DESCRIPTOR_INTERMEDIO = { 2: 'Entre 1 y 3.', 4: 'Entre 3 y 5.' };
+/* Dónde quedó cada uno (sesión, candidatos, bloque, modo), por club y categoría: si sale de la
+   pantalla sin querer, al volver sigue en el mismo lugar. Los puntajes ya se guardan en cada toque. */
+const claveLugar = (clubId, categoria) => `vc_pruebas_lugar_${clubId}_${categoria}`;
+const leerLugar = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch { return {}; } };
 
 export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, sesiones, candidatos, evaluaciones, cierres, entregas = null, config = null,
-  staff = [], esMovil = false, recargar, puedeCargar, avisar }) {
+  staff = [], esMovil = false, recargar, puedeCargar, avisar, irAlCierre }) {
   const cola = useColaPruebas(yo);
-  const [sesionId, setSesionId] = useState(sesiones[0]?.id || '');
-  const [modo, setModo] = useState('uno');            // 'uno' | 'cuarteto' (en el celular, siempre uno)
-  const [seleccion, setSeleccion] = useState([]);     // ids: uno en modo 'uno', hasta 4 en 'cuarteto'
-  const [nBloque, setNBloque] = useState(0);
+  const kLugar = claveLugar(clubId, categoria);
+  const [lugar] = useState(() => leerLugar(kLugar));
+  const [sesionId, setSesionId] = useState(() => (sesiones.some((s) => s.id === lugar.sesionId) ? lugar.sesionId : sesiones[0]?.id || ''));
+  const [modo, setModo] = useState(lugar.modo || 'uno'); // 'uno' | 'cuarteto' (sólo en la compu) | 'planilla' (rápida: una nota por bloque)
+  const [seleccion, setSeleccion] = useState(Array.isArray(lugar.seleccion) ? lugar.seleccion : []); // ids: uno en modo 'uno', hasta 4 en 'cuarteto'
+  const [nBloque, setNBloque] = useState(Number(lugar.nBloque) || 0);
+  useEffect(() => {
+    try { localStorage.setItem(kLugar, JSON.stringify({ sesionId, modo, seleccion, nBloque })); } catch { /* sin espacio */ }
+  }, [kLugar, sesionId, modo, seleccion, nBloque]);
   const [nueva, setNueva] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   // Lo que marqué en esta pantalla (ya subido o en la cola): se ve al instante sin volver a leer la base.
   const [locales, setLocales] = useState(() => new Map());
 
   const cuarteto = modo === 'cuarteto' && !esMovil;
+  const planilla = modo === 'planilla';
   const sesion = sesiones.find((s) => s.id === sesionId) || null;
   const etapa = sesion?.etapa || 1;
   const nombreDe = (id) => staff.find((p) => p.id === id)?.nombre_completo || 'otra persona del cuerpo técnico';
@@ -66,6 +77,13 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   const puntajeDe = (cid, b, crit) => mios.get(clave(cid, b, crit)) || null;
   const completos = (cid, b) => b.criterios.every((c) => mios.has(clave(cid, b.id, c.id)));
   const faltan = (c) => bloquesDeEtapa(etapa, c.puesto_principal).filter((b) => !completos(c.id, b));
+  // Cuántos criterios tiene cargados y cuántos son en total (para el avance en la lista y abajo).
+  const avance = (c) => {
+    const bs = bloquesDeEtapa(etapa, c.puesto_principal);
+    const total = bs.reduce((n, b) => n + b.criterios.length, 0);
+    const hechos = bs.reduce((n, b) => n + b.criterios.filter((cr) => mios.has(clave(c.id, b.id, cr.id))).length, 0);
+    return { hechos, total };
+  };
 
   const marcar = (cid, criterio, cambios) => {
     const actual = puntajeDe(cid, bloque.id, criterio.id) || {};
@@ -91,8 +109,19 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
       const sinSubir = [...cola.enCola().values()].some((x) => x.candidato_id === c.id);
       if (sinSubir) throw new Error('Hay puntajes sin subir (sin señal). Cuando vuelva la conexión, guardá de nuevo.');
       await guardarEntrega({ candidatoId: c.id, etapa, sesionId });
+      /* Si con esta ya alcanzan los evaluadores (de fábrica, uno), se ofrece ver el resultado y
+         decidir ahí mismo, sin buscar la pestaña Cierre. */
+      const a = asignado(c);
+      const listos = guardaron(c.id) + 1;
+      const alcanza = listos >= minimoEvaluadores(config, c.puesto_principal) && (!a || a === yo || (entregas || []).some((e) => e.candidato_id === c.id && e.etapa === etapa && e.evaluador_id === a));
+      if (alcanza && window.confirm(`Evaluación de ${c.apellido || c.nombre} guardada.\n\n¿Ver el resultado y decidir ahora? Después ya no se pueden corregir los puntajes de esta etapa.`)) {
+        await cerrarCarga({ clubId, categoria, candidatoId: c.id, etapa });
+        await recargar();
+        irAlCierre?.(c.id);
+        return;
+      }
       await recargar();
-      avisar?.(`Evaluación de ${c.apellido || c.nombre} guardada.`);
+      avisar?.(`Evaluación de ${c.apellido || c.nombre} guardada.${alcanza ? ' El resultado queda en Cierre.' : ''}`);
     } catch (err) { avisar?.(err?.message || 'No se pudo guardar.', true); } finally { setOcupado(false); }
   };
   const corregir = async (c) => {
@@ -114,6 +143,29 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   };
   const cambiarModo = (m) => { setModo(m); setSeleccion((s) => (m === 'uno' ? s.slice(0, 1) : s)); setNBloque(0); };
 
+  /* PLANILLA RÁPIDA: una nota por bloque. Se guarda en todos los criterios del bloque, así el
+     resultado, el cierre y el informe se calculan igual que con la carga completa. */
+  const marcarBloque = (c, b, puntaje) => {
+    if (!puntaje) return;
+    const nuevas = new Map();
+    b.criterios.forEach((cr) => {
+      const actual = puntajeDe(c.id, b.id, cr.id) || {};
+      const fila = { club_id: clubId, categoria, sesion_id: sesionId, candidato_id: c.id, bloque: b.id, criterio: cr.id,
+        puntaje, dato_objetivo: actual.dato_objetivo ?? null, comentario: actual.comentario ?? null };
+      cola.agregar(fila);
+      nuevas.set(claveDePuntaje({ ...fila, evaluador_id: yo }), { ...fila, evaluador_id: yo });
+    });
+    setLocales((m) => { const n = new Map(m); nuevas.forEach((v, k) => n.set(k, v)); return n; });
+  };
+  // La nota del bloque: si todos sus criterios tienen la misma, ésa; si son distintas (carga completa), el promedio con "≈".
+  const notaBloque = (c, b) => {
+    const vs = b.criterios.map((cr) => puntajeDe(c.id, b.id, cr.id)?.puntaje).filter((v) => v != null).map(Number);
+    if (!vs.length) return { valor: '', texto: '' };
+    const iguales = vs.length === b.criterios.length && vs.every((v) => v === vs[0]);
+    if (iguales) return { valor: String(vs[0]), texto: String(vs[0]) };
+    return { valor: '', texto: `≈${(vs.reduce((a, v) => a + v, 0) / vs.length).toFixed(1)}` };
+  };
+
   const crear = async () => {
     try {
       const s = await crearSesion({ clubId, categoria, fecha: nueva.fecha, etapa: Number(nueva.etapa), evaluadores: [yo] });
@@ -125,7 +177,17 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   if (!puedeCargar) return <div className="bento-card" style={{ padding: 20, ...dim }}>Cargan puntajes el cuerpo técnico (CT), el manager y el superusuario.</div>;
 
   const ultimo = nBloque >= bloques.length - 1;
-  const uno = !cuarteto ? elegidos[0] || null : null;
+  /* TERMINAR: siempre a mano, en cualquier bloque. Si falta algo, lleva al primer bloque incompleto. */
+  const terminar = (c) => {
+    const f = faltan(c);
+    if (f.length) {
+      setNBloque(Math.max(0, bloques.findIndex((b) => b.id === f[0].id)));
+      avisar?.(`Falta completar: ${f.map((b) => b.nombre).join(', ')}. Te llevé a ${f[0].nombre}.`, true);
+      return;
+    }
+    guardar(c);
+  };
+  const uno = !cuarteto && !planilla ? elegidos[0] || null : null;
   const colorDe = (id) => { const i = elegidos.findIndex((c) => c.id === id); return i >= 0 ? COLORES_CUARTETO[i % COLORES_CUARTETO.length] : null; };
   const columnas = `repeat(${elegidos.length}, minmax(0, 1fr))`;
   const celda = { padding: '0 10px', minWidth: 0 };
@@ -139,12 +201,11 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
         </span>
         {cola.pendientes > 0 && <button style={{ ...chip(false), minHeight: 32 }} onClick={cola.reintentar}>REINTENTAR</button>}
         {cola.error && <span style={{ fontSize: 11, color: '#ef4444' }}>{cola.error}</span>}
-        {!esMovil && (
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }} role="group" aria-label="Modo de carga">
-            <button style={chip(!cuarteto)} onClick={() => cambiarModo('uno')}>UNO A UNO</button>
-            <button style={chip(cuarteto)} onClick={() => cambiarModo('cuarteto')} title="Hasta 4 candidatos lado a lado">CUARTETO</button>
-          </div>
-        )}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }} role="group" aria-label="Modo de carga">
+          <button style={chip(!cuarteto && !planilla)} onClick={() => cambiarModo('uno')} title="Criterio por criterio, con los descriptores">UNO A UNO</button>
+          {!esMovil && <button style={chip(cuarteto)} onClick={() => cambiarModo('cuarteto')} title="Hasta 4 candidatos lado a lado">CUARTETO</button>}
+          <button style={chip(planilla)} onClick={() => cambiarModo('planilla')} title="Rápida: todos los candidatos, una nota por bloque">PLANILLA RÁPIDA</button>
+        </div>
       </div>
       {entregas === null && <div style={{ fontSize: 12, color: '#fbbf24' }}>{MENSAJE_SIN_ENTREGAS} Mientras tanto se carga como antes, sin GUARDAR.</div>}
 
@@ -171,14 +232,16 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
         )}
       </div>
 
-      {sesion && (
+      {sesion && !planilla && (
         <div className="bento-card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={rotulo}>{cuarteto ? `CANDIDATOS · elegí hasta 4 (${elegidos.length}/4)` : 'CANDIDATO'} {etapa === 2 && '· sólo los que no quedaron en "No incorporar" en la etapa 1'}</div>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, flexWrap: cuarteto ? 'wrap' : 'nowrap' }}>
             {evaluables.length === 0 && <span style={dim}>{etapa === 2 ? 'Nadie tiene la etapa 1 decidida para pasar al juego real.' : 'No hay candidatos para evaluar.'}</span>}
             {evaluables.map((c) => {
               const e = edadRelativa(c.fecha_nacimiento, sesion.fecha);
-              const estado = cerrada(c) ? ' · CERRADA' : miEntrega(c.id) ? ' · ✓ GUARDADA' : bloqueado(c) ? ' · LO EVALÚA OTRO' : '';
+              const av = avance(c);
+              const estado = cerrada(c) ? ' · CERRADA' : miEntrega(c.id) ? ' · ✓ GUARDADA' : bloqueado(c) ? ' · LO EVALÚA OTRO'
+                : av.hechos === av.total ? ' · LISTO PARA TERMINAR' : av.hechos > 0 ? ` · ${av.hechos}/${av.total}` : '';
               return (
                 <button key={c.id} style={{ ...chip(seleccion.includes(c.id)), display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minHeight: 52,
                   ...(cuarteto && colorDe(c.id) ? { borderColor: colorDe(c.id), color: colorDe(c.id), background: tinte(colorDe(c.id), 0.12), borderWidth: 2 } : null) }}
@@ -215,18 +278,89 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
             {bloque.criterios.map((c) => <Criterio key={c.id} criterio={c} actual={puntajeDe(uno.id, bloque.id, c.id)} marcar={(cambios) => marcar(uno.id, c, cambios)} />)}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
               <button style={botonSec} disabled={nBloque === 0} onClick={() => setNBloque((n) => n - 1)}>← ANTERIOR</button>
-              {!ultimo && <button style={boton} onClick={() => setNBloque((n) => n + 1)}>SIGUIENTE →</button>}
-              {ultimo && entregas !== null && (
-                <button style={{ ...boton, opacity: faltan(uno).length ? 0.55 : 1 }} disabled={ocupado} onClick={() => guardar(uno)}
-                  title={faltan(uno).length ? `Falta: ${faltan(uno).map((b) => b.nombre).join(', ')}` : 'Guardar la evaluación completa'}>
-                  {ocupado ? 'GUARDANDO…' : '✓ GUARDAR EVALUACIÓN'}
-                </button>
-              )}
+              {!ultimo && <button style={faltan(uno).length ? boton : botonSec} onClick={() => setNBloque((n) => n + 1)}>SIGUIENTE →</button>}
             </div>
-            {ultimo && entregas !== null && faltan(uno).length > 0 && <div style={{ fontSize: 12, color: '#fbbf24' }}>Para guardar falta completar: {faltan(uno).map((b) => b.nombre).join(', ')}.</div>}
+            {entregas !== null && (() => {
+              const av = avance(uno); const f = faltan(uno);
+              return (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                  <span style={{ fontSize: 13, color: f.length ? 'var(--text-dim)' : ACENTO }}>
+                    {f.length ? `Cargaste ${av.hechos} de ${av.total} criterios · falta ${f.map((b) => b.nombre).join(', ')}` : `✓ Completo: ${av.total} de ${av.total} criterios`}
+                  </span>
+                  <button style={{ ...boton, opacity: f.length ? 0.6 : 1 }} disabled={ocupado} onClick={() => terminar(uno)}
+                    title={f.length ? 'Te lleva a lo que falta' : 'Guarda la evaluación y te ofrece ver el resultado'}>
+                    {ocupado ? 'GUARDANDO…' : '✓ TERMINAR EVALUACIÓN'}
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </>
       )}
+
+      {/* ── PLANILLA RÁPIDA: un candidato por fila, una nota (1 a 5) por bloque ── */}
+      {sesion && planilla && (() => {
+        const grupos = [evaluables.filter((c) => !esArquero(c.puesto_principal)), evaluables.filter((c) => esArquero(c.puesto_principal))].filter((g) => g.length);
+        if (!grupos.length) return <div className="bento-card" style={{ padding: 16, ...dim }}>{etapa === 2 ? 'Nadie tiene la etapa 1 decidida para pasar al juego real.' : 'No hay candidatos para evaluar.'}</div>;
+        return grupos.map((grupo) => {
+          const bs = bloquesDeEtapa(etapa, grupo[0].puesto_principal);
+          return (
+            <div key={grupo[0].puesto_principal + bs.length} className="bento-card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={rotulo}>PLANILLA RÁPIDA · {esArquero(grupo[0].puesto_principal) ? 'ARQUEROS' : 'JUGADORES DE CAMPO'} · una nota del 1 (flojo) al 5 (muy bueno) por bloque</div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ color: 'var(--text-dim)', fontSize: 11, textAlign: 'left' }}>
+                      <th style={{ padding: '6px 8px', position: 'sticky', left: 0, background: 'var(--panel)', minWidth: 130 }}>Candidato</th>
+                      {bs.map((b) => <th key={b.id} style={{ padding: '6px 4px', minWidth: 86, fontWeight: 700 }} title={b.descripcion || b.nombre}>{b.nombre}</th>)}
+                      <th style={{ padding: '6px 8px', minWidth: 150 }} />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grupo.map((c) => {
+                      const f = faltan(c); const ed = editable(c);
+                      return (
+                        <tr key={c.id} style={{ borderTop: '1px solid var(--border)' }}>
+                          <td style={{ padding: '8px', position: 'sticky', left: 0, background: 'var(--panel)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><FotoCandidato c={c} tam={28} /><b>{c.apellido || c.nombre}</b></div>
+                            {c.senas && <Senas texto={c.senas} />}
+                          </td>
+                          {bs.map((b) => {
+                            const n = notaBloque(c, b);
+                            return (
+                              <td key={b.id} style={{ padding: '6px 4px' }}>
+                                {ed ? (
+                                  <select style={{ ...input, minHeight: 40, padding: '4px 6px', width: '100%', fontWeight: 800, color: n.texto ? ACENTO : 'var(--text-dim)' }}
+                                    value={n.valor} aria-label={`${c.apellido || c.nombre} · ${b.nombre}`} onChange={(e) => marcarBloque(c, b, Number(e.target.value))}>
+                                    <option value="">{n.texto && !n.valor ? n.texto : '–'}</option>
+                                    {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
+                                  </select>
+                                ) : <b style={{ fontFamily: MONO }}>{n.texto || '–'}</b>}
+                              </td>
+                            );
+                          })}
+                          <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+                            {cerrada(c) ? <span style={dim}>CERRADA</span>
+                              : miEntrega(c.id) ? <button style={{ ...botonSec, minHeight: 36 }} disabled={ocupado} onClick={() => corregir(c)}>✓ GUARDADA · CORREGIR</button>
+                                : bloqueado(c) ? <span style={dim}>LO EVALÚA {nombreDe(asignado(c)).toUpperCase()}</span>
+                                  : entregas !== null && (
+                                    <button style={{ ...boton, minHeight: 36, opacity: f.length ? 0.5 : 1 }} disabled={ocupado || f.length > 0} onClick={() => guardar(c)}
+                                      title={f.length ? `Falta: ${f.map((b) => b.nombre).join(', ')}` : 'Guarda la evaluación y te ofrece ver el resultado'}>
+                                      {f.length ? `FALTAN ${f.length}` : '✓ TERMINAR'}
+                                    </button>
+                                  )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div style={dim}>Cada nota se guarda al elegirla. Vale para todos los criterios del bloque: para afinar uno solo, usá UNO A UNO.</div>
+            </div>
+          );
+        });
+      })()}
 
       {/* ── CUARTETO: hasta 4 candidatos lado a lado, el mismo bloque para todos ── */}
       {cuarteto && elegidos.length > 0 && (
