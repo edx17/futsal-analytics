@@ -29,7 +29,7 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   const kLugar = claveLugar(clubId, categoria);
   const [lugar] = useState(() => leerLugar(kLugar));
   const [sesionId, setSesionId] = useState(() => (sesiones.some((s) => s.id === lugar.sesionId) ? lugar.sesionId : sesiones[0]?.id || ''));
-  const [modo, setModo] = useState(lugar.modo || 'uno'); // 'uno' | 'cuarteto' (en el celular, siempre uno)
+  const [modo, setModo] = useState(lugar.modo || 'uno'); // 'uno' | 'cuarteto' (sólo en la compu) | 'planilla' (rápida: una nota por bloque)
   const [seleccion, setSeleccion] = useState(Array.isArray(lugar.seleccion) ? lugar.seleccion : []); // ids: uno en modo 'uno', hasta 4 en 'cuarteto'
   const [nBloque, setNBloque] = useState(Number(lugar.nBloque) || 0);
   useEffect(() => {
@@ -41,6 +41,7 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   const [locales, setLocales] = useState(() => new Map());
 
   const cuarteto = modo === 'cuarteto' && !esMovil;
+  const planilla = modo === 'planilla';
   const sesion = sesiones.find((s) => s.id === sesionId) || null;
   const etapa = sesion?.etapa || 1;
   const nombreDe = (id) => staff.find((p) => p.id === id)?.nombre_completo || 'otra persona del cuerpo técnico';
@@ -142,6 +143,29 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   };
   const cambiarModo = (m) => { setModo(m); setSeleccion((s) => (m === 'uno' ? s.slice(0, 1) : s)); setNBloque(0); };
 
+  /* PLANILLA RÁPIDA: una nota por bloque. Se guarda en todos los criterios del bloque, así el
+     resultado, el cierre y el informe se calculan igual que con la carga completa. */
+  const marcarBloque = (c, b, puntaje) => {
+    if (!puntaje) return;
+    const nuevas = new Map();
+    b.criterios.forEach((cr) => {
+      const actual = puntajeDe(c.id, b.id, cr.id) || {};
+      const fila = { club_id: clubId, categoria, sesion_id: sesionId, candidato_id: c.id, bloque: b.id, criterio: cr.id,
+        puntaje, dato_objetivo: actual.dato_objetivo ?? null, comentario: actual.comentario ?? null };
+      cola.agregar(fila);
+      nuevas.set(claveDePuntaje({ ...fila, evaluador_id: yo }), { ...fila, evaluador_id: yo });
+    });
+    setLocales((m) => { const n = new Map(m); nuevas.forEach((v, k) => n.set(k, v)); return n; });
+  };
+  // La nota del bloque: si todos sus criterios tienen la misma, ésa; si son distintas (carga completa), el promedio con "≈".
+  const notaBloque = (c, b) => {
+    const vs = b.criterios.map((cr) => puntajeDe(c.id, b.id, cr.id)?.puntaje).filter((v) => v != null).map(Number);
+    if (!vs.length) return { valor: '', texto: '' };
+    const iguales = vs.length === b.criterios.length && vs.every((v) => v === vs[0]);
+    if (iguales) return { valor: String(vs[0]), texto: String(vs[0]) };
+    return { valor: '', texto: `≈${(vs.reduce((a, v) => a + v, 0) / vs.length).toFixed(1)}` };
+  };
+
   const crear = async () => {
     try {
       const s = await crearSesion({ clubId, categoria, fecha: nueva.fecha, etapa: Number(nueva.etapa), evaluadores: [yo] });
@@ -163,7 +187,7 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
     }
     guardar(c);
   };
-  const uno = !cuarteto ? elegidos[0] || null : null;
+  const uno = !cuarteto && !planilla ? elegidos[0] || null : null;
   const colorDe = (id) => { const i = elegidos.findIndex((c) => c.id === id); return i >= 0 ? COLORES_CUARTETO[i % COLORES_CUARTETO.length] : null; };
   const columnas = `repeat(${elegidos.length}, minmax(0, 1fr))`;
   const celda = { padding: '0 10px', minWidth: 0 };
@@ -177,12 +201,11 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
         </span>
         {cola.pendientes > 0 && <button style={{ ...chip(false), minHeight: 32 }} onClick={cola.reintentar}>REINTENTAR</button>}
         {cola.error && <span style={{ fontSize: 11, color: '#ef4444' }}>{cola.error}</span>}
-        {!esMovil && (
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }} role="group" aria-label="Modo de carga">
-            <button style={chip(!cuarteto)} onClick={() => cambiarModo('uno')}>UNO A UNO</button>
-            <button style={chip(cuarteto)} onClick={() => cambiarModo('cuarteto')} title="Hasta 4 candidatos lado a lado">CUARTETO</button>
-          </div>
-        )}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }} role="group" aria-label="Modo de carga">
+          <button style={chip(!cuarteto && !planilla)} onClick={() => cambiarModo('uno')} title="Criterio por criterio, con los descriptores">UNO A UNO</button>
+          {!esMovil && <button style={chip(cuarteto)} onClick={() => cambiarModo('cuarteto')} title="Hasta 4 candidatos lado a lado">CUARTETO</button>}
+          <button style={chip(planilla)} onClick={() => cambiarModo('planilla')} title="Rápida: todos los candidatos, una nota por bloque">PLANILLA RÁPIDA</button>
+        </div>
       </div>
       {entregas === null && <div style={{ fontSize: 12, color: '#fbbf24' }}>{MENSAJE_SIN_ENTREGAS} Mientras tanto se carga como antes, sin GUARDAR.</div>}
 
@@ -209,7 +232,7 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
         )}
       </div>
 
-      {sesion && (
+      {sesion && !planilla && (
         <div className="bento-card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={rotulo}>{cuarteto ? `CANDIDATOS · elegí hasta 4 (${elegidos.length}/4)` : 'CANDIDATO'} {etapa === 2 && '· sólo los que no quedaron en "No incorporar" en la etapa 1'}</div>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, flexWrap: cuarteto ? 'wrap' : 'nowrap' }}>
@@ -274,6 +297,70 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
           </div>
         </>
       )}
+
+      {/* ── PLANILLA RÁPIDA: un candidato por fila, una nota (1 a 5) por bloque ── */}
+      {sesion && planilla && (() => {
+        const grupos = [evaluables.filter((c) => !esArquero(c.puesto_principal)), evaluables.filter((c) => esArquero(c.puesto_principal))].filter((g) => g.length);
+        if (!grupos.length) return <div className="bento-card" style={{ padding: 16, ...dim }}>{etapa === 2 ? 'Nadie tiene la etapa 1 decidida para pasar al juego real.' : 'No hay candidatos para evaluar.'}</div>;
+        return grupos.map((grupo) => {
+          const bs = bloquesDeEtapa(etapa, grupo[0].puesto_principal);
+          return (
+            <div key={grupo[0].puesto_principal + bs.length} className="bento-card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={rotulo}>PLANILLA RÁPIDA · {esArquero(grupo[0].puesto_principal) ? 'ARQUEROS' : 'JUGADORES DE CAMPO'} · una nota del 1 (flojo) al 5 (muy bueno) por bloque</div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ color: 'var(--text-dim)', fontSize: 11, textAlign: 'left' }}>
+                      <th style={{ padding: '6px 8px', position: 'sticky', left: 0, background: 'var(--panel)', minWidth: 130 }}>Candidato</th>
+                      {bs.map((b) => <th key={b.id} style={{ padding: '6px 4px', minWidth: 86, fontWeight: 700 }} title={b.descripcion || b.nombre}>{b.nombre}</th>)}
+                      <th style={{ padding: '6px 8px', minWidth: 150 }} />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grupo.map((c) => {
+                      const f = faltan(c); const ed = editable(c);
+                      return (
+                        <tr key={c.id} style={{ borderTop: '1px solid var(--border)' }}>
+                          <td style={{ padding: '8px', position: 'sticky', left: 0, background: 'var(--panel)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><FotoCandidato c={c} tam={28} /><b>{c.apellido || c.nombre}</b></div>
+                            {c.senas && <Senas texto={c.senas} />}
+                          </td>
+                          {bs.map((b) => {
+                            const n = notaBloque(c, b);
+                            return (
+                              <td key={b.id} style={{ padding: '6px 4px' }}>
+                                {ed ? (
+                                  <select style={{ ...input, minHeight: 40, padding: '4px 6px', width: '100%', fontWeight: 800, color: n.texto ? ACENTO : 'var(--text-dim)' }}
+                                    value={n.valor} aria-label={`${c.apellido || c.nombre} · ${b.nombre}`} onChange={(e) => marcarBloque(c, b, Number(e.target.value))}>
+                                    <option value="">{n.texto && !n.valor ? n.texto : '–'}</option>
+                                    {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
+                                  </select>
+                                ) : <b style={{ fontFamily: MONO }}>{n.texto || '–'}</b>}
+                              </td>
+                            );
+                          })}
+                          <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+                            {cerrada(c) ? <span style={dim}>CERRADA</span>
+                              : miEntrega(c.id) ? <button style={{ ...botonSec, minHeight: 36 }} disabled={ocupado} onClick={() => corregir(c)}>✓ GUARDADA · CORREGIR</button>
+                                : bloqueado(c) ? <span style={dim}>LO EVALÚA {nombreDe(asignado(c)).toUpperCase()}</span>
+                                  : entregas !== null && (
+                                    <button style={{ ...boton, minHeight: 36, opacity: f.length ? 0.5 : 1 }} disabled={ocupado || f.length > 0} onClick={() => guardar(c)}
+                                      title={f.length ? `Falta: ${f.map((b) => b.nombre).join(', ')}` : 'Guarda la evaluación y te ofrece ver el resultado'}>
+                                      {f.length ? `FALTAN ${f.length}` : '✓ TERMINAR'}
+                                    </button>
+                                  )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div style={dim}>Cada nota se guarda al elegirla. Vale para todos los criterios del bloque: para afinar uno solo, usá UNO A UNO.</div>
+            </div>
+          );
+        });
+      })()}
 
       {/* ── CUARTETO: hasta 4 candidatos lado a lado, el mismo bloque para todos ── */}
       {cuarteto && elegidos.length > 0 && (
