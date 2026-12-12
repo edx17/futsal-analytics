@@ -34,8 +34,9 @@ export const CONFIG_DEFAULT = Object.freeze({
       arq_transiciones: 1.1, arq_tarea_jugada: 1.1, juego_real: 1.3, inteligencia_juego: 1.0, actitud: 1.0,
     },
   },
-  // evaluadores_min: cuántos evaluadores hacen falta para cerrar la carga (1 = alcanza con el DT).
-  umbrales: { incorporar: 3.8, seguir_observando: 3.0, bloque_clave_max: 2, divergencia_min: 2, evaluadores_min: 2 },
+  // evaluadores_min: cuántos evaluadores hacen falta para cerrar la carga. 1 (de fábrica) = alcanza con el DT;
+  // el club que quiera que firmen dos o más lo sube en el configurador.
+  umbrales: { incorporar: 3.8, seguir_observando: 3.0, bloque_clave_max: 2, divergencia_min: 2, evaluadores_min: 1 },
   bloques_clave: { Cierre: 'transiciones', Ala: 'con_pelota', Pivot: 'finalizacion', Arquero: 'arq_paradas' },
   ligas: [],
   evaluadores_puesto: { Cierre: { min: null, asignado: null }, Ala: { min: null, asignado: null }, Pivot: { min: null, asignado: null }, Arquero: { min: null, asignado: null } },

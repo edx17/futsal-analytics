@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { bloquesDeEtapa, esArquero } from '../../pruebas/rubrica';
 import { asignadoDelPuesto } from '../../pruebas/configDefault';
 import { edadRelativa } from '../../pruebas/edadRelativa';
-import { crearSesion, guardarCandidato, guardarEntrega, borrarEntrega, MENSAJE_SIN_ENTREGAS } from '../../pruebas/datos';
+import { crearSesion, guardarCandidato, guardarEntrega, borrarEntrega, cerrarCarga, MENSAJE_SIN_ENTREGAS } from '../../pruebas/datos';
+import { minimoEvaluadores } from '../../pruebas/evaluacionPrueba';
 import { useColaPruebas, claveDePuntaje } from '../../pruebas/useColaPruebas';
 import { MONO, ACENTO, dim, rotulo, input, boton, botonSec, chip, campo } from './estilos';
 
@@ -17,14 +18,23 @@ import { MONO, ACENTO, dim, rotulo, input, boton, botonSec, chip, campo } from '
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 const DESCRIPTOR_INTERMEDIO = { 2: 'Entre 1 y 3.', 4: 'Entre 3 y 5.' };
+/* Dónde quedó cada uno (sesión, candidatos, bloque, modo), por club y categoría: si sale de la
+   pantalla sin querer, al volver sigue en el mismo lugar. Los puntajes ya se guardan en cada toque. */
+const claveLugar = (clubId, categoria) => `vc_pruebas_lugar_${clubId}_${categoria}`;
+const leerLugar = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch { return {}; } };
 
 export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, sesiones, candidatos, evaluaciones, cierres, entregas = null, config = null,
-  staff = [], esMovil = false, recargar, puedeCargar, avisar }) {
+  staff = [], esMovil = false, recargar, puedeCargar, avisar, irAlCierre }) {
   const cola = useColaPruebas(yo);
-  const [sesionId, setSesionId] = useState(sesiones[0]?.id || '');
-  const [modo, setModo] = useState('uno');            // 'uno' | 'cuarteto' (en el celular, siempre uno)
-  const [seleccion, setSeleccion] = useState([]);     // ids: uno en modo 'uno', hasta 4 en 'cuarteto'
-  const [nBloque, setNBloque] = useState(0);
+  const kLugar = claveLugar(clubId, categoria);
+  const [lugar] = useState(() => leerLugar(kLugar));
+  const [sesionId, setSesionId] = useState(() => (sesiones.some((s) => s.id === lugar.sesionId) ? lugar.sesionId : sesiones[0]?.id || ''));
+  const [modo, setModo] = useState(lugar.modo || 'uno'); // 'uno' | 'cuarteto' (en el celular, siempre uno)
+  const [seleccion, setSeleccion] = useState(Array.isArray(lugar.seleccion) ? lugar.seleccion : []); // ids: uno en modo 'uno', hasta 4 en 'cuarteto'
+  const [nBloque, setNBloque] = useState(Number(lugar.nBloque) || 0);
+  useEffect(() => {
+    try { localStorage.setItem(kLugar, JSON.stringify({ sesionId, modo, seleccion, nBloque })); } catch { /* sin espacio */ }
+  }, [kLugar, sesionId, modo, seleccion, nBloque]);
   const [nueva, setNueva] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   // Lo que marqué en esta pantalla (ya subido o en la cola): se ve al instante sin volver a leer la base.
@@ -66,6 +76,13 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   const puntajeDe = (cid, b, crit) => mios.get(clave(cid, b, crit)) || null;
   const completos = (cid, b) => b.criterios.every((c) => mios.has(clave(cid, b.id, c.id)));
   const faltan = (c) => bloquesDeEtapa(etapa, c.puesto_principal).filter((b) => !completos(c.id, b));
+  // Cuántos criterios tiene cargados y cuántos son en total (para el avance en la lista y abajo).
+  const avance = (c) => {
+    const bs = bloquesDeEtapa(etapa, c.puesto_principal);
+    const total = bs.reduce((n, b) => n + b.criterios.length, 0);
+    const hechos = bs.reduce((n, b) => n + b.criterios.filter((cr) => mios.has(clave(c.id, b.id, cr.id))).length, 0);
+    return { hechos, total };
+  };
 
   const marcar = (cid, criterio, cambios) => {
     const actual = puntajeDe(cid, bloque.id, criterio.id) || {};
@@ -91,8 +108,19 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
       const sinSubir = [...cola.enCola().values()].some((x) => x.candidato_id === c.id);
       if (sinSubir) throw new Error('Hay puntajes sin subir (sin señal). Cuando vuelva la conexión, guardá de nuevo.');
       await guardarEntrega({ candidatoId: c.id, etapa, sesionId });
+      /* Si con esta ya alcanzan los evaluadores (de fábrica, uno), se ofrece ver el resultado y
+         decidir ahí mismo, sin buscar la pestaña Cierre. */
+      const a = asignado(c);
+      const listos = guardaron(c.id) + 1;
+      const alcanza = listos >= minimoEvaluadores(config, c.puesto_principal) && (!a || a === yo || (entregas || []).some((e) => e.candidato_id === c.id && e.etapa === etapa && e.evaluador_id === a));
+      if (alcanza && window.confirm(`Evaluación de ${c.apellido || c.nombre} guardada.\n\n¿Ver el resultado y decidir ahora? Después ya no se pueden corregir los puntajes de esta etapa.`)) {
+        await cerrarCarga({ clubId, categoria, candidatoId: c.id, etapa });
+        await recargar();
+        irAlCierre?.(c.id);
+        return;
+      }
       await recargar();
-      avisar?.(`Evaluación de ${c.apellido || c.nombre} guardada.`);
+      avisar?.(`Evaluación de ${c.apellido || c.nombre} guardada.${alcanza ? ' El resultado queda en Cierre.' : ''}`);
     } catch (err) { avisar?.(err?.message || 'No se pudo guardar.', true); } finally { setOcupado(false); }
   };
   const corregir = async (c) => {
@@ -125,6 +153,16 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
   if (!puedeCargar) return <div className="bento-card" style={{ padding: 20, ...dim }}>Cargan puntajes el cuerpo técnico (CT), el manager y el superusuario.</div>;
 
   const ultimo = nBloque >= bloques.length - 1;
+  /* TERMINAR: siempre a mano, en cualquier bloque. Si falta algo, lleva al primer bloque incompleto. */
+  const terminar = (c) => {
+    const f = faltan(c);
+    if (f.length) {
+      setNBloque(Math.max(0, bloques.findIndex((b) => b.id === f[0].id)));
+      avisar?.(`Falta completar: ${f.map((b) => b.nombre).join(', ')}. Te llevé a ${f[0].nombre}.`, true);
+      return;
+    }
+    guardar(c);
+  };
   const uno = !cuarteto ? elegidos[0] || null : null;
   const colorDe = (id) => { const i = elegidos.findIndex((c) => c.id === id); return i >= 0 ? COLORES_CUARTETO[i % COLORES_CUARTETO.length] : null; };
   const columnas = `repeat(${elegidos.length}, minmax(0, 1fr))`;
@@ -178,7 +216,9 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
             {evaluables.length === 0 && <span style={dim}>{etapa === 2 ? 'Nadie tiene la etapa 1 decidida para pasar al juego real.' : 'No hay candidatos para evaluar.'}</span>}
             {evaluables.map((c) => {
               const e = edadRelativa(c.fecha_nacimiento, sesion.fecha);
-              const estado = cerrada(c) ? ' · CERRADA' : miEntrega(c.id) ? ' · ✓ GUARDADA' : bloqueado(c) ? ' · LO EVALÚA OTRO' : '';
+              const av = avance(c);
+              const estado = cerrada(c) ? ' · CERRADA' : miEntrega(c.id) ? ' · ✓ GUARDADA' : bloqueado(c) ? ' · LO EVALÚA OTRO'
+                : av.hechos === av.total ? ' · LISTO PARA TERMINAR' : av.hechos > 0 ? ` · ${av.hechos}/${av.total}` : '';
               return (
                 <button key={c.id} style={{ ...chip(seleccion.includes(c.id)), display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minHeight: 52,
                   ...(cuarteto && colorDe(c.id) ? { borderColor: colorDe(c.id), color: colorDe(c.id), background: tinte(colorDe(c.id), 0.12), borderWidth: 2 } : null) }}
@@ -215,15 +255,22 @@ export default function CargaPrueba({ clubId, categoria, yo, esSuper = false, se
             {bloque.criterios.map((c) => <Criterio key={c.id} criterio={c} actual={puntajeDe(uno.id, bloque.id, c.id)} marcar={(cambios) => marcar(uno.id, c, cambios)} />)}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
               <button style={botonSec} disabled={nBloque === 0} onClick={() => setNBloque((n) => n - 1)}>← ANTERIOR</button>
-              {!ultimo && <button style={boton} onClick={() => setNBloque((n) => n + 1)}>SIGUIENTE →</button>}
-              {ultimo && entregas !== null && (
-                <button style={{ ...boton, opacity: faltan(uno).length ? 0.55 : 1 }} disabled={ocupado} onClick={() => guardar(uno)}
-                  title={faltan(uno).length ? `Falta: ${faltan(uno).map((b) => b.nombre).join(', ')}` : 'Guardar la evaluación completa'}>
-                  {ocupado ? 'GUARDANDO…' : '✓ GUARDAR EVALUACIÓN'}
-                </button>
-              )}
+              {!ultimo && <button style={faltan(uno).length ? boton : botonSec} onClick={() => setNBloque((n) => n + 1)}>SIGUIENTE →</button>}
             </div>
-            {ultimo && entregas !== null && faltan(uno).length > 0 && <div style={{ fontSize: 12, color: '#fbbf24' }}>Para guardar falta completar: {faltan(uno).map((b) => b.nombre).join(', ')}.</div>}
+            {entregas !== null && (() => {
+              const av = avance(uno); const f = faltan(uno);
+              return (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                  <span style={{ fontSize: 13, color: f.length ? 'var(--text-dim)' : ACENTO }}>
+                    {f.length ? `Cargaste ${av.hechos} de ${av.total} criterios · falta ${f.map((b) => b.nombre).join(', ')}` : `✓ Completo: ${av.total} de ${av.total} criterios`}
+                  </span>
+                  <button style={{ ...boton, opacity: f.length ? 0.6 : 1 }} disabled={ocupado} onClick={() => terminar(uno)}
+                    title={f.length ? 'Te lleva a lo que falta' : 'Guarda la evaluación y te ofrece ver el resultado'}>
+                    {ocupado ? 'GUARDANDO…' : '✓ TERMINAR EVALUACIÓN'}
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </>
       )}

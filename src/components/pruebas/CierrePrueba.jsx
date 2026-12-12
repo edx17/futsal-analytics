@@ -21,8 +21,8 @@ import { MONO, ACENTO, dim, rotulo, input, boton, botonSec, chip, campo, ESTADOS
  *                    configuración). Exportar a PNG e Incorporar.
  */
 
-export default function CierrePrueba({ clubId, categoria, candidatos, sesiones, evaluaciones, cierres, resumen, vigente, entregas = null, staff = [], recargar, puedeCargar, esSuper, avisar }) {
-  const [candidatoId, setCandidatoId] = useState(candidatos[0]?.id || '');
+export default function CierrePrueba({ clubId, categoria, candidatos, sesiones, evaluaciones, cierres, resumen, vigente, entregas = null, staff = [], recargar, puedeCargar, esSuper, avisar, candidatoInicial = null }) {
+  const [candidatoId, setCandidatoId] = useState(candidatos.some((c) => c.id === candidatoInicial) ? candidatoInicial : candidatos[0]?.id || '');
   const candidato = candidatos.find((c) => c.id === candidatoId) || null;
   const etapaDeSesion = useMemo(() => new Map(sesiones.map((s) => [s.id, s.etapa])), [sesiones]);
 

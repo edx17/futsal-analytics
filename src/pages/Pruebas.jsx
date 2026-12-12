@@ -48,6 +48,7 @@ export default function Pruebas() {
 
   const moderna = useVistaModerna();
   const [pestana, setPestana] = useState('candidatos');
+  const [candidatoCierre, setCandidatoCierre] = useState(null);   // al terminar una evaluación, el cierre abre en ese candidato
   const [verManual, setVerManual] = useState(false);
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
@@ -148,12 +149,13 @@ export default function Pruebas() {
       {listo && pestana === 'evaluar' && (
         <CargaPrueba key={categoria} clubId={clubId} categoria={categoria} yo={user?.id} esSuper={esSuper} sesiones={datos.sesiones} candidatos={datos.candidatos}
           evaluaciones={datos.evaluaciones} cierres={datos.cierres} entregas={datos.entregas} config={vigente.config} staff={datos.staff}
-          esMovil={esMovil} recargar={recargar} puedeCargar={puedeCargar} avisar={avisar} />
+          esMovil={esMovil} recargar={recargar} puedeCargar={puedeCargar} avisar={avisar}
+          irAlCierre={(id) => { setCandidatoCierre(id); setPestana('cierre'); }} />
       )}
       {listo && pestana === 'cierre' && (
         <CierrePrueba key={categoria} clubId={clubId} categoria={categoria} candidatos={datos.candidatos} sesiones={datos.sesiones}
           evaluaciones={datos.evaluaciones} cierres={datos.cierres} resumen={datos.resumen} vigente={vigente}
-          entregas={datos.entregas} staff={datos.staff}
+          entregas={datos.entregas} staff={datos.staff} candidatoInicial={candidatoCierre}
           recargar={recargar} puedeCargar={puedeCargar} esSuper={esSuper} avisar={avisar} />
       )}
       {listo && pestana === 'config' && (
