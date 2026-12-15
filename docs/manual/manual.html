@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Video Analytics — Manual de uso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --verde: #00b863; --verde-claro: #e6fff2; --tinta: #111; --gris: #5c5c5c; --linea: #e3e3e3; --azul: #338ced; --naranja: #e76624; --aviso: #fff7e0; --aviso-borde: #f0c24b; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Outfit', system-ui, sans-serif; color: var(--tinta); font-size: 10.6pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 22pt; font-weight: 800; letter-spacing: -0.5px; margin: 0 0 4mm; break-before: page; }
+  h1 .num { color: var(--verde); margin-right: 3mm; }
+  h2 { font-size: 13.5pt; font-weight: 700; margin: 7mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 11pt; font-weight: 700; margin: 5mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1.2mm; }
+  .bajada { font-size: 12pt; color: var(--gris); margin-bottom: 6mm; }
+  .dim { color: var(--gris); }
+  code, .mono { font-family: 'JetBrains Mono', monospace; font-size: 8.8pt; background: #f3f3f3; border-radius: 3px; padding: 0.2mm 1.2mm; }
+  pre { font-family: 'JetBrains Mono', monospace; font-size: 8.6pt; background: #111; color: #e8e8e8; border-radius: 6px; padding: 3mm 4mm; margin: 1.5mm 0 3.5mm; white-space: pre-wrap; word-break: break-all; break-inside: avoid; }
+  pre .c { color: #7fdcae; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.6pt; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 1.8mm 2.4mm; border-bottom: 1px solid var(--linea); }
+  th { font-weight: 700; background: #f6f6f6; }
+  tr { break-inside: avoid; }
+  .caja { border: 1px solid var(--linea); border-radius: 8px; padding: 3.5mm 4.5mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .caja.verde { background: var(--verde-claro); border-color: #9fe8c4; }
+  .caja.aviso { background: var(--aviso); border-color: var(--aviso-borde); }
+  .caja > :last-child { margin-bottom: 0; }
+  .caja b.t { display: block; margin-bottom: 1mm; }
+  figure { margin: 3mm 0 5mm; break-inside: avoid; }
+  figure img { width: 100%; border-radius: 6px; border: 1px solid #d8d8d8; display: block; }
+  figcaption { font-size: 9pt; color: var(--gris); margin-top: 1.5mm; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .tecla { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 8.5pt; font-weight: 600; border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 4px; padding: 0 1.6mm; background: #fafafa; }
+  .pasos { counter-reset: paso; list-style: none; padding: 0; }
+  .pasos > li { counter-increment: paso; position: relative; padding-left: 10mm; margin-bottom: 3mm; break-inside: avoid; }
+  .pasos > li::before { content: counter(paso); position: absolute; left: 0; top: -0.3mm; width: 6.5mm; height: 6.5mm; border-radius: 50%; background: var(--tinta); color: #fff; font-weight: 700; font-size: 9pt; display: grid; place-items: center; }
+  .pt { display: inline-grid; place-items: center; width: 5.2mm; height: 5.2mm; border-radius: 50%; font-size: 7.8pt; font-weight: 700; color: #000; border: 1px solid #0003; }
+  td.n { width: 9mm; }
+  .puntos { columns: 2; column-gap: 8mm; font-size: 9pt; }
+  .puntos .punto { display: flex; gap: 2.5mm; align-items: center; padding: 0.9mm 0; border-bottom: 1px solid var(--linea); break-inside: avoid; }
+  .puntos .pt { flex: none; }
+  .chico td, .chico th { padding: 1.1mm 2mm; font-size: 8.8pt; }
+  .eq { display: inline-block; width: 3mm; height: 3mm; border-radius: 50%; vertical-align: -0.2mm; margin-right: 1mm; }
+
+  /* portada */
+  .portada { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; padding: 6mm 0 0; }
+  .portada .logo { display: flex; align-items: center; gap: 3mm; font-weight: 800; letter-spacing: 1px; }
+  .portada .logo i { width: 10mm; height: 10mm; border-radius: 2.5mm; background: #00ff88; display: grid; place-items: center; font-style: normal; font-size: 14pt; color: #001a0d; }
+  .portada h1.titulo-portada { break-before: auto; font-size: 40pt; line-height: 1.02; letter-spacing: -1.5px; margin: 0 0 6mm; }
+  .portada h1.titulo-portada span { color: var(--verde); }
+  .portada .sub { font-size: 14pt; color: var(--gris); max-width: 150mm; }
+  .portada .pie { border-top: 1px solid var(--linea); padding-top: 4mm; font-size: 9.5pt; color: var(--gris); display: flex; justify-content: space-between; }
+
+  /* esquema */
+  .esquema { display: grid; grid-template-columns: 1fr 9mm 1fr 9mm 1fr; align-items: stretch; margin: 4mm 0 5mm; break-inside: avoid; }
+  .esquema .bloque { border: 1.5px solid var(--tinta); border-radius: 8px; padding: 3mm 3.5mm; }
+  .esquema .bloque b { display: block; font-size: 11pt; }
+  .esquema .bloque small { display: block; color: var(--gris); font-size: 8.8pt; line-height: 1.35; margin-top: 1mm; }
+  .esquema .bloque .donde { display: inline-block; font-size: 7.8pt; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; border-radius: 3px; padding: 0.3mm 1.5mm; margin-bottom: 1.5mm; background: var(--verde-claro); color: #00753f; }
+  .esquema .flecha { display: grid; place-items: center; font-size: 16pt; color: var(--gris); }
+  .indice { columns: 2; column-gap: 10mm; padding-left: 5mm; }
+  .indice li { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ───────────────────────────── PORTADA ───────────────────────────── -->
+<section class="portada">
+  <div class="logo"><i>V</i> VIRTUAL.CLUB</div>
+  <div>
+    <h1 class="titulo-portada">Video Analytics<br><span>Manual de uso</span></h1>
+    <p class="sub">De un video del partido a posesión, pases, remates, mapas de calor y la carga física de cada jugador. Paso a paso, de la instalación a la revisión.</p>
+  </div>
+  <div>
+    <div class="caja verde" style="margin-bottom:8mm">
+      <b class="t">En una frase</b>
+      El <b>Analizador</b> mira el video en tu compu y saca los números. El <b>Visor</b> (dentro de VirtualClub, en una dirección privada) te los muestra y te deja corregir lo que la IA no puede saber sola. <b>El video nunca se sube a ningún lado.</b>
+    </div>
+    <div class="pie"><span>Uso interno · sólo superusuario</span><span>Versión 1 · diciembre 2026</span></div>
+  </div>
+</section>
+
+<!-- ───────────────────────────── ÍNDICE ───────────────────────────── -->
+<h1>Contenido</h1>
+<ol class="indice">
+  <li>Cómo funciona, en una página</li>
+  <li>¿Corre todo local? Qué se guarda y dónde</li>
+  <li>La dirección privada en VirtualClub</li>
+  <li>Qué necesitás en la compu</li>
+  <li>Instalar el Analizador (una sola vez)</li>
+  <li>Analizar un partido</li>
+  <li>La calibración de la cancha</li>
+  <li>Qué deja el Analizador</li>
+  <li>Abrir el partido en el Visor</li>
+  <li>Pantalla «Partido»</li>
+  <li>Pantalla «Repetición»</li>
+  <li>Pantalla «Revisión»</li>
+  <li>La ficha de cada jugador</li>
+  <li>¿Qué tan confiables son los números?</li>
+  <li>Problemas comunes</li>
+  <li>Glosario</li>
+  <li>Lo que viene</li>
+</ol>
+
+<!-- ───────────────────────────── 1 ───────────────────────────── -->
+<h1><span class="num">1</span>Cómo funciona, en una página</h1>
+<p class="bajada">Son dos programas y un archivo que los une.</p>
+
+<div class="esquema">
+  <div class="bloque"><span class="donde">En tu compu</span><b>Analizador</b><small>Programa en Python. Lee el video (archivo o YouTube), encuentra jugadores y pelota cuadro por cuadro y los pasa a metros sobre la cancha.</small></div>
+  <div class="flecha">→</div>
+  <div class="bloque"><span class="donde">En tu compu</span><b>partido.json</b><small>Un archivo con todo el partido: posiciones, jugadores, pases, recuperaciones, remates. Pesa poco (unos 0,6 MB cada 5 minutos).</small></div>
+  <div class="flecha">→</div>
+  <div class="bloque"><span class="donde">En tu navegador</span><b>Visor</b><small>Pantalla dentro de VirtualClub. Abre el partido.json y el video, muestra los números y te deja revisarlos.</small></div>
+</div>
+
+<h2>El recorrido completo</h2>
+<ol class="pasos">
+  <li><b>Instalás el Analizador</b> en la compu (una sola vez, capítulo 5).</li>
+  <li><b>Lo corrés</b> con el video del partido (capítulo 6). Te abre una ventana para <b>marcar la cancha</b> (capítulo 7): son 2 o 3 minutos de clics.</li>
+  <li><b>Esperás</b> a que termine. Si se corta, volvés a correr lo mismo y sigue donde quedó.</li>
+  <li><b>Entrás a VirtualClub</b> con tu usuario y vas a <code>virtual-club.ar/video-analytics</code>. Arrastrás el <code>partido.json</code> y elegís el video (capítulo 9).</li>
+  <li><b>Revisás</b>: le ponés nombre a cada jugador, confirmás los remates y los goles (capítulo 12). Con eso los números pasan de «estimación» a «dato».</li>
+</ol>
+
+<div class="caja">
+  <b class="t">Por qué hace falta revisar</b>
+  La IA ve personas y camisetas, no sabe quién es quién: cada vez que pierde a un jugador (lo tapa otro, sale de cuadro) lo vuelve a encontrar con un número nuevo. Tampoco puede saber si un remate fue gol. El Visor está armado para que eso lleve pocos minutos y te sugiere qué unir con qué.
+</div>
+
+<!-- ───────────────────────────── 2 ───────────────────────────── -->
+<h1><span class="num">2</span>¿Corre todo local?</h1>
+<p class="bajada">Sí. Nada pesado sale de tu compu y no ocupa espacio pago en ningún servidor.</p>
+
+<table>
+  <thead><tr><th>Qué</th><th>Dónde está</th><th>¿Se sube a algún lado?</th></tr></thead>
+  <tbody>
+    <tr><td><b>El video</b> (.mp4)</td><td>En tu compu</td><td><b>Nunca.</b> Ni a Supabase ni a ningún servidor. El Visor lo abre directo desde el disco, como un reproductor.</td></tr>
+    <tr><td><b>El Analizador</b></td><td>En tu compu</td><td>No. Usa internet sólo para instalarse, para bajar el modelo de IA la primera vez (unos 130 MB) y, si le pasás un link, para bajar el video de YouTube.</td></tr>
+    <tr><td><b>partido.json</b></td><td>En la carpeta de resultados, en tu compu</td><td>No. Lo abrís en el Visor y queda en la memoria del navegador.</td></tr>
+    <tr><td><b>La revisión</b> (nombres, uniones, goles)</td><td>Guardada en el navegador de ese dispositivo</td><td>No. Desde el menú ⋮ la podés <b>descargar</b> como archivo para tenerla de respaldo o pasarla a otra compu.</td></tr>
+    <tr><td><b>La página del Visor</b></td><td>virtual-club.ar (Vercel, como el resto de la app)</td><td>Es sólo el programa: no tiene datos tuyos adentro.</td></tr>
+    <tr><td><b>Supabase</b></td><td>—</td><td>Sólo se usa para el <b>login</b> (saber que sos vos). No guarda nada del análisis.</td></tr>
+  </tbody>
+</table>
+
+<div class="caja verde">
+  <b class="t">Costo de almacenamiento: cero</b>
+  No se guarda ningún video ni archivo en Supabase, así que no suma espacio a la cuenta. Lo único que ocupa lugar es lo que ya tenés en tu disco.
+</div>
+
+<div class="caja aviso">
+  <b class="t">Lo que hay que saber por ser todo local</b>
+  <ul>
+    <li>La revisión vive en <b>ese navegador, en esa compu</b>. Si borrás los datos de navegación, se pierde. Al terminar de revisar un partido: menú ⋮ → <b>Descargar la revisión</b>, y guardala junto al partido.json.</li>
+    <li>Para ver un partido en otra compu (o en el celular) tenés que llevar el <code>partido.json</code> (y la revisión, si la querés). Las caras de los jugadores en la Revisión sólo aparecen con el <b>archivo</b> de video, no con YouTube.</li>
+    <li>El análisis usa la potencia de tu compu: con placa de video NVIDIA tarda mucho menos.</li>
+  </ul>
+</div>
+
+<!-- ───────────────────────────── 3 ───────────────────────────── -->
+<h1><span class="num">3</span>La dirección privada en VirtualClub</h1>
+
+<p>El Visor está dentro de VirtualClub en:</p>
+<pre>https://virtual-club.ar/video-analytics</pre>
+
+<ul>
+  <li><b>No aparece en ningún menú</b>, ni en la barra, ni en el celular, ni en los atajos. Se entra escribiendo la dirección (te conviene guardarla en favoritos).</li>
+  <li><b>Sólo la abre el superusuario.</b> Cualquier otra persona, aunque tenga cuenta en VirtualClub (manager, CT, jugador…), vuelve al inicio como si la pantalla no existiera. Sin sesión, va al login.</li>
+  <li>Se ve a <b>pantalla completa</b>, sin la barra de VirtualClub, igual que la toma de datos en vivo.</li>
+</ul>
+
+<div class="caja">
+  <b class="t">Qué tan secreta es</b>
+  El programa de la página viaja dentro de la app, como cualquier otra pantalla: alguien muy técnico que inspeccione el código podría ver que existe. Pero no puede usarla sin tu usuario, y aunque pudiera, no hay ningún partido ni video guardado ahí: los datos están sólo en tu compu.
+</div>
+
+<div class="caja aviso">
+  <b class="t">Cuándo empieza a andar</b>
+  La dirección funciona cuando estos cambios lleguen a la versión publicada de VirtualClub (cuando se unan a <code>main</code> y Vercel publique). Hasta entonces está en la rama de trabajo.
+</div>
+
+<!-- ───────────────────────────── 4 ───────────────────────────── -->
+<h1><span class="num">4</span>Qué necesitás en la compu</h1>
+
+<table>
+  <tbody>
+    <tr><th style="width:42mm">Sistema</th><td>Windows 10 u 11 (también anda en Mac y Linux, con los comandos equivalentes).</td></tr>
+    <tr><th>Python</th><td><b>3.11 o 3.12.</b> Con 3.13 o más nuevo, la librería de IA (torch) puede no instalarse.</td></tr>
+    <tr><th>Placa de video</th><td><b>NVIDIA recomendada.</b> Sin placa también anda, pero mucho más lento: conviene analizar menos cuadros por segundo y un modelo más liviano (capítulo 6).</td></tr>
+    <tr><th>Disco</th><td>Unos 6 GB libres para la instalación (torch es grande), más el video y los resultados.</td></tr>
+    <tr><th>Navegador</th><td>Chrome, Edge, Safari o Firefox actualizados, para el Visor.</td></tr>
+    <tr><th>Editor (opcional)</th><td>VS Code, para tener la terminal y el repo a mano.</td></tr>
+  </tbody>
+</table>
+
+<h2>¿Cuánto tarda?</h2>
+<p>Depende sobre todo de la placa de video y de cuántos cuadros por segundo se analizan. La primera corrida con el partido contra 25 de Mayo nos va a dar el número real para tu compu; el Analizador lo informa al final como <b>«Tiempo de proceso»</b>. Con eso calculamos cuánto lleva un partido entero.</p>
+
+<h2>¿Tengo placa NVIDIA?</h2>
+<p>En la terminal escribí <code>nvidia-smi</code>. Si aparece una tabla con el nombre de la placa, tenés. Si dice que no reconoce el comando, no.</p>
+
+<!-- ───────────────────────────── 5 ───────────────────────────── -->
+<h1><span class="num">5</span>Instalar el Analizador</h1>
+<p class="bajada">Una sola vez por compu. Unos 20 minutos, la mayor parte esperando descargas.</p>
+
+<ol class="pasos">
+  <li><b>Instalá Python 3.12</b> desde <code>python.org/downloads</code>. En la primera pantalla del instalador tildá <b>«Add python.exe to PATH»</b>.</li>
+  <li><b>Traé el código.</b> En VS Code, con la carpeta del repo abierta, abrí la terminal (<span class="tecla">Ctrl</span> + <span class="tecla">ñ</span>):
+<pre>git fetch origin
+git checkout main
+git pull</pre>
+  <span class="dim">Si los cambios todavía no están en main: <code>git checkout claude/wonderful-thompson-2cj9um</code> y <code>git pull</code>.</span></li>
+  <li><b>Creá el entorno de Python</b> (una «cajita» con las librerías del Analizador, que no toca el resto de la compu):
+<pre>cd analizador
+python -m venv .venv
+.venv\Scripts\activate</pre>
+  Si PowerShell dice que no puede ejecutar scripts, corré una vez <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> y repetí la última línea. Si <code>python --version</code> dice 3.13 o más, usá <code>py -3.12 -m venv .venv</code>.</li>
+  <li><b>Instalá torch</b> (la librería de IA):
+<pre><span class="c"># con placa NVIDIA</span>
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+<span class="c"># sin placa</span>
+pip install torch torchvision</pre></li>
+  <li><b>Instalá el resto:</b>
+<pre>pip install -r requirements.txt</pre></li>
+  <li><b>Verificá:</b> tiene que imprimir dos números de versión, sin errores.
+<pre>python -c "import torch, cv2; print(torch.__version__, cv2.__version__)"</pre></li>
+</ol>
+
+<div class="caja">
+  <b class="t">Cada vez que abras una terminal nueva</b>
+  Entrá a la carpeta y activá el entorno antes de correr nada:
+  <pre>cd analizador
+.venv\Scripts\activate</pre>
+  Sabés que está activo porque la línea de la terminal empieza con <code>(.venv)</code>.
+</div>
+
+<!-- ───────────────────────────── 6 ───────────────────────────── -->
+<h1><span class="num">6</span>Analizar un partido</h1>
+
+<h2>El comando</h2>
+<p>Con el entorno activado, desde la carpeta <code>analizador</code>:</p>
+<pre>python analizar.py --video "https://youtu.be/M0JUKcmyOWc" --desde 65 --duracion 300 --salida resultados/25demayo</pre>
+<p>Eso analiza 5 minutos (300 segundos) del video, empezando en el segundo 65, y deja todo en <code>resultados/25demayo</code>. En vez del link podés poner un archivo: <code>--video "D:\Partidos\25demayo.mp4"</code>.</p>
+
+<h2>Las opciones</h2>
+<table>
+  <thead><tr><th style="width:34mm">Opción</th><th>Para qué</th><th style="width:34mm">Si no la ponés</th></tr></thead>
+  <tbody>
+    <tr><td><code>--video</code></td><td>Link de YouTube/Vimeo/Drive o un archivo .mp4</td><td>— (obligatoria)</td></tr>
+    <tr><td><code>--desde</code></td><td>Segundo del video donde empezar</td><td>0</td></tr>
+    <tr><td><code>--duracion</code></td><td>Cuántos segundos analizar (0 = hasta el final)</td><td>300</td></tr>
+    <tr><td><code>--salida</code></td><td>Carpeta de resultados. Usá una por partido</td><td>resultados/prueba</td></tr>
+    <tr><td><code>--largo</code> <code>--ancho</code></td><td>Medidas de la cancha en metros</td><td>40 × 20</td></tr>
+    <tr><td><code>--calib</code></td><td>Reusar una calibración ya hecha (misma cámara)</td><td>se calibra</td></tr>
+    <tr><td><code>--fps</code></td><td>Cuadros por segundo analizados. 10 alcanza para jugadores; 25 ayuda con la pelota</td><td>10</td></tr>
+    <tr><td><code>--modelo</code></td><td><code>nano</code>, <code>small</code> o <code>medium</code>: más grande, más preciso y más lento</td><td>medium</td></tr>
+  </tbody>
+</table>
+
+<h3>Sin placa NVIDIA: empezá corto</h3>
+<pre>python analizar.py --video "https://youtu.be/M0JUKcmyOWc" --desde 65 --duracion 120 --fps 5 --modelo small --salida resultados/25demayo_corto</pre>
+
+<h2>Medí la cancha</h2>
+<p>El reglamento permite canchas de 25 a 42 m de largo y de 15 a 25 m de ancho. <b>Un error de 2 m en el largo es un 5 % de error en todas las distancias y velocidades.</b> Si la cancha no es de 40 × 20, medila una vez y pasala:</p>
+<pre>python analizar.py --video partido.mp4 --largo 38 --ancho 19 --salida resultados/otra_cancha</pre>
+<p>Las marcas (círculo de 3 m, áreas de 6 m, penal a 6 m, doble penal a 10 m, arco de 3 m) son siempre iguales: el programa las ubica solo.</p>
+
+<h2>Si se corta</h2>
+<p>Luz, la compu se apaga, cerraste la ventana: <b>volvé a correr exactamente el mismo comando</b>. El trabajo se guarda de a un minuto de video y sigue desde el último terminado. Si cambiás algo que afecta la detección (cuadros por segundo, modelo, tramo, calibración), arranca de nuevo y aparta lo viejo en una carpeta <code>deteccion_vieja_…</code>.</p>
+
+<!-- ───────────────────────────── 7 ───────────────────────────── -->
+<h1><span class="num">7</span>La calibración de la cancha</h1>
+<p class="bajada">El paso más importante para que los metros y las velocidades sean reales. Son unos minutos.</p>
+
+<p>Para pasar de píxeles a metros el programa necesita saber dónde está la cancha en la imagen. Al arrancar abre un cuadro del video y te pide, uno por uno, puntos de la cancha. Arriba dice qué punto marcar y abajo a la derecha te lo señala en una cancha chica, para no confundir izquierda y derecha.</p>
+
+<figure>
+  <!--CALIB-SVG-->
+  <figcaption>Los 35 puntos que te puede pedir, numerados en el orden en que aparecen. No hace falta marcarlos todos: los que no se ven se saltean. «Izquierda», «derecha», «lejana» y «cercana» son <b>como se ve en el video</b>.</figcaption>
+</figure>
+
+<div class="dos">
+<div>
+<h2 style="margin-top:0">Las teclas</h2>
+<table class="chico">
+  <tbody>
+    <tr><td><span class="tecla">Clic</span></td><td>Marca el punto que pide</td></tr>
+    <tr><td><span class="tecla">S</span></td><td>Ese punto no se ve: lo saltea</td></tr>
+    <tr><td><span class="tecla">G</span></td><td>Saltea todo el grupo (por ejemplo, la zona de cambios si no tiene marcas)</td></tr>
+    <tr><td><span class="tecla">Z</span></td><td>Deshace el último</td></tr>
+    <tr><td><span class="tecla">ENTER</span></td><td>Terminar. Mínimo 4 puntos; con 8 o más mide el error y corrige el lente</td></tr>
+    <tr><td><span class="tecla">ESC</span></td><td>Salir</td></tr>
+  </tbody>
+</table>
+</div>
+<div>
+<h2 style="margin-top:0">Consejos</h2>
+<ul>
+  <li>Marcá <b>donde se cruzan las líneas</b>, lo más preciso posible: unos pocos píxeles en la otra punta de la cancha son casi un metro.</li>
+  <li>Cuantos más puntos, mejor. Apuntá a <b>8 o más</b>, repartidos por toda la cancha.</li>
+  <li>Si las esquinas cercanas no entran en cuadro, usá la mitad de cancha, el círculo central, los penales y las áreas.</li>
+  <li>Con cámara gran angular (las líneas se ven curvas) el programa corrige el lente solo si le das 6 puntos o más.</li>
+</ul>
+</div>
+</div>
+
+<h2>¿Quedó bien?</h2>
+<p>Al terminar te muestra <b>la cancha dibujada en amarillo encima del video</b> y el <b>error estimado en metros</b>: predice cada punto calibrando sin él y mide cuánto le erra.</p>
+<table class="chico">
+  <thead><tr><th>Error</th><th>Qué hacer</th></tr></thead>
+  <tbody>
+    <tr><td>Hasta 0,3 m</td><td>Muy bien. <span class="tecla">ENTER</span>.</td></tr>
+    <tr><td>0,3 a 0,5 m</td><td>Aceptable. Mirá que las líneas amarillas sigan a las del video.</td></tr>
+    <tr><td>Más de 0,5 m</td><td>Te indica el <b>«peor punto»</b>: casi siempre es un clic mal puesto. <span class="tecla">R</span> para rehacer.</td></tr>
+  </tbody>
+</table>
+<p>La calibración queda guardada en la carpeta de resultados (<code>calibracion.json</code>). Para otro tramo con la <b>misma cámara en el mismo lugar</b>: <code>--calib resultados/25demayo/calibracion.json</code> y te ahorrás los clics.</p>
+
+<h3>La lista de puntos</h3>
+<div class="puntos"><!--CALIB-TABLA--></div>
+
+<!-- ───────────────────────────── 8 ───────────────────────────── -->
+<h1><span class="num">8</span>Qué deja el Analizador</h1>
+<p class="bajada">Todo queda en la carpeta que pusiste en <code>--salida</code>. El archivo que importa es uno: <b>partido.json</b>.</p>
+
+<table>
+  <thead><tr><th style="width:48mm">Archivo</th><th>Qué es</th></tr></thead>
+  <tbody>
+    <tr><td><b>partido.json</b></td><td><b>Lo que abrís en el Visor.</b> Todo el partido en un archivo.</td></tr>
+    <tr><td>informe.html</td><td>Un resumen rápido que se abre solo al terminar: calidad de la detección y números del juego.</td></tr>
+    <tr><td>resultado.mp4</td><td>El video con cada jugador marcado (<span class="eq" style="background:var(--azul)"></span>azul = equipo A, <span class="eq" style="background:var(--naranja)"></span>naranja = equipo B, gris = árbitros y otros, amarillo = pelota) y el radar 2D abajo. Es para mirar en tu compu; no hace falta para el Visor.</td></tr>
+    <tr><td>calibracion.json / .jpg</td><td>La calibración y cómo quedó dibujada sobre el video.</td></tr>
+    <tr><td>jugadores.csv, eventos.csv</td><td>Las mismas tablas para abrir en Excel.</td></tr>
+    <tr><td>calor_A.png, calor_B.png, calor_pelota.png</td><td>Mapas de calor en imagen.</td></tr>
+    <tr><td>datos.json</td><td>Las posiciones crudas. Si tenés uno de una corrida vieja, sin partido.json, lo generás con <code>python exportar.py resultados/25demayo</code>.</td></tr>
+    <tr><td>tramo.mp4</td><td>Sólo si analizaste un link: el pedazo de video que se bajó. Es el que elegís en el Visor para ver las caras.</td></tr>
+    <tr><td>deteccion/</td><td>El trabajo guardado de a un minuto, para retomar si se corta. Se puede borrar cuando terminó.</td></tr>
+  </tbody>
+</table>
+
+<div class="caja">
+  <b class="t">Para ordenarte</b>
+  Una carpeta por partido (<code>resultados/2026-09-22_25demayo</code>), con el video al lado. Cuando termines la revisión, guardá ahí mismo el archivo de revisión que descargás del Visor. Así cada partido es una carpeta completa que podés copiar a un disco o a otra compu.
+</div>
+
+<!-- ───────────────────────────── 9 ───────────────────────────── -->
+<h1><span class="num">9</span>Abrir el partido en el Visor</h1>
+
+<ol class="pasos">
+  <li>Entrá a VirtualClub con tu usuario y andá a <code>virtual-club.ar/video-analytics</code>.</li>
+  <li><b>Arrastrá el partido.json</b> al recuadro (o «Elegir archivo»). Para probar sin un partido propio: <b>«Ver un partido de ejemplo»</b> (es simulado y lo dice arriba).</li>
+  <li><b>Elegí el video</b> (botón arriba a la derecha). No es obligatorio, pero con el video al lado se ve enseguida si la IA acertó.
+    <ul>
+      <li><b>Archivo de la compu</b>: el mismo que analizaste. Es la mejor opción: además te muestra la cara de cada jugador en la Revisión. <b>Si analizaste desde un link de YouTube</b>, el Analizador bajó el tramo a la carpeta de resultados: elegí <code>tramo.mp4</code>.</li>
+      <li><b>Link de YouTube</b>: si el partido está ahí. Se sincroniza solo con el segundo desde el que analizaste.</li>
+    </ul>
+  </li>
+</ol>
+
+<figure><img src="img/01-inicio.png"><figcaption>La pantalla de inicio. El partido no se sube: se abre en el navegador.</figcaption></figure>
+<figure><img src="img/12-video.png"><figcaption>Elegir el video. «No se sube a ningún lado»: se reproduce desde tu disco.</figcaption></figure>
+
+<!-- ───────────────────────────── 10 ───────────────────────────── -->
+<h1><span class="num">10</span>Pantalla «Partido»</h1>
+<p class="bajada">El resumen del partido. Todo lo que se toca te lleva a la jugada.</p>
+
+<figure><img src="img/02-partido.png"><figcaption>Arriba: el marcador (los goles aparecen cuando los confirmás en la Revisión), la calidad del análisis y el aviso de cuánto falta revisar.</figcaption></figure>
+
+<h2>Qué hay, de arriba a abajo</h2>
+<table>
+  <tbody>
+    <tr><th style="width:38mm">Marcador</th><td>Nombres de los equipos, goles confirmados y los minutos analizados. Debajo, etiquetas de calidad: <b>pelota vista</b> (en qué % del tiempo se encontró la pelota), medida de la cancha y error de calibración.</td></tr>
+    <tr><th>Aviso amarillo</th><td>Cuántas cosas faltan revisar. Mientras esté, los números son estimaciones.</td></tr>
+    <tr><th>Cara a cara</th><td>Posesión, pases, recuperaciones, remates, remates al arco, toques en el área rival, distancia recorrida y esfuerzos de alta intensidad de cada equipo. La posesión se calcula sólo sobre el tiempo en que se supo quién tenía la pelota, y lo aclara.</td></tr>
+    <tr><th>El flujo del partido</th><td>Minuto a minuto, cuántos segundos tuvo la pelota cada equipo (azul arriba, naranja abajo), con los remates marcados. Tocá un minuto o un remate y vas a la Repetición.</td></tr>
+    <tr><th>Dónde se jugó</th><td>Mapas de calor de cada equipo y de la pelota.</td></tr>
+    <tr><th>Red de pases</th><td>Cada círculo es un jugador en su posición media; más grande = más toques. Las líneas más gruesas son más pases entre esos dos.</td></tr>
+    <tr><th>Jugadas</th><td>La lista de pases, recuperaciones y remates con el minuto, filtrable por tipo y por equipo. Las «Dudoso» son las que conviene revisar.</td></tr>
+    <tr><th>Jugadores</th><td>La tabla de cada uno: minutos, distancia, metros por minuto, metros en alta intensidad, sprints, velocidad máxima, toques, pases, recuperaciones. Se ordena tocando el título de la columna. Tocá un jugador para su ficha.</td></tr>
+  </tbody>
+</table>
+
+<div class="dos">
+  <figure><img src="img/03-mapas.png"><figcaption>Mapas de calor: más intenso = más tiempo ahí. Pasando el mouse ves los segundos de cada zona.</figcaption></figure>
+  <figure><img src="img/04-red.png"><figcaption>Red de pases de un equipo.</figcaption></figure>
+</div>
+<figure><img src="img/05-tabla.png"><figcaption>La tabla de jugadores. «#número» = seguimiento sin nombre todavía.</figcaption></figure>
+
+<!-- ───────────────────────────── 11 ───────────────────────────── -->
+<h1><span class="num">11</span>Pantalla «Repetición»</h1>
+<p class="bajada">La cancha en 2D en movimiento, al lado del video, sincronizados.</p>
+
+<figure><img src="img/06-repeticion.png"><figcaption>Cada punto es un jugador (azul / naranja), con su número o nombre y una estela de los últimos segundos. El punto blanco es la pelota.</figcaption></figure>
+
+<ul>
+  <li><b>La línea de tiempo</b> tiene marcados los remates de cada equipo. Arrastrala para ir a cualquier momento.</li>
+  <li><b>Velocidad</b>: 0,25× a 4×. Para mirar una jugada, 0,5×.</li>
+  <li><b>Estelas</b> y <b>Nombres</b> se prenden y apagan arriba a la derecha.</li>
+  <li>Tocá un jugador en la cancha para ver sus datos y el botón <b>Ver ficha</b>.</li>
+  <li>A la derecha, la lista de jugadas: la que está sucediendo queda resaltada.</li>
+</ul>
+
+<h3>Atajos de teclado</h3>
+<table class="chico">
+  <tbody>
+    <tr><td style="width:40mm"><span class="tecla">Espacio</span></td><td>Reproducir / pausar</td></tr>
+    <tr><td><span class="tecla">←</span> <span class="tecla">→</span></td><td>5 segundos atrás / adelante (con <span class="tecla">Shift</span>, 1 segundo)</td></tr>
+    <tr><td><span class="tecla">,</span> <span class="tecla">.</span></td><td>Cuadro a cuadro</td></tr>
+  </tbody>
+</table>
+
+<!-- ───────────────────────────── 12 ───────────────────────────── -->
+<h1><span class="num">12</span>Pantalla «Revisión»</h1>
+<p class="bajada">Lo que la IA no puede saber sola. El globito de la pestaña dice cuánto falta; la barra de arriba, cuánto llevás.</p>
+
+<h2>El orden que conviene</h2>
+<ol class="pasos">
+  <li><b>Equipos y plantel</b>: el nombre de cada equipo y la lista de jugadores (uno por línea). Después aparecen como sugerencia al escribir.</li>
+  <li><b>Quién es quién</b>: nombrar y unir los seguimientos. Es lo que más cambia los números por jugador.</li>
+  <li><b>Remates</b>: gol, al arco, afuera o no fue remate.</li>
+  <li><b>Jugadas dudosas</b>: confirmar o descartar pases y recuperaciones donde casi no se vio la pelota. Si no estás seguro, dejala.</li>
+</ol>
+
+<h2>Quién es quién</h2>
+<figure><img src="img/07-quien.png"><figcaption>Una tarjeta por seguimiento, de los que más se vieron a los que menos (los de menos de 5 segundos no se piden).</figcaption></figure>
+
+<p>Cada <b>#número</b> es un tramo en que la IA siguió a alguien sin perderlo. Un mismo jugador suele quedar partido en varios tramos. En cada tarjeta:</p>
+<ul>
+  <li><b>Las caras</b>: cuatro recortes del video de distintos momentos (sólo con el archivo de la compu). Tocá uno para ver ese momento.</li>
+  <li><b>¿Quién es?</b>: escribí el nombre y <b>Guardar</b>. Si cargaste el plantel, te lo sugiere.</li>
+  <li><b>¿Es el mismo jugador que…?</b>: hasta 3 sugerencias de tramos que pueden ser la misma persona, ordenadas por lo cerca que termina uno y empieza el otro (por ejemplo, «6,0 s antes, a 5 m»). <b>Ver</b> te lleva al momento del cambio; <b>Unir</b> los junta en un solo jugador y suma sus metros, toques y pases.</li>
+  <li><b>No es un jugador</b>: para un suplente que calentaba, un DT, alguien del público. Deja de contar.</li>
+  <li><b>Deshacer uniones</b>: si uniste mal.</li>
+</ul>
+
+<div class="caja">
+  <b class="t">Truco para ir rápido</b>
+  Poné nombre primero a los tramos largos (los de arriba). Después, en los cortos, casi siempre la primera sugerencia de «¿Es el mismo…?» es la correcta: mirala con <b>Ver</b> y <b>Unir</b>. Sólo se sugieren tramos del mismo equipo que nunca estuvieron en cancha al mismo tiempo.
+</div>
+
+<h2>Remates</h2>
+<figure><img src="img/08-remates.png"><figcaption>Cada candidato a remate con su dibujo: desde dónde salió y hacia qué arco.</figcaption></figure>
+<p>La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo. Mirá la jugada con <b>▶ Ver la jugada</b> y elegí: <b>Gol</b>, <b>Al arco</b>, <b>Afuera</b> o <b>No fue remate</b>. Los goles que marques aparecen en el marcador.</p>
+
+<h2>Jugadas dudosas</h2>
+<figure><img src="img/09-dudosas.png"><figcaption>Pases y recuperaciones donde la pelota casi no se vio entre un jugador y otro.</figcaption></figure>
+<p><b>Estuvo bien</b> o <b>No fue así</b>. Las descartadas dejan de contar en todos los números.</p>
+
+<h2>Equipos y plantel</h2>
+<figure><img src="img/10-equipos.png"><figcaption>El equipo A es el color de camiseta que más apareció en el video; mirá la Repetición para saber cuál es cuál.</figcaption></figure>
+
+<h2>Guardar la revisión</h2>
+<div class="dos">
+<div>
+<ul>
+  <li>Se guarda <b>sola</b> mientras trabajás, en ese navegador. Si cerrás y volvés a abrir el mismo partido.json, sigue donde estaba.</li>
+  <li>Menú <b>⋮ → Descargar la revisión</b>: un archivo chico para respaldo o para pasarle a otro.</li>
+  <li>Menú <b>⋮ → Cargar una revisión…</b>: para seguir una que te pasaron o que hiciste en otra compu.</li>
+  <li><b>Todos los números se recalculan al instante</b> con cada cambio.</li>
+</ul>
+</div>
+<figure style="margin-top:0"><img src="img/13-menu.png"><figcaption>El menú ⋮.</figcaption></figure>
+</div>
+
+<!-- ───────────────────────────── 13 ───────────────────────────── -->
+<h1><span class="num">13</span>La ficha de cada jugador</h1>
+
+<figure><img src="img/11-ficha.png"><figcaption>Se entra tocando un jugador en la tabla, en la red de pases o en la Repetición. Con ‹ › pasás al anterior o siguiente del mismo equipo.</figcaption></figure>
+
+<table>
+  <tbody>
+    <tr><th style="width:44mm">m recorridos</th><td>Distancia total y metros por minuto en cancha (la mejor medida para comparar jugadores con distintos minutos).</td></tr>
+    <tr><th>km/h máx.</th><td>La velocidad más alta que alcanzó.</td></tr>
+    <tr><th>Sprints</th><td>Veces que pasó los 25 km/h.</td></tr>
+    <tr><th>Esfuerzos de alta</th><td>Veces que pasó los 18 km/h.</td></tr>
+    <tr><th>Toques, pases, recuperaciones, remates</th><td>Lo que hizo con la pelota (con lo que revisaste aplicado).</td></tr>
+    <tr><th>Dónde jugó</th><td>Su mapa de calor.</td></tr>
+    <tr><th>Intensidad</th><td>Metros en cada franja de velocidad de futsal: caminar (&lt; 6 km/h), trote (6–12), media (12–18), alta (18–25) y sprint (&gt; 25).</td></tr>
+    <tr><th>Sus jugadas</th><td>Cada pase, recuperación y remate en el que participó; tocá uno para verlo.</td></tr>
+  </tbody>
+</table>
+
+<div class="dos" style="align-items:start">
+<div>
+<h2 style="margin-top:2mm">En el celular</h2>
+<p>El Visor se adapta al celular: las pestañas van abajo y los bloques se apilan. Sirve para mirar un partido ya revisado; para revisar conviene la compu (pantalla grande y teclado).</p>
+<p>Recordá que el partido.json tiene que estar en el celular para abrirlo.</p>
+</div>
+<figure style="margin:0 0 0 auto; width:62mm"><img src="img/14-celular.png"><figcaption>La pantalla Partido en un iPhone.</figcaption></figure>
+</div>
+
+<!-- ───────────────────────────── 14 ───────────────────────────── -->
+<h1><span class="num">14</span>¿Qué tan confiables son los números?</h1>
+
+<p>Antes de mirar los números del juego, mirá los de <b>calidad</b>: en el marcador del Visor y en el <code>informe.html</code>.</p>
+<table>
+  <thead><tr><th style="width:52mm">Indicador</th><th>Qué significa</th><th style="width:36mm">Lo ideal</th></tr></thead>
+  <tbody>
+    <tr><td>Error de calibración</td><td>Cuánto le erra la cancha calculada a la real.</td><td>Menos de 0,5 m</td></tr>
+    <tr><td>Pelota vista</td><td>En qué % del tiempo se encontró la pelota.</td><td>Más de 60 % (verde)</td></tr>
+    <tr><td>Jugadores de campo por cuadro</td><td>Cuántos detecta de cada equipo, sin arqueros.</td><td>Cerca de 4 y 4</td></tr>
+    <tr><td>Posesión «sobre el X % del tiempo»</td><td>En qué parte del tiempo se pudo saber quién tenía la pelota.</td><td>Cuanto más, mejor</td></tr>
+    <tr><td>Seguimientos</td><td>En cuántos pedazos quedó cortado el seguimiento. Cuantos menos, menos trabajo de revisión.</td><td>Cerca de 14</td></tr>
+  </tbody>
+</table>
+
+<h2>Qué tan bien mide cada cosa</h2>
+<table>
+  <thead><tr><th style="width:52mm">Medida</th><th>Confianza</th></tr></thead>
+  <tbody>
+    <tr><td>Distancia, velocidades, mapas de calor</td><td><b>Buena</b> con una buena calibración y la cancha bien medida.</td></tr>
+    <tr><td>Posesión por equipo</td><td><b>Buena</b> si la pelota se ve más del 60 % del tiempo.</td></tr>
+    <tr><td>Pases y recuperaciones</td><td><b>Media.</b> Las «dudosas» conviene revisarlas.</td></tr>
+    <tr><td>Remates</td><td><b>Candidatos.</b> Siempre revisarlos; los goles los confirmás vos.</td></tr>
+    <tr><td>Números por jugador</td><td>Sólo después de «Quién es quién»: antes, un jugador puede estar repartido en varios #números.</td></tr>
+  </tbody>
+</table>
+
+<h2>Lo que todavía no hace</h2>
+<ul>
+  <li><b>Reconocer a cada jugador sola</b>: por eso la Revisión. Más adelante se va a ayudar con los cambios cargados en la toma de datos en vivo.</li>
+  <li><b>Arquero-jugador</b> (5 contra 4) con camiseta de arquero en campo rival: puede quedar como «otros».</li>
+  <li><b>Pelota por el aire</b>: se proyecta en el piso más lejos de lo que está; los pases largos por arriba pueden salir corridos.</li>
+  <li><b>Goles automáticos</b>: salen de la revisión (o, más adelante, de la toma en vivo).</li>
+</ul>
+<div class="caja aviso">
+  <b class="t">Importante</b>
+  Todo se probó con partidos simulados y con un video de prueba. La primera corrida con un partido real (25 de Mayo) es la que nos va a decir cuánto se acerca a estos valores y qué ajustar.
+</div>
+
+<!-- ───────────────────────────── 15 ───────────────────────────── -->
+<h1><span class="num">15</span>Problemas comunes</h1>
+<table>
+  <thead><tr><th style="width:62mm">Pasa esto</th><th>Hacé esto</th></tr></thead>
+  <tbody>
+    <tr><td><code>python</code> no se reconoce</td><td>Reinstalá Python tildando «Add python.exe to PATH», y abrí una terminal nueva.</td></tr>
+    <tr><td>«No se puede ejecutar scripts» al activar</td><td><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> y repetí <code>.venv\Scripts\activate</code>.</td></tr>
+    <tr><td>torch no se instala</td><td>Seguro es Python 3.13 o más. Instalá 3.12 y creá el entorno con <code>py -3.12 -m venv .venv</code>.</td></tr>
+    <tr><td>«No module named …»</td><td>El entorno no está activado (falta <code>(.venv)</code> al principio de la línea). Activalo.</td></tr>
+    <tr><td>Muy lento</td><td>Sin placa NVIDIA: <code>--fps 5 --modelo small</code> y tramos más cortos para probar.</td></tr>
+    <tr><td>Se cortó a la mitad</td><td>Mismo comando de nuevo: sigue donde quedó.</td></tr>
+    <tr><td>El error de calibración es alto</td><td>Rehacé (<span class="tecla">R</span>) mirando el «peor punto». Marcá más puntos, repartidos.</td></tr>
+    <tr><td>Distancias raras (muy altas o bajas)</td><td>Revisá la medida de la cancha (<code>--largo</code>, <code>--ancho</code>) y la calibración.</td></tr>
+    <tr><td>Los equipos están cruzados</td><td>A es el color que más aparece. Poné los nombres al revés en «Equipos y plantel».</td></tr>
+    <tr><td>El Visor dice que el archivo no es válido</td><td>Tiene que ser el <code>partido.json</code> (no <code>datos.json</code>). Si sólo tenés datos.json: <code>python exportar.py &lt;carpeta&gt;</code>.</td></tr>
+    <tr><td>No aparecen las caras en la Revisión</td><td>Hace falta el <b>archivo</b> de video (no YouTube), el mismo que se analizó. Si analizaste un link, es <code>tramo.mp4</code> de la carpeta de resultados.</td></tr>
+    <tr><td>El video de YouTube no coincide con la cancha 2D</td><td>En «Elegir video», ajustá el segundo de inicio (tiene que ser el mismo <code>--desde</code> del análisis).</td></tr>
+    <tr><td>Perdí la revisión</td><td>Si la descargaste: ⋮ → Cargar una revisión. Si no, se borró con los datos del navegador: descargala siempre al terminar.</td></tr>
+    <tr><td>/video-analytics me manda al inicio</td><td>Tenés que entrar con el usuario superusuario. Si no anda con ese, los cambios todavía no están publicados (capítulo 3).</td></tr>
+  </tbody>
+</table>
+
+<!-- ───────────────────────────── 16 ───────────────────────────── -->
+<h1><span class="num">16</span>Glosario</h1>
+<table>
+  <tbody>
+    <tr><th style="width:44mm">Seguimiento (#número)</th><td>Un tramo en que la IA siguió a una persona sin perderla. Un jugador puede tener varios.</td></tr>
+    <tr><th>Unir</th><td>Decirle al Visor que dos seguimientos son la misma persona.</td></tr>
+    <tr><th>Calibración</th><td>Marcar puntos de la cancha en el video para pasar de píxeles a metros.</td></tr>
+    <tr><th>Error de calibración</th><td>Cuántos metros le erra, en promedio, la cancha calculada a la real.</td></tr>
+    <tr><th>Cuadros por segundo (fps)</th><td>Cuántas imágenes por segundo de video se analizan.</td></tr>
+    <tr><th>Modelo</th><td>La IA que detecta personas y pelota (RF-DETR). Más grande = más preciso y más lento.</td></tr>
+    <tr><th>Control</th><td>Un momento en que un jugador tiene la pelota (a menos de 1 m).</td></tr>
+    <tr><th>Recuperación</th><td>La pelota pasa de un equipo al otro.</td></tr>
+    <tr><th>Esfuerzo de alta</th><td>Pasar los 18 km/h.</td></tr>
+    <tr><th>Sprint</th><td>Pasar los 25 km/h.</td></tr>
+    <tr><th>Pelota vista</th><td>% del tiempo en que se encontró la pelota en la imagen.</td></tr>
+    <tr><th>partido.json</th><td>El archivo que deja el Analizador y abre el Visor.</td></tr>
+    <tr><th>Entorno (.venv)</th><td>La carpeta con las librerías de Python del Analizador.</td></tr>
+  </tbody>
+</table>
+
+<!-- ───────────────────────────── 17 ───────────────────────────── -->
+<h1><span class="num">17</span>Lo que viene</h1>
+<ol class="pasos">
+  <li><b>Primer partido real</b>: correr el tramo contra 25 de Mayo y mirar los indicadores de calidad (capítulo 14). Mandar captura del informe, de la calibración y el tiempo que tardó.</li>
+  <li><b>Ajustar</b> lo que haga falta con lo que muestre ese partido.</li>
+  <li><b>Opcional: guardar los datos en VirtualClub.</b> Si más adelante querés abrir un partido desde cualquier dispositivo sin llevar el archivo, se puede guardar sólo el partido.json y la revisión (pocos MB por partido) en la base. <b>Los videos seguirían siempre en tu compu.</b></li>
+  <li><b>Unir con la toma de datos en vivo</b>: usar los cambios y los goles cargados en vivo para que «Quién es quién» se haga casi solo.</li>
+</ol>
+
+</body>
+</html>

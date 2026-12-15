@@ -15,7 +15,7 @@ const PESTANAS = [
   { id: 'revision', nombre: 'Revisión', icono: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z' },
 ]
 
-export default function App() {
+export default function App({ ejemplo = './ejemplo/partido.json' }) {
   const [datos, setDatos] = useState(null)
   const [rev, setRev] = useState(null)
   const [fuente, setFuente] = useState(null) // video
@@ -68,7 +68,7 @@ export default function App() {
   const modelo = useMemo(() => (datos && rev ? crearModelo(datos, rev) : null), [datos, rev])
   const pend = useMemo(() => (modelo ? pendientes(modelo) : null), [modelo])
 
-  if (!modelo) return <Inicio onAbrir={abrir} />
+  if (!modelo) return <Inicio onAbrir={abrir} ejemplo={ejemplo} />
 
   const { pantalla, param, q } = ruta
   const meta = modelo.meta
@@ -112,12 +112,12 @@ export default function App() {
           />
         </div>
       </header>
-      <main className="contenido">
+      <div className="contenido" role="main">
         {pantalla === 'repeticion' && <Repeticion {...comun} tInicial={q.t != null ? Number(q.t) : null} volver={q.volver} />}
         {pantalla === 'revision' && <Revision {...comun} pend={pend} seccion={param} />}
         {pantalla === 'jugador' && <Jugador {...comun} raiz={param} />}
         {!['repeticion', 'revision', 'jugador'].includes(pantalla) && <Panel {...comun} pend={pend} />}
-      </main>
+      </div>
       <DialogoVideo abierto={dialogoVideo} cerrar={() => setDialogoVideo(false)} meta={meta} fuente={fuente} setFuente={setFuente} />
       {aviso && <div className="toast" role="status">{aviso}</div>}
     </div>

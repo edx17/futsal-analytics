@@ -66,7 +66,8 @@ UMBRAL_PERSONA, UMBRAL_PELOTA = 0.35, 0.20
 MARGEN_CANCHA = 1.0                # metros fuera de las líneas que todavía cuentan como "en cancha"
 TRACK_MIN_S = 3.0                  # seguimientos más cortos no van a la tabla por jugador
 PERDIDO_S = 3.0                    # cuánto se espera a un jugador tapado antes de darlo por perdido
-COLORES_EQUIPO = {'A': (60, 220, 60), 'B': (60, 60, 235), 'otros': (200, 200, 200)}  # BGR
+# BGR. Los mismos del Visor: azul #338ced y naranja #e76624 (se distinguen también con daltonismo)
+COLORES_EQUIPO = {'A': (237, 140, 51), 'B': (36, 102, 231), 'otros': (200, 200, 200)}
 
 
 def log(*a):
@@ -645,7 +646,7 @@ revisar, no datos confirmados. Los goles salen de la toma en vivo.</p>
 </div>
 <h2>Video con el radar</h2><video src="resultado.mp4" controls muted></video>
 <h2>Mapas de calor</h2><div class="grid"><img src="calor_A.png"><img src="calor_B.png"><img src="calor_pelota.png"></div>
-<h2>Equipo A (verde)</h2>{tabla('A')}<h2>Equipo B (rojo)</h2>{tabla('B')}<h2>Otros (gris)</h2>{tabla('otros')}
+<h2>Equipo A (azul)</h2>{tabla('A')}<h2>Equipo B (naranja)</h2>{tabla('B')}<h2>Otros (gris)</h2>{tabla('otros')}
 <p class="nota">Zonas de intensidad de futsal: alta = 18-25 km/h, sprint = más de 25 km/h. Un esfuerzo o sprint cuenta si dura 1 s o más.
 Cada ID es un seguimiento, no un jugador: cuando dos se cruzan o alguien queda tapado, el seguimiento se corta y
 sigue con otro número. En la versión final esos tramos se unen con los cambios de la toma en vivo y una revisión corta.</p>
@@ -739,7 +740,7 @@ def main():
     for eq in ('A', 'B'):
         pts = [(j['x'], j['y']) for c in cuadros for j in c['jugadores'] if j['equipo'] == eq]
         mapa_calor(np.array(pts), os.path.join(args.salida, f'calor_{eq}.png'),
-                   'Equipo A (verde)' if eq == 'A' else 'Equipo B (rojo)')
+                   'Equipo A (azul)' if eq == 'A' else 'Equipo B (naranja)')
     mapa_calor(np.array([(c['pelota']['x'], c['pelota']['y']) for c in cuadros
                          if c['pelota'] and not c['pelota'].get('interpolada')]),
                os.path.join(args.salida, 'calor_pelota.png'), 'Pelota')

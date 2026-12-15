@@ -3,7 +3,7 @@
 Primera prueba del análisis de partidos por IA (ver `docs/ANALISIS_VIDEO_IA.md`).
 Toma un tramo de un partido y te devuelve:
 
-- **resultado.mp4**: el video con cada jugador marcado (verde = equipo A, rojo = equipo B,
+- **resultado.mp4**: el video con cada jugador marcado (azul = equipo A, naranja = equipo B, los mismos colores que el Visor;
   gris = árbitros y arqueros con otro color, amarillo = pelota) y, abajo, el **radar 2D** de la cancha;
 - **mapas de calor** de cada equipo y de la pelota;
 - **jugadores.csv**: distancia, metros por minuto, velocidad máxima y media, y sprints de cada seguimiento;
@@ -24,7 +24,7 @@ Todavía no escribe nada en la app ni en la base: es para ver si con nuestras c�
    git checkout main
    git pull
    ```
-   (Si el PR todavía no está mergeado: `git checkout claude/awesome-bohr-0hnpkl` y `git pull`.)
+   (Si todavía no está en `main`: `git checkout claude/wonderful-thompson-2cj9um` y `git pull`.)
 4. **Crear el entorno de Python:**
    ```
    cd analizador

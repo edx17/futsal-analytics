@@ -4,7 +4,12 @@ La app para **ver y corregir** lo que sacó el analizador de video. Es aparte de
 ahora, pero usa la misma estética (fondo negro, verde #00ff88, tipografía Outfit) y el mismo stack
 (React + Vite), así que se puede llevar adentro de VirtualClub cuando esté maduro.
 
-No hay servidor ni cuentas: todo corre en el navegador. El partido es un archivo (`partido.json`)
+**Dentro de VirtualClub** está en `/video-analytics` (`src/pages/VideoAnalytics.jsx`): sin link en
+ningún menú, a pantalla completa y sólo para el superusuario. Todos los estilos del Visor cuelgan de
+`.visor-futsal`, así no se mezclan con los de VirtualClub. Manual completo: `docs/Manual_Video_Analytics.pdf`
+(se regenera con `node docs/manual/generar.cjs`).
+
+No hay servidor propio: todo corre en el navegador. El partido es un archivo (`partido.json`)
 y la revisión se guarda sola en el navegador (y se puede bajar como archivo).
 
 ## Cómo se usa

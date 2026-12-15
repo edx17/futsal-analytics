@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function Inicio({ onAbrir }) {
+export default function Inicio({ onAbrir, ejemplo: urlEjemplo }) {
   const [encima, setEncima] = useState(false)
   const [error, setError] = useState(null)
   const [cargando, setCargando] = useState(false)
@@ -21,7 +21,7 @@ export default function Inicio({ onAbrir }) {
     setError(null)
     setCargando(true)
     try {
-      const r = await fetch('./ejemplo/partido.json')
+      const r = await fetch(urlEjemplo)
       if (!r.ok) throw new Error('No se encontró el partido de ejemplo.')
       onAbrir(await r.json())
     } catch (e) {
@@ -32,7 +32,7 @@ export default function Inicio({ onAbrir }) {
   }
 
   return (
-    <main className="contenido">
+    <div className="contenido" role="main">
       <div className="inicio">
         <div className="fila" style={{ gap: 12 }}>
           <div className="marca-logo" aria-hidden="true">V</div>
@@ -66,6 +66,6 @@ export default function Inicio({ onAbrir }) {
           <div><b>3 · Revisión</b>Quién es cada número y qué remates fueron de verdad. Así los datos se vuelven confiables.</div>
         </div>
       </div>
-    </main>
+    </div>
   )
 }

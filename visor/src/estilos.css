@@ -1,7 +1,7 @@
 /* Visor de futsal. Misma línea que VirtualClub (fondo negro, paneles #111, acento verde,
    Outfit) para que se pueda incorporar sin rediseñar. Los equipos son azul y naranja:
    se distinguen también con daltonismo (validado), a diferencia de verde/rojo. */
-:root {
+.visor-futsal {
   --bg: #000;
   --panel: #111;
   --panel-2: #181818;
@@ -29,254 +29,260 @@
   -webkit-font-smoothing: antialiased;
 }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; background: var(--bg); }
-body { overscroll-behavior-y: none; letter-spacing: -0.1px; }
-button, input, select, textarea { font: inherit; color: inherit; }
-a { color: var(--accent); }
-.num { font-variant-numeric: tabular-nums; }
-.dim { color: var(--text-2); }
-.chico { font-size: 0.82rem; }
-.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.visor-futsal, .visor-futsal * { box-sizing: border-box; }
+.visor-futsal { min-height: 100vh; width: 100%; letter-spacing: -0.1px; text-align: left; }
+/* VirtualClub les pone ancho 100% y relleno a todos los input: acá no */
+.visor-futsal input[type='checkbox'], .visor-futsal input[type='radio'] { width: auto; height: auto; padding: 0; margin: 0; border: 0; accent-color: var(--accent); }
+.visor-futsal input[type='file'] { width: auto; padding: 0; border: 0; background: none; }
+.visor-futsal button, .visor-futsal input, .visor-futsal select, .visor-futsal textarea { font: inherit; color: inherit; }
+.visor-futsal a { color: var(--accent); }
+.visor-futsal .num { font-variant-numeric: tabular-nums; }
+.visor-futsal .dim { color: var(--text-2); }
+.visor-futsal .chico { font-size: 0.82rem; }
+.visor-futsal .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.visor-futsal :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 /* ── botones ─────────────────────────────────────────────────────────────── */
-.btn {
+.visor-futsal .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 40px; padding: 8px 14px; border-radius: 10px;
   border: 1px solid var(--border-2); background: var(--panel-2); cursor: pointer;
   font-weight: 600; font-size: 0.92rem; transition: background 0.15s, border-color 0.15s, transform 0.05s;
   text-decoration: none; color: var(--text); white-space: nowrap;
 }
-.btn:hover { background: var(--hover); border-color: #444; }
-.btn:active { transform: translateY(1px); }
-.btn:disabled { opacity: 0.45; cursor: default; }
-.btn.primario { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.btn.primario:hover { background: #33ffa0; }
-.btn.fantasma { background: transparent; border-color: transparent; color: var(--text-2); }
-.btn.fantasma:hover { color: var(--text); background: var(--hover); }
-.btn.peligro { color: #ff8a8a; }
-.btn.chico { min-height: 32px; padding: 4px 10px; font-size: 0.82rem; border-radius: 8px; }
-.btn.icono { width: 40px; padding: 0; }
-.btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: rgba(0, 255, 136, 0.08); }
+.visor-futsal .btn:hover { background: var(--hover); border-color: #444; }
+.visor-futsal .btn:active { transform: translateY(1px); }
+.visor-futsal .btn:disabled { opacity: 0.45; cursor: default; }
+.visor-futsal .btn.primario { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.visor-futsal .btn.primario:hover { background: #33ffa0; }
+.visor-futsal .btn.fantasma { background: transparent; border-color: transparent; color: var(--text-2); }
+.visor-futsal .btn.fantasma:hover { color: var(--text); background: var(--hover); }
+.visor-futsal .btn.peligro { color: #ff8a8a; }
+.visor-futsal .btn.chico { min-height: 32px; padding: 4px 10px; font-size: 0.82rem; border-radius: 8px; }
+.visor-futsal .btn.icono { width: 40px; padding: 0; }
+.visor-futsal .btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: rgba(0, 255, 136, 0.08); }
 
-.campo {
+.visor-futsal .campo {
   min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-2);
   background: #0b0b0b; width: 100%;
 }
-.campo:focus { border-color: var(--accent); outline: none; }
+.visor-futsal .campo:focus { border-color: var(--accent); outline: none; }
 
 /* ── estructura ──────────────────────────────────────────────────────────── */
-.app { min-height: 100vh; display: flex; flex-direction: column; }
-.barra {
+.visor-futsal .app { min-height: 100vh; display: flex; flex-direction: column; }
+.visor-futsal .barra {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px;
   padding: 10px 20px; background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
-.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.marca-logo {
+.visor-futsal .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.visor-futsal .marca-logo {
   width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
   display: grid; place-items: center; font-weight: 800; flex: none;
 }
-.marca-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.marca-texto b { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
-.marca-texto span { font-size: 0.75rem; color: var(--text-2); }
-.pestanas { display: flex; gap: 4px; margin: 0 auto; }
-.pestana {
+.visor-futsal .marca-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.visor-futsal .marca-texto b { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
+.visor-futsal .marca-texto span { font-size: 0.75rem; color: var(--text-2); }
+.visor-futsal .pestanas { display: flex; gap: 4px; margin: 0 auto; }
+.visor-futsal .pestana {
   position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
   color: var(--text-2); text-decoration: none; font-weight: 600; font-size: 0.95rem; border: 0; background: none; cursor: pointer;
 }
-.pestana:hover { color: var(--text); background: var(--hover); }
-.pestana[aria-current='page'] { color: var(--text); background: var(--panel-2); }
-.pestana[aria-current='page']::after {
+.visor-futsal .pestana:hover { color: var(--text); background: var(--hover); }
+.visor-futsal .pestana[aria-current='page'] { color: var(--text); background: var(--panel-2); }
+.visor-futsal .pestana[aria-current='page']::after {
   content: ''; position: absolute; left: 14px; right: 14px; bottom: -11px; height: 2px; background: var(--accent); border-radius: 2px;
 }
-.globo {
+.visor-futsal .globo {
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--aviso); color: #1a1000;
   font-size: 0.72rem; font-weight: 800; display: inline-grid; place-items: center;
 }
-.barra-der { display: flex; align-items: center; gap: 8px; }
-.contenido { width: 100%; max-width: 1320px; margin: 0 auto; padding: 22px 20px 60px; flex: 1; }
+.visor-futsal .barra-der { display: flex; align-items: center; gap: 8px; }
+.visor-futsal .contenido { width: 100%; max-width: 1320px; margin: 0 auto; padding: 22px 20px 60px; flex: 1; }
 
 @media (max-width: 760px) {
-  .barra { padding: 10px 14px; }
-  .pestanas {
+  /* sin desenfoque: con backdrop-filter, las pestañas "fijas abajo" quedan atadas a la barra */
+  .visor-futsal .barra { padding: 10px 14px; backdrop-filter: none; background: #050505; }
+  .visor-futsal .pestanas {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; margin: 0; justify-content: space-around;
     background: rgba(10, 10, 10, 0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   }
-  .pestana { flex-direction: column; gap: 2px; font-size: 0.75rem; padding: 6px 10px; }
-  .pestana[aria-current='page']::after { top: -7px; bottom: auto; }
-  .pestana .globo { position: absolute; top: 0; right: 4px; }
-  .contenido { padding: 16px 14px 100px; }
-  .marca-texto b { max-width: 48vw; }
-  .solo-escritorio { display: none !important; }
+  .visor-futsal .pestana { flex-direction: column; gap: 2px; font-size: 0.75rem; padding: 6px 10px; }
+  .visor-futsal .pestana[aria-current='page']::after { top: -7px; bottom: auto; }
+  .visor-futsal .pestana .globo { position: absolute; top: 0; right: 4px; }
+  .visor-futsal .contenido { padding: 16px 14px 100px; }
+  .visor-futsal .marca-texto b { max-width: 48vw; }
+  .visor-futsal .solo-escritorio { display: none !important; }
 }
 
 /* ── tarjetas y grillas ──────────────────────────────────────────────────── */
-.tarjeta { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radio); padding: 18px; min-width: 0; }
-.tarjeta h2, .tarjeta h3 { margin: 0 0 4px; font-size: 1.02rem; font-weight: 700; }
-.tarjeta .sub { margin: 0 0 14px; color: var(--text-2); font-size: 0.85rem; }
-.cabeza-tarjeta { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.grilla { display: grid; gap: 16px; }
-.g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.g-panel { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-@media (max-width: 980px) { .g-panel, .g-3 { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .g-2 { grid-template-columns: 1fr; } }
-.pila { display: flex; flex-direction: column; gap: 16px; }
-.fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.visor-futsal .tarjeta { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radio); padding: 18px; min-width: 0; }
+.visor-futsal .tarjeta h2, .visor-futsal .tarjeta h3 { margin: 0 0 4px; font-size: 1.02rem; font-weight: 700; }
+.visor-futsal .tarjeta .sub { margin: 0 0 14px; color: var(--text-2); font-size: 0.85rem; }
+.visor-futsal .cabeza-tarjeta { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.visor-futsal .grilla { display: grid; gap: 16px; }
+.visor-futsal .g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.visor-futsal .g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.visor-futsal .g-panel { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+@media (max-width: 980px) { .visor-futsal .g-panel, .visor-futsal .g-3 { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .visor-futsal .g-2 { grid-template-columns: 1fr; } }
+.visor-futsal .pila { display: flex; flex-direction: column; gap: 16px; }
+.visor-futsal .fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-h1.titulo { font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 0; font-weight: 800; letter-spacing: -0.5px; }
-.encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.visor-futsal h1.titulo { font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 0; font-weight: 800; letter-spacing: -0.5px; }
+.visor-futsal .encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 
-.chip {
+.visor-futsal .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem;
   border: 1px solid var(--border-2); color: var(--text-2); background: var(--panel); white-space: nowrap;
 }
-.chip.aviso { color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08); }
-.chip.ok { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08); }
-.punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.visor-futsal .chip.aviso { color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08); }
+.visor-futsal .chip.ok { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08); }
+.visor-futsal .punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 
-.aviso-caja {
+.visor-futsal .aviso-caja {
   display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: 0.88rem;
   background: rgba(245, 158, 11, 0.07); border: 1px solid rgba(245, 158, 11, 0.3); color: #fcd34d;
 }
 
 /* ── marcador ────────────────────────────────────────────────────────────── */
-.marcador { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
-.marcador .eq { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.marcador .eq.b { justify-content: flex-end; text-align: right; }
-.marcador .eq-nombre { font-size: clamp(1.05rem, 2.4vw, 1.5rem); font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.marcador .goles { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
-.marcador .barra-eq { width: 6px; align-self: stretch; border-radius: 3px; flex: none; }
+.visor-futsal .marcador { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+.visor-futsal .marcador .eq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.visor-futsal .marcador .eq.b { justify-content: flex-end; text-align: right; }
+.visor-futsal .marcador .eq-nombre { font-size: clamp(1.05rem, 2.4vw, 1.5rem); font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visor-futsal .marcador .goles { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.visor-futsal .marcador .barra-eq { width: 6px; align-self: stretch; border-radius: 3px; flex: none; }
 
 /* ── comparación ─────────────────────────────────────────────────────────── */
-.comp { display: flex; flex-direction: column; gap: 14px; }
-.comp-fila { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 10px; }
-.comp-et { grid-column: 1 / -1; text-align: center; font-size: 0.82rem; color: var(--text-2); margin-bottom: -6px; }
-.comp-v { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.05rem; }
-.comp-v.b { text-align: right; }
-.comp-barras { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: 10px; }
-.comp-barras > div { position: relative; background: var(--panel-2); overflow: hidden; }
-.comp-barras > div:first-child { border-radius: 5px 0 0 5px; }
-.comp-barras > div:last-child { border-radius: 0 5px 5px 0; }
-.comp-barras i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
-.comp-barras > div:first-child i { right: 0; }
-.comp-barras > div:last-child i { left: 0; }
-.comp-nota { grid-column: 1 / -1; text-align: center; font-size: 0.74rem; color: var(--text-3); margin-top: -6px; }
+.visor-futsal .comp { display: flex; flex-direction: column; gap: 14px; }
+.visor-futsal .comp-fila { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 10px; }
+.visor-futsal .comp-et { grid-column: 1 / -1; text-align: center; font-size: 0.82rem; color: var(--text-2); margin-bottom: -6px; }
+.visor-futsal .comp-v { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.visor-futsal .comp-v.b { text-align: right; }
+.visor-futsal .comp-barras { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: 10px; }
+.visor-futsal .comp-barras > div { position: relative; background: var(--panel-2); overflow: hidden; }
+.visor-futsal .comp-barras > div:first-child { border-radius: 5px 0 0 5px; }
+.visor-futsal .comp-barras > div:last-child { border-radius: 0 5px 5px 0; }
+.visor-futsal .comp-barras i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.visor-futsal .comp-barras > div:first-child i { right: 0; }
+.visor-futsal .comp-barras > div:last-child i { left: 0; }
+.visor-futsal .comp-nota { grid-column: 1 / -1; text-align: center; font-size: 0.74rem; color: var(--text-3); margin-top: -6px; }
 
 /* ── tablas ──────────────────────────────────────────────────────────────── */
-.tabla-envoltura { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
-table.tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.tabla th, .tabla td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.tabla th { color: var(--text-2); font-weight: 600; font-size: 0.78rem; position: sticky; top: 0; background: var(--panel); }
-.tabla th button { all: unset; cursor: pointer; }
-.tabla th button:focus-visible { outline: 2px solid var(--accent); }
-.tabla td:first-child, .tabla th:first-child { text-align: left; }
-.tabla td { font-variant-numeric: tabular-nums; }
-.tabla tbody tr { cursor: pointer; }
-.tabla tbody tr:hover { background: var(--hover); }
+.visor-futsal .tabla-envoltura { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
+.visor-futsal table.tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.visor-futsal .tabla th, .visor-futsal .tabla td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.visor-futsal .tabla th { color: var(--text-2); font-weight: 600; font-size: 0.78rem; position: sticky; top: 0; background: var(--panel); }
+.visor-futsal .tabla th button { all: unset; cursor: pointer; }
+.visor-futsal .tabla th button:focus-visible { outline: 2px solid var(--accent); }
+.visor-futsal .tabla td:first-child, .visor-futsal .tabla th:first-child { text-align: left; }
+.visor-futsal .tabla td { font-variant-numeric: tabular-nums; }
+.visor-futsal .tabla tbody tr { cursor: pointer; }
+.visor-futsal .tabla tbody tr:hover { background: var(--hover); }
 
 /* ── gráficos ────────────────────────────────────────────────────────────── */
-.grafico { position: relative; width: 100%; }
-.grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
-.tooltip {
+.visor-futsal .grafico { position: relative; width: 100%; }
+.visor-futsal .grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+.visor-futsal .tooltip {
   position: absolute; pointer-events: none; z-index: 5; background: #0b0b0b; border: 1px solid var(--border-2);
   border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; box-shadow: var(--sombra); min-width: 140px;
   transform: translate(-50%, calc(-100% - 12px));
 }
-.tooltip b { display: block; margin-bottom: 2px; }
-.tooltip .linea { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
-.leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-2); }
-.leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.visor-futsal .tooltip b { display: block; margin-bottom: 2px; }
+.visor-futsal .tooltip .linea { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.visor-futsal .leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-2); }
+.visor-futsal .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
 
-.cancha-svg text { font-family: inherit; }
+.visor-futsal .cancha-svg text { font-family: inherit; }
 
 /* ── lista de eventos ────────────────────────────────────────────────────── */
-.eventos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.evento {
+.visor-futsal .eventos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.visor-futsal .evento {
   display: grid; grid-template-columns: 52px 10px 1fr auto; align-items: center; gap: 10px; padding: 9px 8px;
   border-radius: 10px; cursor: pointer; border: 0; background: none; width: 100%; text-align: left;
 }
-.evento:hover { background: var(--hover); }
-.evento.actual { background: rgba(0, 255, 136, 0.07); }
-.evento .t { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 0.85rem; }
-.evento .que { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.visor-futsal .evento:hover { background: var(--hover); }
+.visor-futsal .evento.actual { background: rgba(0, 255, 136, 0.07); }
+.visor-futsal .evento .t { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 0.85rem; }
+.visor-futsal .evento .que { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visor-futsal .filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 
 /* ── repetición ──────────────────────────────────────────────────────────── */
-.rep { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-.rep.sin-video { grid-template-columns: minmax(0, 1fr) 340px; }
-@media (max-width: 980px) { .rep, .rep.sin-video { grid-template-columns: 1fr; } }
-.video-caja { background: #050505; border: 1px solid var(--border); border-radius: var(--radio); overflow: hidden; aspect-ratio: 16 / 9; position: relative; }
-.video-caja video, .video-caja iframe, .video-caja > div { width: 100%; height: 100%; display: block; border: 0; }
-.controles { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.linea-tiempo { position: relative; height: 44px; margin: 4px 0; cursor: pointer; touch-action: none; }
-.linea-tiempo .riel { position: absolute; left: 0; right: 0; top: 20px; height: 4px; background: var(--border-2); border-radius: 2px; }
-.linea-tiempo .hecho { position: absolute; left: 0; top: 20px; height: 4px; background: var(--accent); border-radius: 2px; }
-.linea-tiempo .cabezal { position: absolute; top: 13px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transform: translateX(-50%); box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.6); }
-.linea-tiempo .marca { position: absolute; width: 3px; border-radius: 2px; transform: translateX(-50%); }
-.reloj { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; min-width: 104px; }
+.visor-futsal .rep { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.visor-futsal .rep.sin-video { grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 980px) { .visor-futsal .rep, .visor-futsal .rep.sin-video { grid-template-columns: 1fr; } }
+.visor-futsal .video-caja { background: #050505; border: 1px solid var(--border); border-radius: var(--radio); overflow: hidden; aspect-ratio: 16 / 9; position: relative; }
+.visor-futsal .video-caja video, .visor-futsal .video-caja iframe, .visor-futsal .video-caja > div { width: 100%; height: 100%; display: block; border: 0; }
+.visor-futsal .controles { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.visor-futsal .linea-tiempo { position: relative; height: 44px; margin: 4px 0; cursor: pointer; touch-action: none; }
+.visor-futsal .linea-tiempo .riel { position: absolute; left: 0; right: 0; top: 20px; height: 4px; background: var(--border-2); border-radius: 2px; }
+.visor-futsal .linea-tiempo .hecho { position: absolute; left: 0; top: 20px; height: 4px; background: var(--accent); border-radius: 2px; }
+.visor-futsal .linea-tiempo .cabezal { position: absolute; top: 13px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transform: translateX(-50%); box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.6); }
+.visor-futsal .linea-tiempo .marca { position: absolute; width: 3px; border-radius: 2px; transform: translateX(-50%); }
+.visor-futsal .reloj { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; min-width: 104px; }
 
 /* ── revisión ────────────────────────────────────────────────────────────── */
-.progreso { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
-.progreso i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.3s; }
-.secciones { display: flex; gap: 6px; flex-wrap: wrap; }
-.tarjetas-rev { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.rev-card { display: flex; flex-direction: column; gap: 12px; }
-.rev-card.hecha { opacity: 0.62; }
-.recortes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.recorte { aspect-ratio: 3 / 5; background: #0a0a0a; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: grid; place-items: center; color: var(--text-3); font-size: 0.7rem; padding: 0; cursor: pointer; }
-.recorte img { width: 100%; height: 100%; object-fit: cover; }
-.sugerencia { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
-.vacio { text-align: center; padding: 40px 20px; color: var(--text-2); }
-.vacio b { display: block; color: var(--text); font-size: 1.1rem; margin-bottom: 6px; }
+.visor-futsal .progreso { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.visor-futsal .progreso i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.3s; }
+.visor-futsal .secciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.visor-futsal .tarjetas-rev { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.visor-futsal .rev-card { display: flex; flex-direction: column; gap: 12px; }
+.visor-futsal .rev-card.hecha { opacity: 0.62; }
+.visor-futsal .recortes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.visor-futsal .recorte { aspect-ratio: 3 / 5; background: #0a0a0a; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: grid; place-items: center; color: var(--text-3); font-size: 0.7rem; padding: 0; cursor: pointer; }
+.visor-futsal .recorte img { width: 100%; height: 100%; object-fit: cover; }
+.visor-futsal .sugerencia { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
+.visor-futsal .vacio { text-align: center; padding: 40px 20px; color: var(--text-2); }
+.visor-futsal .vacio b { display: block; color: var(--text); font-size: 1.1rem; margin-bottom: 6px; }
 
 /* ── inicio ──────────────────────────────────────────────────────────────── */
-.inicio { max-width: 760px; margin: 6vh auto 0; display: flex; flex-direction: column; gap: 22px; }
-.inicio h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.05; margin: 0; font-weight: 800; letter-spacing: -1px; }
-.inicio h1 em { font-style: normal; color: var(--accent); }
-.soltar {
+.visor-futsal .inicio { max-width: 760px; margin: 6vh auto 0; display: flex; flex-direction: column; gap: 22px; }
+.visor-futsal .inicio h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.05; margin: 0; font-weight: 800; letter-spacing: -1px; }
+.visor-futsal .inicio h1 em { font-style: normal; color: var(--accent); }
+.visor-futsal .soltar {
   border: 2px dashed var(--border-2); border-radius: 18px; padding: 34px 20px; text-align: center; background: var(--panel);
   display: flex; flex-direction: column; align-items: center; gap: 12px; transition: border-color 0.15s, background 0.15s;
 }
-.soltar.encima { border-color: var(--accent); background: rgba(0, 255, 136, 0.05); }
-.pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.pasos div { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 0.88rem; color: var(--text-2); }
-.pasos b { display: block; color: var(--text); margin-bottom: 4px; }
-@media (max-width: 640px) { .pasos { grid-template-columns: 1fr; } }
+.visor-futsal .soltar.encima { border-color: var(--accent); background: rgba(0, 255, 136, 0.05); }
+.visor-futsal .pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.visor-futsal .pasos div { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 0.88rem; color: var(--text-2); }
+.visor-futsal .pasos b { display: block; color: var(--text); margin-bottom: 4px; }
+@media (max-width: 640px) { .visor-futsal .pasos { grid-template-columns: 1fr; } }
 
 /* ── diálogo ─────────────────────────────────────────────────────────────── */
-dialog.dialogo {
+.visor-futsal dialog.dialogo {
   border: 1px solid var(--border-2); border-radius: 18px; background: var(--panel); color: var(--text); padding: 22px;
   width: min(560px, calc(100vw - 28px)); box-shadow: var(--sombra);
 }
-dialog.dialogo::backdrop { background: rgba(0, 0, 0, 0.7); }
-dialog.dialogo h2 { margin: 0 0 6px; }
-.opciones-video { display: grid; gap: 10px; margin: 14px 0; }
-.opcion { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--panel-2); }
+.visor-futsal dialog.dialogo::backdrop { background: rgba(0, 0, 0, 0.7); }
+.visor-futsal dialog.dialogo h2 { margin: 0 0 6px; }
+.visor-futsal .opciones-video { display: grid; gap: 10px; margin: 14px 0; }
+.visor-futsal .opcion { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--panel-2); }
 
-.toast {
+.visor-futsal .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; background: #0b0b0b;
   border: 1px solid var(--border-2); padding: 10px 16px; border-radius: 12px; box-shadow: var(--sombra); font-size: 0.9rem;
 }
-@media (max-width: 760px) { .toast { bottom: 84px; } }
+@media (max-width: 760px) { .visor-futsal .toast { bottom: 84px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  .visor-futsal * { transition: none !important; animation: none !important; }
 }
 
 /* ── ficha de jugador ───────────────────────────────────────────────────── */
-.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
-.cifra { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-.cifra b { display: block; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.cifra span { color: var(--text-2); font-size: 0.82rem; }
-.cifra small { color: var(--text-2); font-size: 0.75rem; display: block; margin-top: 2px; }
-.volver { color: var(--text-2); text-decoration: none; font-size: 0.9rem; }
-.volver:hover { color: var(--text); }
+.visor-futsal .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.visor-futsal .cifra { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.visor-futsal .cifra b { display: block; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.visor-futsal .cifra span { color: var(--text-2); font-size: 0.82rem; }
+.visor-futsal .cifra small { color: var(--text-2); font-size: 0.75rem; display: block; margin-top: 2px; }
+.visor-futsal .volver { color: var(--text-2); text-decoration: none; font-size: 0.9rem; }
+.visor-futsal .volver:hover { color: var(--text); }
 @media (max-width: 760px) {
-  .marcador { gap: 10px; }
-  .marcador .eq-nombre { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .visor-futsal .marcador { gap: 10px; }
+  .visor-futsal .marcador .eq-nombre { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
+
+/* Adentro de VirtualClub: su <main> lleva relleno (con !important en celular); el Visor ocupa todo */
+main:has(> .visor-futsal) { padding: 0 !important; }
