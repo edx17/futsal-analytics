@@ -1,0 +1,128 @@
+"""partido.json: lo que lee el Visor (la app de revisión y tableros).
+
+Es un formato compacto y estable, separado de datos.json (que es para depurar el
+analizador). Si cambia algo que el Visor necesita, se sube VERSION y el Visor avisa.
+
+  meta        de dónde salió: video, segundo de inicio, cancha, equipos, calidad
+  resumen     los números del informe
+  jugadores   una fila por seguimiento (métricas físicas, rol, toques)
+  eventos     pases, recuperaciones y candidatos a remate (cada uno con un id estable)
+  controles   [id, equipo, desde, hasta, x0, y0, x1, y1]: quién tuvo la pelota y cuándo
+  cuadros     [t, [[id, x, y], ...], pelota]  con pelota = [x, y, interpolada(0/1)] o null
+  muestras    {id: [{t, caja}]}: momentos donde se ve bien a cada uno (para los recortes)
+
+Uso suelto, para convertir resultados de una corrida anterior:
+  python exportar.py resultados/25demayo
+"""
+import datetime
+import json
+import os
+import sys
+
+FORMATO, VERSION = 'virtualclub-partido', 1
+COLORES = {'A': '#338ced', 'B': '#e76624'}  # azul / naranja: se distinguen también con daltonismo
+
+
+def _id_evento(e):
+    quien = e.get('id', e.get('de'))
+    return f"{e['tipo']}-{e['t']:.2f}-{quien}"
+
+
+def muestras_por_id(cuadros, n=4):
+    """Para cada seguimiento, hasta n momentos repartidos en su intervalo, eligiendo
+    dentro de cada parte el cuadro donde la caja es más alta (se lo ve más grande)."""
+    por_id = {}
+    for c in cuadros:
+        for j in c.get('jugadores', []):
+            if j.get('caja'):
+                por_id.setdefault(j['id'], []).append((c['t'], j['caja']))
+    out = {}
+    for k, lista in por_id.items():
+        partes = [lista[i * len(lista) // n:(i + 1) * len(lista) // n] for i in range(n)]
+        elegidos = []
+        for p in partes:
+            if p:
+                t, caja = max(p, key=lambda tc: tc[1][3] - tc[1][1])
+                elegidos.append({'t': round(t, 2), 'caja': [int(v) for v in caja]})
+        out[str(k)] = elegidos
+    return out
+
+
+def partido(meta, cuadros, roles, filas, eventos, resumen, controles, tam_video=None):
+    eventos = [{**e, 'id_evento': _id_evento(e)} for e in eventos]
+    comp = []
+    for c in cuadros:
+        js = [[j['id'], round(j['x'], 2), round(j['y'], 2)] for j in c.get('jugadores', [])]
+        p = c.get('pelota')
+        pel = None if not p else [round(p['x'], 2), round(p['y'], 2), 1 if p.get('interpolada') else 0]
+        comp.append([round(c['t'], 2), js, pel])
+    return {
+        'formato': FORMATO, 'version': VERSION,
+        'meta': {
+            'generado': datetime.datetime.now().isoformat(timespec='seconds'),
+            'equipos': {e: {'nombre': f'Equipo {e}', 'color': COLORES[e]} for e in ('A', 'B')},
+            'tam_video': list(tam_video) if tam_video else None,
+            **meta,
+        },
+        'resumen': resumen,
+        'jugadores': filas,
+        'roles': {str(k): v for k, v in roles.items()},
+        'eventos': eventos,
+        'controles': [[k['id'], k['equipo'], round(k['ini'], 2), round(k['fin'], 2),
+                       round(k['x0'], 2), round(k['y0'], 2), round(k['x1'], 2), round(k['y1'], 2)] for k in controles],
+        'cuadros': comp,
+        'muestras': muestras_por_id(cuadros),
+    }
+
+
+def guardar(ruta, datos):
+    tmp = ruta + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(datos, fh, ensure_ascii=False, separators=(',', ':'))
+    os.replace(tmp, ruta)
+
+
+def desde_datos_json(carpeta):
+    """Arma partido.json a partir del datos.json de una corrida anterior."""
+    import eventos as EV
+    with open(os.path.join(carpeta, 'datos.json'), encoding='utf-8') as fh:
+        d = json.load(fh)
+    res = d.get('resumen', {})
+    cal = d.get('calibracion') or {}
+    largo, ancho = cal.get('largo') or res.get('cancha_m', [40, 20])[0], cal.get('ancho') or res.get('cancha_m', [40, 20])[1]
+    cuadros = d['cuadros']
+    roles = d.get('roles') or {k: {'rol': 'jugador', 'equipo': v} for k, v in d.get('equipos', {}).items()}
+    roles = {int(k): v for k, v in roles.items()}
+    for c in cuadros:
+        for j in c['jugadores']:
+            j['equipo'] = roles.get(j['id'], {}).get('equipo', j.get('equipo', 'otros'))
+            j['rol'] = roles.get(j['id'], {}).get('rol', 'jugador')
+    eventos, res_ev = EV.analizar(cuadros, largo, ancho)
+    filas = []
+    ruta_csv = os.path.join(carpeta, 'jugadores.csv')
+    if os.path.exists(ruta_csv):
+        with open(ruta_csv, encoding='utf-8') as fh:
+            cab = fh.readline().strip().split(',')
+            for linea in fh:
+                v = linea.strip().split(',')
+                fila = {}
+                for k, x in zip(cab, v):
+                    try:
+                        fila[k] = float(x) if '.' in x else int(x)
+                    except ValueError:
+                        fila[k] = x
+                filas.append(fila)
+    meta = {'titulo': os.path.basename(os.path.normpath(carpeta)), 'video_fuente': None, 'desde': 0,
+            'video_descargado': os.path.exists(os.path.join(carpeta, 'tramo.mp4')),
+            'fps': None, 'largo': largo, 'ancho': ancho, 'calibracion_error_m': cal.get('error_m')}
+    return partido(meta, cuadros, roles, filas, d.get('eventos') or eventos, {**res, **res_ev},
+                   EV.controles(cuadros), cal.get('tam_video'))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        sys.exit('Uso: python exportar.py <carpeta de resultados>')
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    datos = desde_datos_json(sys.argv[1])
+    guardar(os.path.join(sys.argv[1], 'partido.json'), datos)
+    print('Listo:', os.path.join(sys.argv[1], 'partido.json'))

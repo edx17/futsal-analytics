@@ -1,0 +1,23 @@
+{
+  "name": "visor-futsal",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Visor del análisis de video de futsal: panel del partido, repetición 2D y revisión. App aparte de VirtualClub (se incorpora más adelante).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "ejemplo": "cd ../analizador && python simular.py --salida ../visor/public/ejemplo/partido.json"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.1",
+    "vite": "^7.3.1",
+    "vitest": "^5.0.1"
+  }
+}

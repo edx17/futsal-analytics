@@ -143,6 +143,10 @@ la cancha). Para reusarla con otro tramo del mismo video: `--calib resultados/25
 
 Al terminar se abre `informe.html`. Tiene dos bloques de números.
 
+> Para ver el partido con gráficos, la repetición en 2D y corregir lo que la IA no sabe (quién es
+> quién, si un remate fue gol), abrí `partido.json` en el **Visor** (ver `../visor/README.md`).
+> Si tenés un `datos.json` de una corrida anterior: `python exportar.py resultados/25demayo`.
+
 **Calidad de la detección** (lo primero que hay que mirar):
 
 | Número | Qué significa | Lo ideal |
@@ -204,14 +208,16 @@ el segundo del video, para ir a verlos.
 | `calor_A.png`, `calor_B.png`, `calor_pelota.png` | Mapas de calor |
 | `jugadores.csv` | Por seguimiento: rol, distancia total y por zona, velocidades, esfuerzos, sprints, toques |
 | `eventos.csv`, `eventos.json` | Pases, recuperaciones y candidatos a remate, con segundo del video y confianza |
+| `partido.json` | **Lo que abre el Visor** (`../visor`): todo el partido en un archivo para verlo y revisarlo |
 | `datos.json` | Las posiciones en metros cuadro por cuadro, los roles, la calibración y los eventos |
 | `calibracion.json`, `calibracion.jpg` | La calibración y cómo queda dibujada sobre el video |
 | `deteccion/` | Las detecciones por minuto (para retomar). Se puede borrar al terminar |
 
 ## Lo que esta versión todavía NO hace (y está previsto)
 
-- Saber **quién es quién**: cada número es un seguimiento, no un jugador. Se corta cuando dos
-  se cruzan. En la versión final se une con los cambios de la toma en vivo y una revisión corta.
+- Saber **quién es quién** sola: cada número es un seguimiento, no un jugador. Se corta cuando dos
+  se cruzan. Por ahora se arregla en la Revisión del Visor (nombrar y unir tramos, con
+  sugerencias); más adelante se ayuda con los cambios de la toma en vivo.
 - El **arquero-jugador** (5 contra 4) con camiseta de arquero en campo rival queda como "otros".
 - **Goles**: salen de la toma en vivo. Acá sólo hay candidatos a remate para revisar.
 - La pelota **por el aire** se proyecta en el piso más lejos de lo que está: los pases largos
@@ -227,6 +233,9 @@ confundido con la pelota, arqueros, árbitros, pases y remates conocidos).
 pip install pytest
 python -m pytest tests
 ```
+
+`python simular.py` arma un partido simulado completo (5 contra 5, arqueros, árbitros, cambios,
+jugadores tapados) y lo pasa por el mismo análisis: es el partido de ejemplo del Visor.
 
 ## De dónde salen algunas ideas
 
