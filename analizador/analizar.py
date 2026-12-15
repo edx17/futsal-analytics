@@ -9,9 +9,15 @@ Qué hace:
   1. Baja el tramo del video (si es un link) o usa el archivo.
   2. Te pide marcar puntos de la cancha en un cuadro (calibración), salvo que pases --calib.
   3. Detecta personas y pelota cuadro a cuadro (RF-DETR) y sigue a cada uno (ByteTrack).
-  4. Pasa todo a metros sobre la cancha, separa los equipos por color y calcula distancias,
-     velocidades y sprints.
-  5. Arma resultado.mp4 (video + radar), mapas de calor, jugadores.csv, datos.json e informe.html.
+  4. Pasa todo a metros sobre la cancha, separa los equipos por color, reconoce arqueros y
+     árbitros, y elige el recorrido más probable de la pelota.
+  5. Calcula distancias por zona de intensidad, sprints, posesión, pases, recuperaciones y
+     candidatos a remate (todo marcado como estimación, con su confianza).
+  6. Arma resultado.mp4 (video + radar), mapas de calor, jugadores.csv, eventos.csv, datos.json
+     e informe.html.
+
+La detección se guarda por bloques de un minuto en <salida>/deteccion: si se corta, volvé a
+correr el mismo comando y sigue desde donde quedó.
 """
 import argparse
 import json
@@ -47,15 +53,18 @@ import numpy as np  # noqa: E402
 import supervision as sv  # noqa: E402
 from sklearn.cluster import KMeans  # noqa: E402
 
-import cancha as C
+import bloques as BL  # noqa: E402
+import cancha as C  # noqa: E402
+import eventos as EV  # noqa: E402
+import metricas as M  # noqa: E402
+import pelota as PE  # noqa: E402
+import roles as RO  # noqa: E402
 
 PERSONA, PELOTA = 1, 37            # clases COCO del modelo preentrenado
 UMBRAL_PERSONA, UMBRAL_PELOTA = 0.35, 0.20
 MARGEN_CANCHA = 1.0                # metros fuera de las líneas que todavía cuentan como "en cancha"
-VEL_MAX_REAL = 10.0                # m/s: más que esto es un salto del seguimiento, no una carrera
-UMBRAL_SPRINT = 5.0                # m/s (18 km/h)
-SPRINT_MIN_S = 1.0
 TRACK_MIN_S = 3.0                  # seguimientos más cortos no van a la tabla por jugador
+PERDIDO_S = 3.0                    # cuánto se espera a un jugador tapado antes de darlo por perdido
 COLORES_EQUIPO = {'A': (60, 220, 60), 'B': (60, 60, 235), 'otros': (200, 200, 200)}  # BGR
 
 
@@ -107,12 +116,11 @@ def leer_cuadro(ruta, segundo):
 
 
 # ── 2. DETECCIÓN Y SEGUIMIENTO ───────────────────────────────────────────────
-def puntos_piso(H, alto, ancho):
+def puntos_piso(cal, alto, ancho):
     """Píxeles de la imagen que caen dentro de la cancha (para estimar el color del piso)."""
-    Hinv = np.linalg.inv(H)
     xs, ys = np.meshgrid(np.linspace(1, C.LARGO - 1, 40), np.linspace(1, C.ANCHO - 1, 20))
-    px = cv2.perspectiveTransform(np.float32(np.c_[xs.ravel(), ys.ravel()]).reshape(-1, 1, 2), Hinv).reshape(-1, 2)
-    px = px.astype(int)
+    px = cal.a_imagen(np.c_[xs.ravel(), ys.ravel()])
+    px = px[np.isfinite(px).all(1)].astype(int)
     ok = (px[:, 0] >= 0) & (px[:, 0] < ancho) & (px[:, 1] >= 0) & (px[:, 1] < alto)
     return px[ok]
 
@@ -139,13 +147,15 @@ def color_torso(img, caja, piso):
     return np.median(lab, axis=0)
 
 
-def zonas_pelota(H, alto, ancho, lado=576, solape=96):
+def zonas_pelota(cal, alto, ancho, lado=576, solape=96):
     """Recortes del tamaño nativo del modelo que cubren la cancha (con 2 m de margen).
     La pelota en el lado lejano mide pocos píxeles: achicando el cuadro entero desaparece;
     mirándolo por partes a tamaño real, se ve."""
-    Hinv = np.linalg.inv(H)
-    borde = np.float32([[-2, -2], [C.LARGO + 2, -2], [C.LARGO + 2, C.ANCHO + 2], [-2, C.ANCHO + 2]])
-    px = cv2.perspectiveTransform(borde.reshape(-1, 1, 2), Hinv).reshape(-1, 2)
+    borde = C._densificar([(-2, -2), (C.LARGO + 2, -2), (C.LARGO + 2, C.ANCHO + 2), (-2, C.ANCHO + 2), (-2, -2)], 1.0)
+    px = cal.a_imagen(borde)
+    px = px[np.isfinite(px).all(1)]
+    if len(px) == 0:
+        return []
     x0, y0 = np.clip(px.min(0), 0, [ancho - 1, alto - 1]).astype(int)
     x1, y1 = np.clip(px.max(0), 0, [ancho, alto]).astype(int)
     zonas = []
@@ -157,114 +167,124 @@ def zonas_pelota(H, alto, ancho, lado=576, solape=96):
     return sorted(set(zonas))
 
 
-def detectar(ruta, desde, duracion, H, fps_an, lote, modelo_nombre, pelota_fina):
-    """Pasada 1: personas, color de camiseta y pelota en cada cuadro (sin seguir todavía)."""
-    import torch
-    from rfdetr import RFDETRMedium, RFDETRNano, RFDETRSmall
-    clases = {'nano': RFDETRNano, 'small': RFDETRSmall, 'medium': RFDETRMedium}
-    gpu = torch.cuda.is_available()
-    log('GPU:', torch.cuda.get_device_name(0) if gpu else 'no (se usa el procesador, va a ser lento)')
-    modelo = clases[modelo_nombre]()
-    try:
-        modelo.optimize_for_inference()
-    except Exception:  # noqa: BLE001 — en CPU o versiones viejas no hace falta
-        pass
-
+def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fina, carpeta, firma_calib):
+    """Pasada 1: personas, color de camiseta y candidatos a pelota en cada cuadro (sin seguir todavía).
+    Se guarda por bloques de un minuto: si se corta, al volver a correr sigue desde donde quedó."""
     cap = cv2.VideoCapture(ruta)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     alto, ancho = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)), int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    ini = int(desde * fps)
-    fin = min(total, int((desde + duracion) * fps)) if duracion else total
-    cap.set(cv2.CAP_PROP_POS_FRAMES, ini)
+    ini = int(round(desde * fps))
+    fin = min(total, int(round((desde + duracion) * fps))) if duracion else total
     paso = max(1, round(fps / fps_an))
     fps_real = fps / paso
-    pts_piso = puntos_piso(H, alto, ancho)
-    zonas = zonas_pelota(H, alto, ancho) if pelota_fina else []
-    n_total = (fin - ini) // paso
-    log(f'Video: {fps:.0f} cuadros/s · analizo {fps_real:.1f} por segundo · {n_total} cuadros'
-        + (f' · pelota en {len(zonas)} recortes por cuadro' if zonas else ''))
+    plan = BL.plan(ini, fin, paso, fps)
+    cache = BL.Cache(carpeta, {'video': os.path.basename(ruta), 'tam_bytes': os.path.getsize(ruta), 'ini': ini,
+                               'fin': fin, 'paso': paso, 'modelo': modelo_nombre, 'pelota_fina': bool(pelota_fina),
+                               'calibracion': firma_calib})
+    faltan = [b for b in plan if not cache.listo(b[0])]
+    n_total = (fin - ini + paso - 1) // paso
+    log(f'Video: {fps:.2f} cuadros/s · analizo {fps_real:.1f} por segundo · {n_total} cuadros en {len(plan)} bloques'
+        + (f' · {len(plan) - len(faltan)} ya hechos' if len(faltan) < len(plan) else ''))
 
-    cuadros = []
     t0 = time.time()
+    if faltan:
+        import torch
+        from rfdetr import RFDETRMedium, RFDETRNano, RFDETRSmall
+        clases = {'nano': RFDETRNano, 'small': RFDETRSmall, 'medium': RFDETRMedium}
+        gpu = torch.cuda.is_available()
+        log('GPU:', torch.cuda.get_device_name(0) if gpu else 'no (se usa el procesador, va a ser lento)')
+        modelo = clases[modelo_nombre]()
+        try:
+            modelo.optimize_for_inference()
+        except Exception:  # noqa: BLE001 — en CPU o versiones viejas no hace falta
+            pass
+        pts_piso = puntos_piso(cal, alto, ancho)
+        zonas = zonas_pelota(cal, alto, ancho) if pelota_fina else []
+        if zonas:
+            log(f'Pelota: además del cuadro entero, {len(zonas)} recortes a tamaño real por cuadro')
 
-    def pelota_de(dets_ball, offset=(0, 0)):
-        if len(dets_ball) == 0:
-            return None
-        k = int(np.argmax(dets_ball.confidence))
-        x1, y1, x2, y2 = dets_ball.xyxy[k]
-        ox, oy = offset
-        return float(dets_ball.confidence[k]), [x1 + ox, y1 + oy, x2 + ox, y2 + oy]
+        def candidatos(dets_ball, offset=(0, 0)):
+            ox, oy = offset
+            return [(float(c), [x1 + ox, y1 + oy, x2 + ox, y2 + oy])
+                    for (x1, y1, x2, y2), c in zip(dets_ball.xyxy, dets_ball.confidence)]
 
-    def correr(lote_imgs):
-        imgs = [im[:, :, ::-1].copy() for _, im in lote_imgs]
-        dets = modelo.predict(imgs if len(imgs) > 1 else imgs[0], threshold=UMBRAL_PELOTA, include_source_image=False)
-        if not isinstance(dets, list):
-            dets = [dets]
-        for (fr, img), rgb, det in zip(lote_imgs, imgs, dets):
-            t = (fr - ini) / fps
-            pers = det[(det.class_id == PERSONA) & (det.confidence >= UMBRAL_PERSONA)]
-            pies = C.a_cancha(H, pers.get_anchors_coordinates(sv.Position.BOTTOM_CENTER))
-            piso = color_piso(img, pts_piso)
-            personas = []
-            for caja, conf, (X, Y) in zip(pers.xyxy, pers.confidence, pies):
-                m = MARGEN_CANCHA
-                if not (-m < X < C.LARGO + m and -m < Y < C.ANCHO + m):
-                    continue
-                c = color_torso(img, caja, piso)
-                personas.append({'caja': [int(v) for v in caja], 'conf': float(conf), 'x': float(X), 'y': float(Y),
-                                 'color': None if c is None else [float(v) for v in c]})
-            # pelota: la mejor entre el cuadro entero y los recortes a tamaño real
-            cands = []
-            p = pelota_de(det[det.class_id == PELOTA])
-            if p:
-                cands.append(p)
-            if zonas:
-                recortes = [rgb[y0:y1, x0:x1] for x0, y0, x1, y1 in zonas]
-                dz = modelo.predict(recortes if len(recortes) > 1 else recortes[0], threshold=UMBRAL_PELOTA,
-                                    include_source_image=False)
-                if not isinstance(dz, list):
-                    dz = [dz]
-                for (x0, y0, _, _), d in zip(zonas, dz):
-                    p = pelota_de(d[d.class_id == PELOTA], (x0, y0))
-                    if p:
-                        cands.append(p)
-            pelota = None
-            for conf, caja in sorted(cands, key=lambda c: -c[0]):
-                cx, cy = (caja[0] + caja[2]) / 2, (caja[1] + caja[3]) / 2
-                P = C.a_cancha(H, [[cx, cy]])[0]
-                if -2 < P[0] < C.LARGO + 2 and -2 < P[1] < C.ANCHO + 2:
-                    pelota = {'x': round(float(P[0]), 2), 'y': round(float(P[1]), 2), 'conf': round(conf, 2),
-                              'caja': [int(v) for v in caja]}
+        def correr(lote_imgs, salida_bloque):
+            imgs = [im[:, :, ::-1].copy() for _, im in lote_imgs]
+            dets = modelo.predict(imgs if len(imgs) > 1 else imgs[0], threshold=UMBRAL_PELOTA, include_source_image=False)
+            if not isinstance(dets, list):
+                dets = [dets]
+            for (fr, img), rgb, det in zip(lote_imgs, imgs, dets):
+                t = (fr - ini) / fps
+                pers = det[(det.class_id == PERSONA) & (det.confidence >= UMBRAL_PERSONA)]
+                pies = cal.a_cancha(pers.get_anchors_coordinates(sv.Position.BOTTOM_CENTER))
+                piso = color_piso(img, pts_piso)
+                personas = []
+                for caja, conf, (X, Y) in zip(pers.xyxy, pers.confidence, pies):
+                    m = MARGEN_CANCHA
+                    if not (np.isfinite(X) and -m < X < C.LARGO + m and -m < Y < C.ANCHO + m):
+                        continue
+                    c = color_torso(img, caja, piso)
+                    personas.append({'caja': [int(v) for v in caja], 'conf': round(float(conf), 3),
+                                     'x': round(float(X), 3), 'y': round(float(Y), 3),
+                                     'color': None if c is None else [round(float(v), 1) for v in c]})
+                # pelota: TODOS los candidatos (del cuadro entero y de los recortes); se elige después
+                cands = candidatos(det[det.class_id == PELOTA])
+                if zonas:
+                    recortes = [rgb[y0:y1, x0:x1] for x0, y0, x1, y1 in zonas]
+                    dz = modelo.predict(recortes if len(recortes) > 1 else recortes[0], threshold=UMBRAL_PELOTA,
+                                        include_source_image=False)
+                    if not isinstance(dz, list):
+                        dz = [dz]
+                    for (x0, y0, _, _), d in zip(zonas, dz):
+                        cands += candidatos(d[d.class_id == PELOTA], (x0, y0))
+                pelotas = []
+                for conf, caja in cands:
+                    P = cal.a_cancha([[(caja[0] + caja[2]) / 2, (caja[1] + caja[3]) / 2]])[0]
+                    if not np.isfinite(P).all() or not PE.tamaño_plausible(cal, caja, P[0], P[1]):
+                        continue
+                    pelotas.append({'x': round(float(P[0]), 2), 'y': round(float(P[1]), 2), 'conf': round(conf, 3),
+                                    'caja': [int(v) for v in caja]})
+                salida_bloque.append({'t': round(t, 3), 'frame': fr, 'personas': personas,
+                                      'pelotas': PE.depurar_candidatos(pelotas)})
+
+        hechos = 0
+        for k, (n, f0, f1) in enumerate(faltan, start=1):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
+            if int(cap.get(cv2.CAP_PROP_POS_FRAMES)) != f0:
+                log(f'  Ojo: el video no permite ir justo al cuadro {f0}; el bloque {n} puede quedar corrido.')
+            salida, pendientes, f = [], [], f0
+            while f < f1:
+                if not cap.grab():
                     break
-            cuadros.append({'t': round(t, 3), 'frame': fr, 'personas': personas, 'pelota': pelota})
-
-    f, pendientes = ini, []
-    while f < fin:
-        if not cap.grab():
-            break
-        if (f - ini) % paso == 0:
-            _, img = cap.retrieve()
-            pendientes.append((f, img))
-            if len(pendientes) >= lote:
-                correr(pendientes)
-                pendientes = []
-                hechos = len(cuadros)
-                if hechos % (lote * 10) == 0 or hechos < lote * 2:
-                    vel = hechos / max(1e-6, time.time() - t0)
-                    resta = (n_total - hechos) / max(vel, 1e-6)
-                    log(f'  {hechos}/{n_total} cuadros · {vel:.1f} cuadros/s · faltan ~{resta / 60:.1f} min')
-        f += 1
-    if pendientes:
-        correr(pendientes)
+                if (f - ini) % paso == 0:
+                    _, img = cap.retrieve()
+                    pendientes.append((f, img))
+                    if len(pendientes) >= lote:
+                        correr(pendientes, salida)
+                        pendientes = []
+                f += 1
+            if pendientes:
+                correr(pendientes, salida)
+            cache.guardar(n, salida)
+            hechos += len(salida)
+            vel = hechos / max(1e-6, time.time() - t0)
+            resta = sum((b[2] - b[1]) // paso for b in faltan[k:]) / max(vel, 1e-6)
+            log(f'  bloque {k}/{len(faltan)} listo · {vel:.1f} cuadros/s · faltan ~{resta / 60:.1f} min')
     cap.release()
+    cuadros = []
+    for n, _, _ in plan:
+        cuadros += cache.leer(n)
     return cuadros, fps_real, time.time() - t0
 
 
 # ── 3. EQUIPOS ──────────────────────────────────────────────────────────────
-def asignar_equipos(cuadros):
+def asignar_equipos(cuadros, grupos=5, misma_camiseta=12.0):
     """Pasada 2: el equipo de CADA detección, cuadro por cuadro, por el color de la camiseta.
-    KMeans de 3 grupos: los 2 más grandes son los equipos; el tercero junta árbitros y arqueros."""
+    En futsal hay hasta cinco colores en cancha: los dos equipos, dos arqueros (cada uno de un
+    color distinto) y los árbitros. Se agrupa en 5 colores; los grupos casi iguales (la misma
+    camiseta con luz y con sombra) se juntan; los dos más grandes son los equipos y el resto
+    va a "otros" (arqueros y árbitros, que se separan después por dónde están)."""
     feats = np.array([p['color'] for c in cuadros for p in c['personas'] if p['color'] is not None], dtype=np.float32)
     if len(feats) < 30:
         for c in cuadros:
@@ -273,13 +293,30 @@ def asignar_equipos(cuadros):
         return
     escala = np.array([0.5, 1, 1], np.float32)  # la luz cambia el brillo más que el tono
     muestra = feats[np.random.default_rng(0).choice(len(feats), min(len(feats), 20000), replace=False)]
-    km = KMeans(n_clusters=3, n_init=10, random_state=0).fit(muestra * escala)
-    tam = np.bincount(km.labels_, minlength=3)
-    orden = np.argsort(tam)[::-1]
-    nombre = {int(orden[0]): 'A', int(orden[1]): 'B', int(orden[2]): 'otros'}
+    k = min(grupos, len(np.unique(muestra, axis=0)))
+    km = KMeans(n_clusters=k, n_init=10, random_state=0).fit(muestra * escala)
+    tam = np.bincount(km.labels_, minlength=k)
+    centros = km.cluster_centers_
+    nombre, equipos_centros = {}, []
+    for g in np.argsort(tam)[::-1]:
+        g = int(g)
+        cerca = [(np.linalg.norm(centros[g] - c), eq) for c, eq in equipos_centros]
+        cerca = [x for x in cerca if x[0] < misma_camiseta]
+        if cerca:
+            nombre[g] = min(cerca)[1]
+        elif len(equipos_centros) < 2 and tam[g] >= 0.1 * len(muestra):
+            eq = 'A' if not equipos_centros else 'B'
+            equipos_centros.append((centros[g], eq))
+            nombre[g] = eq
+        else:
+            nombre[g] = 'otros'
     for c in cuadros:
+        cols = [p for p in c['personas'] if p['color'] is not None]
+        etiquetas = km.predict(np.array([p['color'] for p in cols], np.float32) * escala) if cols else []
+        for p, g in zip(cols, etiquetas):
+            p['equipo'] = nombre[int(g)]
         for p in c['personas']:
-            p['equipo'] = 'otros' if p['color'] is None else nombre[int(km.predict(np.array([p['color']], np.float32) * escala)[0])]
+            p.setdefault('equipo', 'otros')
 
 
 # ── 4. SEGUIMIENTO ──────────────────────────────────────────────────────────
@@ -287,7 +324,9 @@ def seguir(cuadros, fps_real):
     """Pasada 3: un seguimiento por equipo. Así dos jugadores de distinto equipo que se cruzan
     no pueden intercambiar el número."""
     from trackers import ByteTrackTracker
-    trackers = {eq: ByteTrackTracker(lost_track_buffer=int(fps_real * 3), frame_rate=fps_real,
+    # Ojo: lost_track_buffer se expresa en cuadros de un video de 30 fps (la librería lo escala
+    # con frame_rate). Antes se pasaba fps_real * 3 y a 10 fps eso era 1 s en vez de 3 s.
+    trackers = {eq: ByteTrackTracker(lost_track_buffer=int(round(30 * PERDIDO_S)), frame_rate=fps_real,
                                      track_activation_threshold=0.45, high_conf_det_threshold=0.5)
                 for eq in ('A', 'B', 'otros')}
     base = {'A': 1000, 'B': 2000, 'otros': 3000}
@@ -375,102 +414,49 @@ def unir_seguimientos(cuadros, vel_max=7.0, hueco_max=4.0):
 
 
 def sacar_quietos_afuera(cuadros, fps_real):
-    """Gente que está casi siempre fuera de las líneas y casi no se mueve: banco, cuerpo técnico, público."""
-    pos = {}
+    """Gente que no juega: el banco, el cuerpo técnico, el público y los suplentes que entran en calor.
+    Se descarta a quien está casi siempre fuera de las líneas y quieto, o fuera y con camiseta de
+    equipo. A los árbitros de futsal (caminan por afuera de la banda, con otro color) se los deja:
+    después se los reconoce como árbitros."""
+    pos, eqs = {}, {}
     for c in cuadros:
         for j in c['jugadores']:
             pos.setdefault(j['id'], []).append((j['x'], j['y']))
+            eqs.setdefault(j['id'], []).append(j['equipo'])
     fuera = set()
     for k, ps in pos.items():
         ps = np.array(ps)
         afuera = ((ps[:, 0] < 0) | (ps[:, 0] > C.LARGO) | (ps[:, 1] < 0) | (ps[:, 1] > C.ANCHO)).mean()
         rango = float(np.ptp(ps[:, 0]) + np.ptp(ps[:, 1]))
-        if afuera > 0.6 or (rango < 2.0 and len(ps) > fps_real * 10):
+        quieto = rango < 2.0 and len(ps) > fps_real * 10
+        de_equipo = max(set(eqs[k]), key=eqs[k].count) != 'otros'
+        if quieto or (afuera > 0.6 and (rango < 3.0 or de_equipo)):
             fuera.add(k)
     for c in cuadros:
         c['jugadores'] = [j for j in c['jugadores'] if j['id'] not in fuera]
     return len(fuera)
 
 
-def interpolar_pelota(cuadros, hueco_max_s=0.6):
-    """Completa la pelota en huecos cortos (en metros, en línea recta). Marca las interpoladas."""
-    idx = [i for i, c in enumerate(cuadros) if c['pelota']]
-    for a, b in zip(idx, idx[1:]):
-        ta, tb = cuadros[a]['t'], cuadros[b]['t']
-        if b - a < 2 or tb - ta > hueco_max_s:
-            continue
-        pa, pb = cuadros[a]['pelota'], cuadros[b]['pelota']
-        for i in range(a + 1, b):
-            r = (cuadros[i]['t'] - ta) / (tb - ta)
-            cuadros[i]['pelota'] = {'x': round(pa['x'] + r * (pb['x'] - pa['x']), 2),
-                                    'y': round(pa['y'] + r * (pb['y'] - pa['y']), 2),
-                                    'conf': 0, 'caja': None, 'interpolada': True}
-
-
-# ── 5. MÉTRICAS ─────────────────────────────────────────────────────────────
-def suavizar(v, n):
-    if len(v) < n or n < 2:
-        return v
-    k = np.ones(n) / n
-    pad = np.pad(v, (n // 2, n - 1 - n // 2), mode='edge')
-    return np.convolve(pad, k, mode='valid')
-
-
-def metricas(cuadros, equipos, fps_real):
-    series = {}
-    for c in cuadros:
-        for j in c['jugadores']:
-            series.setdefault(j['id'], []).append((c['t'], j['x'], j['y']))
-    n_suave = max(2, int(round(fps_real * 0.6)))
-    filas = []
-    for tid, s in series.items():
-        s = np.array(s)
-        t, x, y = s[:, 0], suavizar(s[:, 1], n_suave), suavizar(s[:, 2], n_suave)
-        dur = t[-1] - t[0] if len(t) > 1 else 0
-        if len(t) < 2:
-            continue
-        dt = np.diff(t)
-        paso = np.hypot(np.diff(x), np.diff(y))
-        vel = np.where(dt > 0, paso / np.maximum(dt, 1e-6), 0)
-        validos = (vel <= VEL_MAX_REAL) & (dt < 1.0)
-        dist = float(paso[validos].sum())
-        v_ok = vel[validos]
-        # sprints: tramos seguidos por encima del umbral durante al menos SPRINT_MIN_S
-        sprints, corriendo, desde = 0, False, 0.0
-        for k in range(len(vel)):
-            rapido = validos[k] and vel[k] >= UMBRAL_SPRINT
-            if rapido and not corriendo:
-                corriendo, desde = True, t[k]
-            elif not rapido and corriendo:
-                corriendo = False
-                if t[k] - desde >= SPRINT_MIN_S:
-                    sprints += 1
-        if corriendo and t[-1] - desde >= SPRINT_MIN_S:
-            sprints += 1
-        filas.append({
-            'id': tid, 'equipo': equipos.get(tid, 'otros'), 'segundos': round(dur, 1),
-            'distancia_m': round(dist, 1), 'm_por_min': round(dist / dur * 60, 1) if dur > 0 else 0,
-            'vel_max_kmh': round(float(np.percentile(v_ok, 98)) * 3.6, 1) if len(v_ok) else 0,
-            'vel_media_kmh': round(float(v_ok.mean()) * 3.6, 1) if len(v_ok) else 0,
-            'sprints': sprints, 'x_media': round(float(x.mean()), 1), 'y_media': round(float(y.mean()), 1),
-        })
-    filas.sort(key=lambda r: (r['equipo'], -r['segundos']))
-    return filas
-
-
-def resumen(cuadros, filas, segundos_proceso, duracion_video, limpieza):
+# ── 5. RESUMEN ──────────────────────────────────────────────────────────────
+def resumen(cuadros, filas, segundos_proceso, duracion_video, limpieza, info_pelota, roles, cal, res_eventos):
     n = len(cuadros)
     por_eq = {'A': [], 'B': [], 'otros': []}
     for c in cuadros:
         cuenta = {'A': 0, 'B': 0, 'otros': 0}
         for j in c['jugadores']:
-            cuenta[j['equipo']] += 1
+            cuenta[j['equipo'] if j.get('rol', 'jugador') == 'jugador' else 'otros'] += 1
         for k in cuenta:
             por_eq[k].append(cuenta[k])
     con_pelota = sum(1 for c in cuadros if c['pelota'] and not c['pelota'].get('interpolada'))
     con_pelota_int = sum(1 for c in cuadros if c['pelota'])
     largos = [r for r in filas if r['segundos'] >= TRACK_MIN_S]
+    cuenta_roles = {}
+    for r in roles.values():
+        cuenta_roles[r['rol']] = cuenta_roles.get(r['rol'], 0) + 1
     return {
+        'cancha_m': [C.LARGO, C.ANCHO],
+        'calibracion_error_m': cal.error_m,
+        'lente_k1': cal.lente.k1,
         'cuadros_analizados': n,
         'segundos_de_video': round(duracion_video, 1),
         'minutos_de_proceso': round(segundos_proceso / 60, 1),
@@ -478,11 +464,14 @@ def resumen(cuadros, filas, segundos_proceso, duracion_video, limpieza):
         'personas_por_cuadro': {k: round(float(np.mean(v)), 1) if v else 0 for k, v in por_eq.items()},
         'pelota_vista_pct': round(100 * con_pelota / max(n, 1), 1),
         'pelota_con_huecos_completados_pct': round(100 * con_pelota_int / max(n, 1), 1),
+        'pelota': info_pelota,
         'seguimientos_antes_de_unir': limpieza['antes'],
         'seguimientos_totales': len(filas),
         'descartados_fuera_de_cancha': limpieza['sacados'],
         'seguimientos_de_3s_o_mas': len(largos),
+        'roles': cuenta_roles,
         'distancia_total_m': {k: round(sum(r['distancia_m'] for r in filas if r['equipo'] == k), 0) for k in ('A', 'B')},
+        **{k: v for k, v in res_eventos.items() if k not in ('toques_por_id',)},
     }
 
 
@@ -499,47 +488,67 @@ def mapa_calor(puntos, ruta, titulo):
     color = cv2.applyColorMap((acum * 255).astype(np.uint8), cv2.COLORMAP_JET)
     lienzo = radar.lienzo()
     mezcla = np.where(acum[..., None] > 0.05, cv2.addWeighted(lienzo, 0.35, color, 0.65, 0), lienzo)
-    for linea in C.lineas_cancha():
+    for linea in C.lineas_cancha() + C.arcos_radar():
         cv2.polylines(mezcla, [radar.px(linea)], False, (235, 235, 235), 2, cv2.LINE_AA)
     cv2.putText(mezcla, titulo, (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
     cv2.imwrite(ruta, mezcla)
 
 
-def video_resultado(ruta_video, cuadros, equipos, fps_real, salida):
-    """Arriba el video con cajas; abajo el radar 2D."""
+def video_resultado(ruta_video, cuadros, fps_real, salida):
+    """Arriba el video con cajas; abajo el radar 2D. Lee el video de corrido (sin saltar cuadro por cuadro)."""
     radar = C.Radar(1280)
     alto = 720 + radar.h
     tmp = salida + '.tmp.mp4'
     vw = cv2.VideoWriter(tmp, cv2.VideoWriter_fourcc(*'mp4v'), fps_real, (1280, alto))
     cap = cv2.VideoCapture(ruta_video)
-    estela = {}
+    cap.set(cv2.CAP_PROP_POS_FRAMES, cuadros[0]['frame'])
+    f = cuadros[0]['frame']
+    estela, estela_pelota = {}, []
     for c in cuadros:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, c['frame'])
+        while f < c['frame']:
+            if not cap.grab():
+                break
+            f += 1
         ok, img = cap.read()
+        f += 1
         if not ok:
             break
         lienzo = radar.lienzo()
         for j in c['jugadores']:
             col = COLORES_EQUIPO[j['equipo']]
+            rol = j.get('rol', 'jugador')
             x1, y1, x2, y2 = j['caja']
             cv2.rectangle(img, (x1, y1), (x2, y2), col, 2)
-            cv2.putText(img, str(j['id']), (x1, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.7, col, 2)
+            etiqueta = {'arquero': f"{j['id']} ARQ", 'arbitro': 'ARB'}.get(rol, str(j['id']))
+            cv2.putText(img, etiqueta, (x1, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.7, col, 2)
             e = estela.setdefault(j['id'], [])
             e.append((j['x'], j['y']))
             del e[:-int(fps_real * 2)]
-            if len(e) > 1:
+            if len(e) > 1 and rol != 'arbitro':
                 cv2.polylines(lienzo, [radar.px(e)], False, col, 1, cv2.LINE_AA)
-            p = radar.px([(j['x'], j['y'])])[0]
-            cv2.circle(lienzo, tuple(p), 11, col, -1, cv2.LINE_AA)
+            p = tuple(int(v) for v in radar.px([(j['x'], j['y'])])[0])
+            if rol == 'arbitro':
+                cv2.circle(lienzo, p, 7, (40, 40, 40), -1, cv2.LINE_AA)
+                continue
+            cv2.circle(lienzo, p, 11, col, -1, cv2.LINE_AA)
+            if rol == 'arquero':
+                cv2.circle(lienzo, p, 14, (255, 255, 255), 2, cv2.LINE_AA)
             cv2.putText(lienzo, str(j['id']), (p[0] - 8, p[1] + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 1)
         if c['pelota']:
-            p = radar.px([(c['pelota']['x'], c['pelota']['y'])])[0]
-            if c['pelota'].get('caja'):
-                x1, y1, x2, y2 = c['pelota']['caja']
+            pe = c['pelota']
+            estela_pelota.append((pe['x'], pe['y']))
+            p = tuple(int(v) for v in radar.px([(pe['x'], pe['y'])])[0])
+            if pe.get('caja'):
+                x1, y1, x2, y2 = pe['caja']
                 cv2.rectangle(img, (x1 - 6, y1 - 6), (x2 + 6, y2 + 6), (0, 255, 255), 2)
-                cv2.circle(lienzo, tuple(p), 6, (255, 255, 255), -1, cv2.LINE_AA)
+                cv2.circle(lienzo, p, 6, (255, 255, 255), -1, cv2.LINE_AA)
             else:  # interpolada: hueca
-                cv2.circle(lienzo, tuple(p), 6, (255, 255, 255), 1, cv2.LINE_AA)
+                cv2.circle(lienzo, p, 6, (255, 255, 255), 1, cv2.LINE_AA)
+        else:
+            estela_pelota.clear()  # nunca unir la estela a través de un hueco
+        del estela_pelota[:-int(fps_real)]
+        if len(estela_pelota) > 1:
+            cv2.polylines(lienzo, [radar.px(estela_pelota)], False, (0, 255, 255), 1, cv2.LINE_AA)
         arriba = cv2.resize(img, (1280, 720))
         cv2.putText(arriba, f"{c['t']:.1f}s", (12, 34), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
         vw.write(np.vstack([arriba, lienzo]))
@@ -554,51 +563,132 @@ def video_resultado(ruta_video, cuadros, equipos, fps_real, salida):
         os.replace(tmp, salida)
 
 
-def informe_html(carpeta, res, filas, args):
+def guardar_csv(ruta, filas):
+    cols = []
+    for r in filas:
+        cols += [k for k in r if k not in cols]
+    with open(ruta, 'w', encoding='utf-8') as fh:
+        fh.write(','.join(cols) + '\n')
+        for r in filas:
+            fh.write(','.join('' if r.get(c) is None else str(r.get(c)) for c in cols) + '\n')
+
+
+def informe_html(carpeta, res, filas, eventos, args):
+    from html import escape
+
     def tabla(eq):
         rs = [r for r in filas if r['equipo'] == eq and r['segundos'] >= TRACK_MIN_S]
         if not rs:
             return '<p>Sin seguimientos largos.</p>'
-        cab = ''.join(f'<th>{h}</th>' for h in ['ID', 'Seg. visto', 'Distancia (m)', 'm/min', 'Vel. máx (km/h)', 'Vel. media (km/h)', 'Sprints'])
+        cab = ''.join(f'<th>{h}</th>' for h in ['ID', 'Rol', 'Seg. visto', 'Distancia (m)', 'm/min', 'Vel. máx (km/h)',
+                                                'Alta int. (m)', 'Sprint (m)', 'Esfuerzos >18', 'Sprints >25', 'Toques'])
         cuerpo = ''.join(
-            f"<tr><td>{r['id']}</td><td>{r['segundos']}</td><td>{r['distancia_m']}</td><td>{r['m_por_min']}</td>"
-            f"<td>{r['vel_max_kmh']}</td><td>{r['vel_media_kmh']}</td><td>{r['sprints']}</td></tr>" for r in rs)
+            f"<tr><td>{r['id']}</td><td>{escape(r['rol'])}</td><td>{r['segundos']}</td><td>{r['distancia_m']}</td>"
+            f"<td>{r['m_por_min']}</td><td>{r['vel_max_kmh']}</td><td>{r['m_alta']}</td><td>{r['m_sprint']}</td>"
+            f"<td>{r['esfuerzos_alta']}</td><td>{r['sprints']}</td><td>{r.get('toques', 0)}</td></tr>" for r in rs)
         return f'<table><tr>{cab}</tr>{cuerpo}</table>'
+
+    def lista_eventos():
+        if not eventos:
+            return '<p>Sin eventos.</p>'
+        filas_ev = []
+        for e in eventos:
+            if e['tipo'] == 'remate':
+                d = f"#{e['id']} remata a {e['vel_kmh']} km/h desde {e['distancia_m']} m" + (' (al arco)' if e['al_arco'] else '')
+            elif e['tipo'] == 'pase':
+                d = f"#{e['de']} → #{e['a']} ({e['largo_m']} m)"
+            else:
+                d = f"#{e['a']} le roba a #{e['de']}"
+            filas_ev.append(f"<tr><td>{e['t']:.1f}</td><td>{e['tipo']}</td><td>{e['equipo']}</td><td>{escape(d)}</td>"
+                            f"<td>{e['confianza']}</td></tr>")
+        return ('<table><tr><th>Seg.</th><th>Tipo</th><th>Equipo</th><th>Qué</th><th>Confianza</th></tr>'
+                + ''.join(filas_ev) + '</table>')
+
     ppc = res['personas_por_cuadro']
-    html = f"""<!doctype html><html lang="es"><meta charset="utf-8"><title>Analizador · {os.path.basename(carpeta)}</title>
+    pos = res.get('posesion') or {}
+    pa, pb = pos.get('A_pct'), pos.get('B_pct')
+    err = res['calibracion_error_m']
+    err_txt = 'sin medir (marcá 5 puntos o más)' if err is None else f'{err:.2f} m'
+    roles = res.get('roles', {})
+    pel = res['pelota']
+    html = f"""<!doctype html><html lang="es"><meta charset="utf-8"><title>Analizador · {escape(os.path.basename(carpeta))}</title>
 <style>body{{background:#0b0b0b;color:#eee;font-family:system-ui,sans-serif;max-width:1300px;margin:auto;padding:24px}}
 h1{{color:#00ff88}} h2{{margin-top:32px}} .kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}}
 .k{{background:#151515;border:1px solid #2a2a2a;border-radius:10px;padding:14px}} .k b{{font:700 1.6rem 'JetBrains Mono',monospace;color:#00ff88;display:block}}
 table{{border-collapse:collapse;width:100%;font-size:.9rem}} td,th{{border-bottom:1px solid #2a2a2a;padding:6px;text-align:right}} th{{color:#999}}
 td:first-child,th:first-child{{text-align:left}} img,video{{max-width:100%;border-radius:10px;border:1px solid #2a2a2a}}
-.grid{{display:grid;grid-template-columns:1fr 1fr;gap:12px}} .nota{{color:#aaa;font-size:.9rem}}</style>
-<h1>Prueba de análisis por IA</h1>
-<p class="nota">Video: {args.video} · desde el segundo {args.desde} · {res['segundos_de_video']} s analizados · modelo RF-DETR {args.modelo} · {args.fps} cuadros/s</p>
+.grid{{display:grid;grid-template-columns:1fr 1fr;gap:12px}} .nota{{color:#aaa;font-size:.9rem}}
+.aviso{{background:#2a2200;border:1px solid #665500;border-radius:10px;padding:10px 14px;color:#ffd866}}</style>
+<h1>Análisis de futsal por IA</h1>
+<p class="nota">Video: {escape(str(args.video))} · desde el segundo {args.desde} · {res['segundos_de_video']} s analizados ·
+modelo RF-DETR {args.modelo} · {args.fps} cuadros/s · cancha {C.LARGO:g} × {C.ANCHO:g} m · error de calibración {err_txt}
+{' · lente gran angular corregido' if res['lente_k1'] else ''}</p>
+<h2>Calidad de la detección</h2>
 <div class="kpis">
-<div class="k"><b>{ppc['A']} / {ppc['B']}</b>Jugadores detectados por cuadro (equipo A / B). Lo ideal: 5 / 5</div>
-<div class="k"><b>{ppc['otros']}</b>Otros por cuadro (árbitros, arqueros de otro color)</div>
-<div class="k"><b>{res['pelota_vista_pct']}%</b>Cuadros con la pelota detectada ({res['pelota_con_huecos_completados_pct']}% completando huecos cortos)</div>
+<div class="k"><b>{ppc['A']} / {ppc['B']}</b>Jugadores de campo por cuadro (A / B). Lo ideal: 4 / 4</div>
+<div class="k"><b>{roles.get('arquero', 0)} · {roles.get('arbitro', 0)}</b>Seguimientos de arquero · de árbitro</div>
+<div class="k"><b>{res['pelota_vista_pct']}%</b>Cuadros con la pelota ({res['pelota_con_huecos_completados_pct']}% completando huecos de hasta 0,6 s)</div>
+<div class="k"><b>{pel['descartados_quietos']}</b>Candidatos a pelota descartados por quietos (marcas del piso, pelotas de repuesto) de {pel['candidatos']}</div>
 <div class="k"><b>{res['seguimientos_totales']}</b>Seguimientos después de unir tramos (antes: {res['seguimientos_antes_de_unir']}; {res['seguimientos_de_3s_o_mas']} de 3 s o más). Lo ideal: ~14</div>
-<div class="k"><b>{res['descartados_fuera_de_cancha']}</b>Descartados por estar fuera de las líneas y quietos (banco, público)</div>
 <div class="k"><b>{res['minutos_de_proceso']} min</b>Tiempo de proceso ({res['velocidad_proceso']})</div>
+</div>
+<h2>El juego (estimaciones)</h2>
+<p class="aviso">Posesión, pases, recuperaciones y remates salen de "qué jugador está pegado a la pelota". Son estimaciones para
+revisar, no datos confirmados. Los goles salen de la toma en vivo.</p>
+<div class="kpis">
+<div class="k"><b>{'—' if pa is None else f'{pa:.0f}% / {pb:.0f}%'}</b>Posesión A / B (sobre el {pos.get('cobertura_pct', 0)}% del tiempo que se pudo asignar)</div>
+<div class="k"><b>{res['pases']['A']} / {res['pases']['B']}</b>Pases A / B</div>
+<div class="k"><b>{res['recuperaciones']['A']} / {res['recuperaciones']['B']}</b>Recuperaciones A / B</div>
+<div class="k"><b>{res['remates_candidatos']['A']} / {res['remates_candidatos']['B']}</b>Candidatos a remate A / B</div>
+<div class="k"><b>{res['toques_en_area_rival']['A']} / {res['toques_en_area_rival']['B']}</b>Toques en el área rival A / B</div>
 </div>
 <h2>Video con el radar</h2><video src="resultado.mp4" controls muted></video>
 <h2>Mapas de calor</h2><div class="grid"><img src="calor_A.png"><img src="calor_B.png"><img src="calor_pelota.png"></div>
 <h2>Equipo A (verde)</h2>{tabla('A')}<h2>Equipo B (rojo)</h2>{tabla('B')}<h2>Otros (gris)</h2>{tabla('otros')}
-<p class="nota">Cada ID es un seguimiento, no un jugador: cuando dos se cruzan o alguien queda tapado, el seguimiento se corta y
+<p class="nota">Zonas de intensidad de futsal: alta = 18-25 km/h, sprint = más de 25 km/h. Un esfuerzo o sprint cuenta si dura 1 s o más.
+Cada ID es un seguimiento, no un jugador: cuando dos se cruzan o alguien queda tapado, el seguimiento se corta y
 sigue con otro número. En la versión final esos tramos se unen con los cambios de la toma en vivo y una revisión corta.</p>
+<h2>Eventos</h2>{lista_eventos()}
 </html>"""
     open(os.path.join(carpeta, 'informe.html'), 'w', encoding='utf-8').write(html)
 
 
+def procesar(cuadros, fps_real):
+    """Todo lo que viene después de detectar: equipos, seguimiento, roles, pelota, eventos y métricas."""
+    log('Separando equipos, siguiendo jugadores y uniendo tramos …')
+    asignar_equipos(cuadros)
+    seguir(cuadros, fps_real)
+    sacados = sacar_quietos_afuera(cuadros, fps_real)
+    antes, _ = unir_seguimientos(cuadros)
+    # el equipo de cada seguimiento final: el que más veces tuvo
+    votos = {}
+    for c in cuadros:
+        for j in c['jugadores']:
+            votos.setdefault(j['id'], []).append(j['equipo'])
+    equipos = {k: max(set(v), key=v.count) for k, v in votos.items()}
+    for c in cuadros:
+        for j in c['jugadores']:
+            j['equipo'] = equipos[j['id']]
+    log('Arqueros, árbitros y pelota …')
+    roles = RO.asignar_roles(cuadros, equipos, C.LARGO, C.ANCHO)
+    info_pelota = PE.recorrido(cuadros, C.LARGO, C.ANCHO)
+    eventos, res_ev = EV.analizar(cuadros, C.LARGO, C.ANCHO)
+    filas = M.metricas(cuadros, roles, fps_real)
+    for r in filas:
+        r['toques'] = res_ev.get('toques_por_id', {}).get(r['id'], 0)
+    return roles, info_pelota, eventos, res_ev, filas, antes, sacados
+
+
 # ── PRINCIPAL ───────────────────────────────────────────────────────────────
 def main():
-    ap = argparse.ArgumentParser(description='VirtualClub · prueba de análisis de video')
+    ap = argparse.ArgumentParser(description='VirtualClub · análisis de video de futsal')
     ap.add_argument('--video', required=True, help='Link de YouTube/Vimeo/Drive o archivo .mp4')
     ap.add_argument('--desde', type=float, default=0, help='Segundo del video donde empezar')
     ap.add_argument('--duracion', type=float, default=300, help='Segundos a analizar (0 = todo)')
     ap.add_argument('--salida', default='resultados/prueba', help='Carpeta de resultados')
     ap.add_argument('--calib', help='calibracion.json ya hecho (para no marcar de nuevo)')
+    ap.add_argument('--largo', type=float, help='Largo de la cancha en metros (por defecto 40, o el de la calibración)')
+    ap.add_argument('--ancho', type=float, help='Ancho de la cancha en metros (por defecto 20, o el de la calibración)')
     ap.add_argument('--fps', type=float, default=10, help='Cuadros por segundo a analizar (10 alcanza; 25 para la pelota)')
     ap.add_argument('--modelo', choices=['nano', 'small', 'medium'], default='medium')
     ap.add_argument('--lote', type=int, default=0, help='Cuadros por tanda (0 = automático)')
@@ -612,63 +702,60 @@ def main():
     duracion = args.duracion
 
     ruta_calib = os.path.join(args.salida, 'calibracion.json')
-    if args.calib:
-        calib = json.load(open(args.calib))
-        shutil.copy(args.calib, ruta_calib) if os.path.abspath(args.calib) != os.path.abspath(ruta_calib) else None
-    elif os.path.exists(ruta_calib):
-        log('Uso la calibración guardada:', ruta_calib, '(borrala para marcar de nuevo)')
-        calib = json.load(open(ruta_calib))
+    origen = args.calib or (ruta_calib if os.path.exists(ruta_calib) else None)
+    if origen:
+        calib = C.cargar_calib(origen)  # trae las medidas con las que se calibró
+        if args.largo or args.ancho:
+            if calib.get('largo') and (args.largo or C.LARGO, args.ancho or C.ANCHO) != (calib['largo'], calib['ancho']):
+                sys.exit('Esa calibración se hizo con otras medidas de cancha: borrala y volvé a calibrar.')
+            C.configurar(args.largo or C.LARGO, args.ancho or C.ANCHO)
+        if os.path.abspath(origen) != os.path.abspath(ruta_calib):
+            shutil.copy(origen, ruta_calib)
+        else:
+            log('Uso la calibración guardada:', ruta_calib, '(borrala para marcar de nuevo)')
     else:
-        log('Calibración: marcá los puntos de la cancha en la ventana que se abre.')
+        C.configurar(args.largo or 40, args.ancho or 20)
+        log(f'Calibración (cancha de {C.LARGO:g} × {C.ANCHO:g} m): marcá los puntos de la cancha en la ventana que se abre.')
         calib = C.calibrar_interactivo(leer_cuadro(ruta, desde + 1), ruta_calib)
-    H = C.homografia(calib)
-    cv2.imwrite(os.path.join(args.salida, 'calibracion.jpg'), C.dibujar_sobre_video(leer_cuadro(ruta, desde + 1), H))
+    cal = C.Calibracion(calib)
+    if cal.error_m is not None:
+        log(f'Error de la calibración: {cal.error_m:.2f} m' + (' (alto: conviene rehacerla)' if cal.error_m > 0.5 else ''))
+    cv2.imwrite(os.path.join(args.salida, 'calibracion.jpg'), C.dibujar_sobre_video(leer_cuadro(ruta, desde + 1), cal))
+    firma_calib = [calib['img'], calib['cancha'], calib.get('k1', 0), C.LARGO, C.ANCHO]
 
     import torch
     lote = args.lote or (8 if torch.cuda.is_available() else 1)
     fina = args.pelota_fina == 'si' or (args.pelota_fina == 'auto' and torch.cuda.is_available())
-    cuadros, fps_real, seg = detectar(ruta, desde, duracion, H, args.fps, lote, args.modelo, fina)
+    cuadros, fps_real, seg = detectar(ruta, desde, duracion, cal, args.fps, lote, args.modelo, fina, args.salida, firma_calib)
     if not cuadros:
         sys.exit('No se analizó ningún cuadro.')
-    log('Separando equipos, siguiendo jugadores y uniendo tramos …')
-    asignar_equipos(cuadros)
-    seguir(cuadros, fps_real)
-    sacados = sacar_quietos_afuera(cuadros, fps_real)
-    antes, _ = unir_seguimientos(cuadros)
-    interpolar_pelota(cuadros)
-    # el equipo de cada seguimiento final: el que más veces tuvo
-    votos = {}
-    for c in cuadros:
-        for j in c['jugadores']:
-            votos.setdefault(j['id'], []).append(j['equipo'])
-    equipos = {k: max(set(v), key=v.count) for k, v in votos.items()}
-    for c in cuadros:
-        for j in c['jugadores']:
-            j['equipo'] = equipos[j['id']]
-    filas = metricas(cuadros, equipos, fps_real)
-    res = resumen(cuadros, filas, seg, cuadros[-1]['t'] - cuadros[0]['t'], {'antes': antes, 'sacados': sacados})
-    log(json.dumps(res, ensure_ascii=False, indent=1))
+    roles, info_pelota, eventos, res_ev, filas, antes, sacados = procesar(cuadros, fps_real)
+    res = resumen(cuadros, filas, seg, cuadros[-1]['t'] - cuadros[0]['t'], {'antes': antes, 'sacados': sacados},
+                  info_pelota, roles, cal, res_ev)
+    log(json.dumps({k: v for k, v in res.items() if k != 'lados'}, ensure_ascii=False, indent=1))
 
     log('Armando el video y los mapas …')
     for eq in ('A', 'B'):
-        pts = [(j['x'], j['y']) for c in cuadros for j in c['jugadores'] if equipos.get(j['id']) == eq]
-        C_titulo = 'Equipo A (verde)' if eq == 'A' else 'Equipo B (rojo)'
-        mapa_calor(np.array(pts), os.path.join(args.salida, f'calor_{eq}.png'), C_titulo)
+        pts = [(j['x'], j['y']) for c in cuadros for j in c['jugadores'] if j['equipo'] == eq]
+        mapa_calor(np.array(pts), os.path.join(args.salida, f'calor_{eq}.png'),
+                   'Equipo A (verde)' if eq == 'A' else 'Equipo B (rojo)')
     mapa_calor(np.array([(c['pelota']['x'], c['pelota']['y']) for c in cuadros
                          if c['pelota'] and not c['pelota'].get('interpolada')]),
                os.path.join(args.salida, 'calor_pelota.png'), 'Pelota')
-    video_resultado(ruta, cuadros, equipos, fps_real, os.path.join(args.salida, 'resultado.mp4'))
+    video_resultado(ruta, cuadros, fps_real, os.path.join(args.salida, 'resultado.mp4'))
 
-    with open(os.path.join(args.salida, 'jugadores.csv'), 'w', encoding='utf-8') as fh:
-        cols = list(filas[0].keys()) if filas else []
-        fh.write(','.join(cols) + '\n')
-        for r in filas:
-            fh.write(','.join(str(r[c]) for c in cols) + '\n')
+    guardar_csv(os.path.join(args.salida, 'jugadores.csv'), filas)
+    guardar_csv(os.path.join(args.salida, 'eventos.csv'), eventos)
     for c in cuadros:
         c.pop('personas', None)
-    json.dump({'resumen': res, 'equipos': {str(k): v for k, v in equipos.items()}, 'cuadros': cuadros},
-              open(os.path.join(args.salida, 'datos.json'), 'w'))
-    informe_html(args.salida, res, filas, args)
+        c.pop('pelotas', None)
+    with open(os.path.join(args.salida, 'eventos.json'), 'w', encoding='utf-8') as fh:
+        json.dump(eventos, fh, ensure_ascii=False, indent=1)
+    with open(os.path.join(args.salida, 'datos.json'), 'w', encoding='utf-8') as fh:
+        json.dump({'resumen': res, 'roles': {str(k): v for k, v in roles.items()},
+                   'equipos': {str(k): v['equipo'] for k, v in roles.items()},
+                   'calibracion': calib, 'eventos': eventos, 'cuadros': cuadros}, fh)
+    informe_html(args.salida, res, filas, eventos, args)
     ruta_inf = os.path.abspath(os.path.join(args.salida, 'informe.html'))
     log('Listo:', ruta_inf)
     if not args.no_abrir:

@@ -1,0 +1,109 @@
+"""Quién es quién en futsal: jugadores de campo, arqueros y árbitros.
+
+Los arqueros visten de otro color, así que el agrupamiento por camiseta los manda al
+grupo "otros", junto con los árbitros. En futsal se distinguen por dónde están:
+- los árbitros caminan por las bandas (casi siempre sobre la línea o afuera);
+- el arquero pasa casi todo el tiempo cerca de su arco.
+El arquero es del equipo que defiende ese arco en ese momento (los equipos cambian de
+lado en el entretiempo), y eso se deduce de dónde están sus jugadores de campo.
+
+Nada de esto vale para el arquero-jugador (5 contra 4) con camiseta de arquero en
+campo contrario: queda como "otros" y se resuelve en la revisión.
+"""
+import numpy as np
+
+BANDA_ARBITRO_M = 1.5    # a esta distancia de la banda (o afuera) se mueven los árbitros
+ZONA_ARQUERO_M = 9.0     # el arquero suele estar a menos de esto de su línea de fondo
+VENTANA_LADO_S = 60.0
+
+
+def lado_de_cada_equipo(cuadros, desde, hasta, largo):
+    """¿Qué equipo defiende el arco IZQUIERDO entre desde y hasta? 'A', 'B' o None.
+    Se mira el promedio de X de los jugadores de campo: en promedio cada equipo está
+    más cerca de su propio arco."""
+    xs = {'A': [], 'B': []}
+    for c in cuadros:
+        if desde <= c['t'] <= hasta:
+            for j in c['jugadores']:
+                if j['equipo'] in xs and j.get('rol', 'jugador') == 'jugador':
+                    xs[j['equipo']].append(j['x'])
+    if len(xs['A']) < 20 or len(xs['B']) < 20:
+        return None
+    a, b = float(np.mean(xs['A'])), float(np.mean(xs['B']))
+    if abs(a - b) < 0.05 * largo:
+        return None
+    return 'A' if a < b else 'B'
+
+
+def asignar_roles(cuadros, equipos, largo, ancho):
+    """Pone 'rol' a cada jugador de cada cuadro y corrige 'equipo' de los arqueros.
+    Devuelve {id: {'rol':..., 'equipo':...}}."""
+    pos = {}
+    for c in cuadros:
+        for j in c['jugadores']:
+            pos.setdefault(j['id'], []).append((c['t'], j['x'], j['y']))
+    out = {}
+    for k, s in pos.items():
+        eq = equipos.get(k, 'otros')
+        if eq != 'otros':
+            out[k] = {'rol': 'jugador', 'equipo': eq}
+            continue
+        s = np.array(s)
+        x, y = np.median(s[:, 1]), np.median(s[:, 2])
+        cerca_banda = (np.minimum(s[:, 2], ancho - s[:, 2]) < BANDA_ARBITRO_M).mean()
+        cerca_fondo = min(x, largo - x)
+        if cerca_banda > 0.5 or min(y, ancho - y) < BANDA_ARBITRO_M:
+            out[k] = {'rol': 'arbitro', 'equipo': 'otros'}
+        elif cerca_fondo < ZONA_ARQUERO_M:
+            out[k] = {'rol': 'arquero', 'equipo': 'otros', 'arco': 'izquierdo' if x < largo / 2 else 'derecho',
+                      'desde': float(s[0, 0]), 'hasta': float(s[-1, 0])}
+        else:
+            out[k] = {'rol': 'otro', 'equipo': 'otros'}
+    # los arqueros: de qué equipo son
+    for c in cuadros:
+        for j in c['jugadores']:
+            j['rol'] = out[j['id']]['rol']
+    for k, r in out.items():
+        if r['rol'] != 'arquero':
+            continue
+        medio = (r['desde'] + r['hasta']) / 2
+        izq = lado_de_cada_equipo(cuadros, min(r['desde'], medio - VENTANA_LADO_S / 2),
+                                  max(r['hasta'], medio + VENTANA_LADO_S / 2), largo)
+        if izq is None:
+            continue
+        otro = 'B' if izq == 'A' else 'A'
+        r['equipo'] = izq if r['arco'] == 'izquierdo' else otro
+    for c in cuadros:
+        for j in c['jugadores']:
+            j['equipo'] = out[j['id']]['equipo']
+    return out
+
+
+def lados_por_ventana(cuadros, largo, ventana=VENTANA_LADO_S):
+    """Para cada ventana de tiempo, qué equipo defiende el arco izquierdo (cambia en el entretiempo)."""
+    if not cuadros:
+        return []
+    t0, t1 = cuadros[0]['t'], cuadros[-1]['t']
+    out = []
+    t = t0
+    while t <= t1:
+        out.append((t, t + ventana, lado_de_cada_equipo(cuadros, t, t + ventana, largo)))
+        t += ventana
+    # ventanas sin dato: heredan la vecina más cercana
+    for i, (a, b, l) in enumerate(out):
+        if l is None:
+            for d in range(1, len(out)):
+                for k in (i - d, i + d):
+                    if 0 <= k < len(out) and out[k][2] is not None:
+                        out[i] = (a, b, out[k][2])
+                        break
+                if out[i][2] is not None:
+                    break
+    return out
+
+
+def defiende_izquierdo(lados, t):
+    for a, b, l in lados:
+        if a <= t < b:
+            return l
+    return lados[-1][2] if lados else None
