@@ -22,6 +22,10 @@ import os
 import sys
 
 FORMATO, VERSION = 'virtualclub-partido', 1
+# Sube cada vez que el analizador arma mejor el partido (aunque el formato no cambie): el
+# Analizador ofrece «Actualizar» a los partidos hechos con una versión anterior.
+# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia
+ANALISIS = 3
 COLORES = {'A': '#338ced', 'B': '#e76624'}  # azul / naranja: se distinguen también con daltonismo
 
 
@@ -77,6 +81,7 @@ def partido(meta, cuadros, roles, filas, eventos, resumen, controles, tam_video=
         'meta': {
             'generado': datetime.datetime.now().isoformat(timespec='seconds'),
             'firma_seguimientos': firma,
+            'analisis': ANALISIS,
             'equipos': {e: {'nombre': f'Equipo {e}', 'color': COLORES[e]} for e in ('A', 'B')},
             'tam_video': list(tam_video) if tam_video else None,
             **meta,

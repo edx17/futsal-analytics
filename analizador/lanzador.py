@@ -23,6 +23,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import exportar as EX
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RESULTADOS = os.path.join(AQUI, 'resultados')
 VISOR_URL = 'https://virtual-club.ar/video-analytics'
@@ -126,7 +128,7 @@ def _resumen_partido(pj):
             cs = d.get('cuadros') or []
             r['duracion_s'] = round(cs[-1][0] - cs[0][0]) if len(cs) > 1 else None
             r['fotos'] = any(m.get('foto') for lista in (d.get('muestras') or {}).values() for m in lista)
-            r['actual'] = r['fotos'] and bool(d.get('meta', {}).get('firma_seguimientos'))
+            r['actual'] = r['fotos'] and (d.get('meta', {}).get('analisis') or 0) >= EX.ANALISIS
         except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             pass
         _resumenes[clave] = r
@@ -157,7 +159,7 @@ def partidos():
 
 
 # ── seguir el avance leyendo lo que escribe el analizador ───────────────────
-ETAPAS = ['video', 'calibracion', 'deteccion', 'calculos', 'armado', 'listo']
+ETAPAS = ['video', 'calibracion', 'deteccion', 'apariencia', 'calculos', 'armado', 'listo']
 
 
 def nuevo_avance():

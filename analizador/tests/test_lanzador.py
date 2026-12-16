@@ -1,4 +1,5 @@
 """El lanzador (la pantalla del Analizador): seguir el avance, armar el comando y correr tareas."""
+import json
 import os
 import sys
 import time
@@ -133,3 +134,12 @@ def test_porcentajes_con_retorno_de_carro(tmp_path):
     L.analizar(L.Estado(None), t, cmd, str(tmp_path / 'q'), recalibrar=False)
     assert any('90.0%' in x for x in t.lineas)
     assert t.estado == 'ok'
+
+
+def test_ofrece_actualizar_a_partidos_de_una_version_anterior(tmp_path):
+    def resumen(nombre, meta):
+        pj = tmp_path / nombre
+        pj.write_text(json.dumps({'meta': meta, 'cuadros': [], 'muestras': {'1': [{'foto': 'x'}]}}))
+        return L._resumen_partido(str(pj))
+    assert not resumen('a.json', {'firma_seguimientos': 'abc'})['actual']  # sin apariencia
+    assert resumen('b.json', {'firma_seguimientos': 'abc', 'analisis': L.EX.ANALISIS})['actual']
