@@ -150,3 +150,21 @@ describe('mismo nombre, mismo jugador', () => {
     expect(crearModelo(datos, rev).personas.find((x) => x.nombre === 'Mack').conflicto).toBe(true)
   })
 })
+
+describe('sugerencias por parecido de apariencia', () => {
+  it('el más parecido sube y se marca', () => {
+    const base = crearModelo(datos)
+    // una persona cuya tercera sugerencia queda a menos de 20 s de la primera
+    const p = base.personas.find((x) => {
+      const c = candidatosUnion(base, x)
+      return c.length >= 3 && c[2].puntaje - c[0].puntaje < 20
+    })
+    const tercero = candidatosUnion(base, p)[2].persona
+    const parecidos = { [p.ids[0]]: [[Number(tercero.ids[0]), 0.95]] }
+    const m = crearModelo({ ...datos, parecidos, umbral_parecido: 0.8 })
+    const con = candidatosUnion(m, m.personas.find((x) => x.raiz === p.raiz))
+    expect(con[0].persona.raiz).toBe(tercero.raiz)
+    expect(con[0].nivel).toBe('muy')
+    expect(con[1].nivel).toBeNull() // sin dato de parecido no se marca
+  })
+})

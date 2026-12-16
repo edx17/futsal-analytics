@@ -88,5 +88,9 @@ Lo escribe `analizador/exportar.py` (`formato: "virtualclub-partido"`, `version:
 - `eventos[].clip` (sólo remates y jugadas de confianza baja): `{t: [...], clave, cuadros: [JPEG 400×225]}`,
   unos 7 cuadros alrededor del momento con los jugadores de la jugada marcados; `clave` es el
   índice del cuadro más cercano a `t`. El Visor los pasa en loop o los congela en la clave.
+- `parecidos` (opcional, si el analizador reconoció la apariencia): `{id: [[otro_id, coseno], …]}`,
+  los 5 seguimientos del mismo equipo, nunca a la vez en cancha, que más se parecen. Con
+  `umbral_parecido` (el coseno desde el que dos tramos son la misma persona en ese partido) el
+  Visor ordena las sugerencias de unión y las marca «Muy parecido» / «Parecido» / «Poco parecido».
 - Si un mismo partido se vuelve a exportar (cambia `meta.generado`), el Visor trae la revisión
   guardada más reciente con el mismo `meta.titulo`.

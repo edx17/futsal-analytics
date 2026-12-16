@@ -9,7 +9,8 @@ analizador). Si cambia algo que el Visor necesita, se sube VERSION y el Visor av
   eventos     pases, recuperaciones y candidatos a remate (cada uno con un id estable)
   controles   [id, equipo, desde, hasta, x0, y0, x1, y1]: quién tuvo la pelota y cuándo
   cuadros     [t, [[id, x, y], ...], pelota]  con pelota = [x, y, interpolada(0/1)] o null
-  muestras    {id: [{t, caja}]}: momentos donde se ve bien a cada uno (para los recortes)
+  muestras    {id: [{t, caja, foto}]}: momentos donde se ve bien a cada uno (fotos de la Revisión)
+  parecidos   {id: [[otro, coseno]]}: tramos más parecidos de apariencia (si se usó el modelo)
 
 Uso suelto, para convertir resultados de una corrida anterior:
   python exportar.py resultados/25demayo
@@ -56,7 +57,7 @@ def muestras_por_id(cuadros, borde_s=2.0):
     return out
 
 
-def partido(meta, cuadros, roles, filas, eventos, resumen, controles, tam_video=None):
+def partido(meta, cuadros, roles, filas, eventos, resumen, controles, tam_video=None, parecidos=None):
     eventos = [{**e, 'id_evento': _id_evento(e)} for e in eventos]
     comp = []
     for c in cuadros:
@@ -88,6 +89,8 @@ def partido(meta, cuadros, roles, filas, eventos, resumen, controles, tam_video=
                        round(k['x0'], 2), round(k['y0'], 2), round(k['x1'], 2), round(k['y1'], 2)] for k in controles],
         'cuadros': comp,
         'muestras': muestras_por_id(cuadros),
+        # parecido de apariencia entre tramos (si se usó el modelo): ordena las sugerencias de unión
+        **({'parecidos': parecidos, 'umbral_parecido': (resumen.get('apariencia') or {}).get('umbral')} if parecidos else {}),
     }
 
 

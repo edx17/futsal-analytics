@@ -302,3 +302,6 @@ main:has(> .visor-futsal) { padding: 0 !important; }
 .visor-futsal .clip-puntos button[aria-pressed='true'] { background: var(--text); border-color: var(--text); }
 .visor-futsal .clip-puntos button.clave[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
 @media (pointer: coarse) { .visor-futsal .clip-puntos button { width: 18px; height: 18px; } }
+.visor-futsal .chip.parecido { margin-left: 6px; font-size: 0.68rem; padding: 1px 7px; }
+.visor-futsal .chip.parecido.muy { border-color: rgba(0, 255, 136, 0.5); color: var(--accent); }
+.visor-futsal .chip.parecido.poco { color: var(--text-3); }
