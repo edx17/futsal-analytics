@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analizador de futsal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
+<style>
+  :root {
+    --bg: #000; --panel: #111; --panel-2: #181818; --borde: #262626; --texto: #fff; --texto-2: #a8a8a8;
+    --acento: #00ff88; --acento-tinta: #001a0d; --ok: #34d399; --aviso: #fbbf24; --peligro: #f87171;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--texto); font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; }
+  .envoltura { max-width: 880px; margin: 0 auto; padding: 28px 20px 80px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: var(--acento); color: var(--acento-tinta); display: grid; place-items: center; font-weight: 800; font-size: 20px; }
+  header h1 { font-size: 1.35rem; margin: 0; line-height: 1.1; }
+  header p { margin: 0; color: var(--texto-2); font-size: 0.9rem; }
+  .paso { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 22px 24px; margin-bottom: 16px; }
+  .paso.apagado { opacity: 0.45; pointer-events: none; }
+  .paso-cabeza { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .num { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--borde); display: grid; place-items: center; font-weight: 700; flex: none; }
+  .paso.hecho .num { background: var(--acento); border-color: var(--acento); color: var(--acento-tinta); }
+  .paso h2 { font-size: 1.15rem; margin: 0; }
+  .paso-cabeza .estado { margin-left: auto; font-size: 0.85rem; color: var(--texto-2); }
+  .dim { color: var(--texto-2); }
+  .chico { font-size: 0.85rem; }
+  .lista { list-style: none; margin: 0 0 14px; padding: 0; }
+  .lista li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--borde); }
+  .lista li:last-child { border-bottom: 0; }
+  .lista .que { flex: 1; }
+  .marca { width: 20px; text-align: center; font-weight: 700; flex: none; }
+  .marca.ok { color: var(--ok); } .marca.no { color: var(--aviso); } .marca.mal { color: var(--peligro); }
+  button, .boton { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--borde); background: var(--panel-2); color: var(--texto); padding: 10px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  button:hover:not(:disabled) { border-color: #444; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primario { background: var(--acento); color: var(--acento-tinta); border-color: var(--acento); }
+  button.grande { padding: 13px 22px; font-size: 1.02rem; }
+  button.peligro { color: var(--peligro); }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  label .dim { font-weight: 400; }
+  input[type=text], input[type=number] { font: inherit; width: 100%; background: #0a0a0a; border: 1px solid var(--borde); color: var(--texto); border-radius: 10px; padding: 10px 12px; }
+  input:focus { border-color: var(--acento); outline: none; }
+  .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .campo { margin-bottom: 16px; }
+  .pestanas { display: inline-flex; background: #0a0a0a; border: 1px solid var(--borde); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+  .pestanas button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; color: var(--texto-2); }
+  .pestanas button[aria-pressed=true] { background: var(--panel-2); color: var(--texto); }
+  .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .opcion { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; cursor: pointer; background: #0a0a0a; text-align: left; display: block; font-weight: 400; }
+  .opcion b { display: block; }
+  .opcion[aria-pressed=true] { border-color: var(--acento); background: rgba(0, 255, 136, 0.06); }
+  .opcion .reco { font-size: 0.75rem; color: var(--acento); font-weight: 700; margin-left: 6px; }
+  .caja { border-radius: 12px; padding: 12px 14px; margin: 12px 0; border: 1px solid var(--borde); background: var(--panel-2); }
+  .caja.aviso { border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.07); color: #fde68a; }
+  .caja.error { border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.08); color: #fecaca; }
+  .caja.ok { border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.07); }
+  .etapas { display: flex; gap: 6px; margin: 4px 0 18px; flex-wrap: wrap; }
+  .etapa { flex: 1; min-width: 110px; border-top: 3px solid var(--borde); padding-top: 6px; font-size: 0.82rem; color: var(--texto-2); }
+  .etapa.hecha { border-color: var(--acento); color: var(--texto); }
+  .etapa.actual { border-color: var(--aviso); color: var(--texto); font-weight: 600; }
+  .barra { height: 10px; background: var(--panel-2); border-radius: 5px; overflow: hidden; margin: 8px 0; }
+  .barra i { display: block; height: 100%; background: var(--acento); border-radius: 5px; transition: width 0.4s; }
+  .barra.indef i { width: 30% !important; animation: va 1.4s ease-in-out infinite; }
+  @keyframes va { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+  .grande-num { font-size: 1.6rem; font-weight: 800; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--texto-2); font-size: 0.88rem; }
+  pre.log { background: #050505; border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; max-height: 260px; overflow: auto; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; color: #cfcfcf; }
+  table.teclas { border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+  table.teclas td { padding: 4px 12px 4px 0; vertical-align: top; }
+  kbd { font-family: ui-monospace, monospace; font-size: 0.8rem; border: 1px solid #444; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; background: #1a1a1a; }
+  .partidos { list-style: none; margin: 0; padding: 0; }
+  .partidos li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+  .partidos li:last-child { border-bottom: 0; }
+  .partidos .nombre { flex: 1; min-width: 180px; }
+  .chip { font-size: 0.75rem; border: 1px solid var(--borde); border-radius: 999px; padding: 2px 9px; color: var(--texto-2); }
+  .chip.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.4); }
+  .chip.aviso { color: var(--aviso); border-color: rgba(251, 191, 36, 0.4); }
+  .oculto { display: none !important; }
+  .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (prefers-reduced-motion: reduce) { .barra.indef i { animation: none; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <header>
+    <div class="logo" aria-hidden="true">V</div>
+    <div>
+      <h1>Analizador de futsal</h1>
+      <p>Corre en esta compu. El video no se sube a ningún lado.</p>
+    </div>
+  </header>
+
+  <div id="aviso-global" class="caja error oculto" role="alert"></div>
+
+  <!-- 1 · PREPARAR -->
+  <section class="paso" id="paso1" aria-labelledby="t1">
+    <div class="paso-cabeza"><span class="num">1</span><h2 id="t1">Preparar la compu</h2><span class="estado" id="estado1"></span></div>
+    <ul class="lista" id="chequeos"></ul>
+    <div id="instalar-zona">
+      <p class="dim chico" id="instalar-texto">Se hace una sola vez. Baja unos 3 GB (con placa NVIDIA) o 1 GB (sin placa): según tu conexión, de 10 a 30 minutos.</p>
+      <button class="primario grande" id="btn-instalar">Instalar lo que falta</button>
+    </div>
+    <div id="instalando" class="oculto">
+      <div class="barra indef"><i></i></div>
+      <p class="chico" id="instalando-texto">Instalando… podés dejarlo andando.</p>
+    </div>
+    <details id="det-instalacion" class="oculto"><summary>Ver el detalle</summary><pre class="log" id="log-instalacion"></pre></details>
+  </section>
+
+  <!-- 2 · EL PARTIDO -->
+  <section class="paso" id="paso2" aria-labelledby="t2">
+    <div class="paso-cabeza"><span class="num">2</span><h2 id="t2">El partido</h2></div>
+
+    <div class="campo">
+      <label id="lbl-video">El video</label>
+      <div class="pestanas" role="group" aria-labelledby="lbl-video">
+        <button type="button" id="tab-archivo" aria-pressed="true">Archivo de la compu</button>
+        <button type="button" id="tab-link" aria-pressed="false">Link de YouTube</button>
+      </div>
+      <div id="zona-archivo" class="fila">
+        <input type="text" id="video-archivo" placeholder="C:\Partidos\partido.mp4" style="flex:1; min-width:240px" aria-label="Ruta del archivo de video">
+        <button type="button" id="btn-buscar">Buscar…</button>
+      </div>
+      <div id="zona-link" class="oculto">
+        <input type="text" id="video-link" placeholder="https://youtu.be/…" aria-label="Link del video">
+        <p class="dim chico" style="margin:6px 0 0">Se baja sólo el tramo que elijas abajo, y queda guardado en la carpeta del partido.</p>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="nombre">Nombre del partido <span class="dim">(es el nombre de la carpeta)</span></label>
+      <input type="text" id="nombre" placeholder="2026-09-22 vs 25 de Mayo">
+    </div>
+
+    <div class="grilla">
+      <div>
+        <label for="desde">Empezar en <span class="dim">(min:seg)</span></label>
+        <input type="text" id="desde" value="0:00" inputmode="numeric">
+      </div>
+      <div>
+        <label for="duracion">Cuánto analizar <span class="dim">(min:seg)</span></label>
+        <input type="text" id="duracion" value="5:00" inputmode="numeric">
+        <label class="chico dim" style="font-weight:400; margin-top:6px"><input type="checkbox" id="todo"> hasta el final del video</label>
+      </div>
+      <div>
+        <label>Cancha <span class="dim">(metros)</span></label>
+        <div class="fila" style="flex-wrap:nowrap">
+          <input type="number" id="largo" value="40" min="25" max="42" step="0.5" aria-label="Largo de la cancha en metros">
+          <span class="dim">×</span>
+          <input type="number" id="ancho" value="20" min="15" max="25" step="0.5" aria-label="Ancho de la cancha en metros">
+        </div>
+        <p class="dim chico" style="margin:6px 0 0">Medila: 2 m de error son un 5 % en todas las distancias.</p>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label id="lbl-calidad">Calidad</label>
+      <div class="opciones" role="group" aria-labelledby="lbl-calidad" id="calidades">
+        <button type="button" class="opcion" data-calidad="rapida"><b>Rápida<span class="reco oculto">RECOMENDADA</span></b><span class="dim chico">5 cuadros por segundo, modelo liviano. Para probar o compus sin placa.</span></button>
+        <button type="button" class="opcion" data-calidad="normal"><b>Normal<span class="reco oculto">RECOMENDADA</span></b><span class="dim chico">10 cuadros por segundo. Alcanza para jugadores y distancias.</span></button>
+        <button type="button" class="opcion" data-calidad="pelota"><b>Máxima<span class="reco oculto">RECOMENDADA</span></b><span class="dim chico">25 cuadros por segundo: sigue mejor la pelota. Tarda 2,5 veces más.</span></button>
+      </div>
+    </div>
+
+    <div class="campo" id="zona-calib-otra">
+      <label for="calib-de">Calibración</label>
+      <select id="calib-de" style="font:inherit; background:#0a0a0a; color:var(--texto); border:1px solid var(--borde); border-radius:10px; padding:10px 12px; width:100%">
+        <option value="">Marcar la cancha en este video</option>
+      </select>
+      <p class="dim chico" style="margin:6px 0 0">Si la cámara estuvo en el mismo lugar que en otro partido, elegilo y te ahorrás los clics.</p>
+    </div>
+    <label class="chico oculto" id="zona-recalibrar" style="font-weight:400"><input type="checkbox" id="recalibrar"> Este partido ya tiene calibración: marcar la cancha de nuevo</label>
+
+    <div id="error-form" class="caja error oculto" role="alert"></div>
+    <div class="fila" style="margin-top:14px">
+      <button class="primario grande" id="btn-analizar">Analizar</button>
+      <span class="dim chico" id="nota-analizar"></span>
+    </div>
+  </section>
+
+  <!-- 3 · ANALIZANDO -->
+  <section class="paso apagado" id="paso3" aria-labelledby="t3" aria-live="polite">
+    <div class="paso-cabeza"><span class="num">3</span><h2 id="t3">Analizando</h2><span class="estado" id="reloj"></span></div>
+    <div class="etapas" id="etapas"></div>
+
+    <div id="calib-ayuda" class="caja aviso oculto">
+      <b>Se abrió una ventana con un cuadro del video.</b> Marcá los puntos de la cancha que te va pidiendo arriba (abajo a la derecha te muestra cuál es, en una cancha chica). Si no está a la vista, buscala en la barra de tareas.
+      <table class="teclas">
+        <tr><td><kbd>Clic</kbd></td><td>marca el punto</td><td><kbd>S</kbd></td><td>no se ve: saltear</td></tr>
+        <tr><td><kbd>Z</kbd></td><td>deshacer</td><td><kbd>G</kbd></td><td>saltear todo el grupo</td></tr>
+        <tr><td><kbd>ENTER</kbd></td><td>terminar (8 puntos o más)</td><td><kbd>R</kbd></td><td>rehacer, si el error es alto</td></tr>
+      </table>
+    </div>
+
+    <div id="progreso">
+      <div class="fila" style="justify-content:space-between">
+        <span id="detalle">Esperando…</span>
+        <span class="grande-num" id="falta"></span>
+      </div>
+      <div class="barra" id="barra"><i style="width:0%"></i></div>
+      <p class="dim chico" id="subdetalle"></p>
+    </div>
+    <div id="resultado-tarea" class="caja oculto" role="status"></div>
+    <div class="fila">
+      <button class="peligro" id="btn-detener">Detener</button>
+      <span class="dim chico">Lo hecho queda guardado: después sigue desde donde quedó.</span>
+    </div>
+    <details><summary>Ver el detalle técnico</summary><pre class="log" id="log-analisis"></pre></details>
+  </section>
+
+  <!-- 4 · LISTO -->
+  <section class="paso apagado" id="paso4" aria-labelledby="t4">
+    <div class="paso-cabeza"><span class="num">4</span><h2 id="t4">Verlo en el Visor</h2></div>
+    <ol style="margin:0 0 14px; padding-left:20px">
+      <li><b>Abrí el Visor</b> (entrás con tu usuario de VirtualClub).</li>
+      <li><b>Arrastrá el <code>partido.json</code></b> de la carpeta del partido a la pantalla del Visor.</li>
+      <li><b>Elegí el video</b> arriba a la derecha<span id="tip-tramo"></span>, para ver las caras en la Revisión.</li>
+    </ol>
+    <div class="fila">
+      <button class="primario grande" id="btn-visor">Abrir el Visor</button>
+      <button id="btn-json">Mostrar el partido.json</button>
+      <button id="btn-informe">Informe</button>
+      <button id="btn-video">Video marcado</button>
+    </div>
+  </section>
+
+  <!-- PARTIDOS -->
+  <section class="paso" aria-labelledby="t5">
+    <div class="paso-cabeza"><h2 id="t5">Partidos analizados</h2></div>
+    <ul class="partidos" id="partidos"></ul>
+  </section>
+</div>
+
+<script>
+const TOKEN = '__TOKEN__'
+const $ = (id) => document.getElementById(id)
+const ETAPAS = [['video', 'Video'], ['calibracion', 'Calibración'], ['deteccion', 'Jugadores y pelota'], ['calculos', 'Cálculos'], ['armado', 'Video y mapas'], ['listo', 'Listo']]
+let est = null
+let modoVideo = 'archivo'
+let calidad = null
+let lineasVistas = 0
+let ultimoPartido = null
+let pidiendo = false
+let tareaId = null
+
+async function api(ruta, datos) {
+  const r = await fetch(ruta, {
+    method: datos === undefined ? 'GET' : 'POST',
+    headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' },
+    body: datos === undefined ? undefined : JSON.stringify(datos),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'Algo salió mal.')
+  return j
+}
+
+function mmss(s) {
+  if (s == null) return ''
+  s = Math.round(s)
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0')
+}
+const dec = (n, d = 1) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+// ── paso 1 ─────────────────────────────────────────────────────────
+function pintarChequeos() {
+  const l = []
+  l.push([est.python_ok ? 'ok' : 'mal', `Python ${est.python}`, est.python_ok ? '' : 'Hace falta 3.10 a 3.12: borrá la carpeta .venv y abrí de nuevo «Abrir Analizador».'])
+  if (est.nvidia) l.push([est.torch_gpu === false ? 'no' : 'ok', `Placa de video: ${est.nvidia}`, est.torch_gpu === false ? 'La IA instalada no la usa: «Instalar lo que falta» pone la versión correcta.' : 'Va a ir rápido.'])
+  else l.push(['no', 'Sin placa NVIDIA', 'Anda igual, pero más lento: usá la calidad «Rápida» y tramos cortos para empezar.'])
+  const faltan = est.paquetes.filter((p) => !p.version)
+  l.push([faltan.length ? 'no' : 'ok', faltan.length ? `Faltan ${faltan.length} de ${est.paquetes.length} componentes` : 'Componentes instalados', faltan.length ? faltan.map((p) => p.para).join(' · ') : ''])
+  $('chequeos').innerHTML = l.map(([m, que, nota]) =>
+    `<li><span class="marca ${m}" aria-hidden="true">${m === 'ok' ? '✓' : m === 'mal' ? '✕' : '!'}</span><span class="que">${esc(que)}${nota ? `<br><span class="dim chico">${esc(nota)}</span>` : ''}</span></li>`).join('')
+  const falta = faltan.length > 0 || (est.nvidia && est.torch_gpu === false)
+  const instalando = est.tarea?.tipo === 'instalacion' && est.tarea.estado === 'corriendo'
+  $('instalar-zona').classList.toggle('oculto', !falta || instalando)
+  $('instalando').classList.toggle('oculto', !instalando)
+  $('btn-instalar').disabled = ocupado()
+  $('paso1').classList.toggle('hecho', !falta && est.python_ok)
+  $('estado1').textContent = !falta && est.python_ok ? 'Listo' : ''
+  if (est.tarea?.tipo === 'instalacion') {
+    $('det-instalacion').classList.remove('oculto')
+    if (est.tarea.estado === 'error') mostrarGlobal(est.tarea.mensaje)
+    const ult = est.tarea.lineas.filter((x) => x.trim()).slice(-1)[0]
+    if (ult && instalando) $('instalando-texto').textContent = 'Instalando… ' + ult.slice(0, 120)
+  }
+}
+
+// ── paso 2 ─────────────────────────────────────────────────────────
+function elegirVideo(modo) {
+  modoVideo = modo
+  $('tab-archivo').setAttribute('aria-pressed', modo === 'archivo')
+  $('tab-link').setAttribute('aria-pressed', modo === 'link')
+  $('zona-archivo').classList.toggle('oculto', modo !== 'archivo')
+  $('zona-link').classList.toggle('oculto', modo !== 'link')
+}
+function elegirCalidad(c) {
+  calidad = c
+  document.querySelectorAll('[data-calidad]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.calidad === c))
+}
+function recomendada() { return est.nvidia && est.torch_gpu !== false ? 'normal' : 'rapida' }
+
+function pintarFormulario() {
+  const reco = recomendada()
+  document.querySelectorAll('[data-calidad]').forEach((b) => b.querySelector('.reco').classList.toggle('oculto', b.dataset.calidad !== reco))
+  if (!calidad) elegirCalidad(reco)
+  const sel = $('calib-de')
+  const valor = sel.value
+  const conCalib = est.partidos.filter((p) => p.calibrado)
+  sel.innerHTML = '<option value="">Marcar la cancha en este video</option>' + conCalib.map((p) => `<option value="${esc(p.nombre)}">Usar la de «${esc(p.nombre)}»</option>`).join('')
+  sel.value = conCalib.some((p) => p.nombre === valor) ? valor : ''
+  $('zona-calib-otra').classList.toggle('oculto', conCalib.length === 0)
+  const nombre = $('nombre').value.trim()
+  const existe = est.partidos.find((p) => p.nombre === nombre)
+  $('zona-recalibrar').classList.toggle('oculto', !(existe && existe.calibrado))
+  const faltan = est.paquetes.some((p) => !p.version)
+  $('btn-analizar').disabled = ocupado()
+  $('nota-analizar').textContent = ocupado() ? 'Hay algo corriendo.' : faltan ? 'Primero el paso 1.' : existe && !existe.terminado ? 'Ese partido quedó a medias: sigue desde donde quedó.' : ''
+}
+
+// ── paso 3 ─────────────────────────────────────────────────────────
+function pintarAnalisis() {
+  const t = est.tarea
+  const activo = t?.tipo === 'analisis'
+  $('paso3').classList.toggle('apagado', !activo)
+  if (!activo) return
+  const a = t.avance
+  const iEtapa = ETAPAS.findIndex(([k]) => k === a.etapa)
+  $('etapas').innerHTML = ETAPAS.map(([k, n], i) => `<div class="etapa ${i < iEtapa || a.etapa === 'listo' ? 'hecha' : i === iEtapa ? 'actual' : ''}">${n}</div>`).join('')
+  $('calib-ayuda').classList.toggle('oculto', !(t.estado === 'corriendo' && a.etapa === 'calibracion' && !/guardada/.test(a.detalle)))
+  $('detalle').textContent = a.detalle || 'Arrancando…'
+  $('falta').textContent = a.falta_min != null && t.estado === 'corriendo' ? `faltan ~${a.falta_min < 1 ? '1' : Math.round(a.falta_min)} min` : ''
+  const barra = $('barra')
+  const indef = t.estado === 'corriendo' && a.pct == null
+  barra.classList.toggle('indef', indef)
+  barra.querySelector('i').style.width = (a.pct ?? (t.estado === 'ok' ? 100 : 0)) + '%'
+  const sub = []
+  if (a.error_calib_m != null) sub.push(`Error de calibración: ${dec(a.error_calib_m, 2)} m${a.error_calib_m > 0.5 ? ' (alto: conviene rehacerla)' : ''}`)
+  if (a.gpu) sub.push('Placa: ' + a.gpu)
+  if (a.velocidad) sub.push(`${dec(a.velocidad)} cuadros por segundo`)
+  $('subdetalle').textContent = sub.join(' · ')
+  $('reloj').textContent = mmss(t.segundos)
+  $('btn-detener').disabled = t.estado !== 'corriendo'
+  const res = $('resultado-tarea')
+  res.classList.toggle('oculto', t.estado === 'corriendo')
+  res.className = 'caja ' + (t.estado === 'ok' ? 'ok' : t.estado === 'error' ? 'error' : 'aviso') + (t.estado === 'corriendo' ? ' oculto' : '')
+  res.innerHTML = t.estado === 'ok' ? `<b>¡Listo!</b> Tardó ${mmss(t.segundos)}. Seguí con el paso 4.`
+    : t.estado === 'error' ? `<b>Se cortó.</b> ${esc(t.mensaje)}<br><span class="chico">Mirá el detalle técnico abajo. Si se cortó por la luz o internet, «Analizar» de nuevo con el mismo nombre y sigue desde donde quedó.</span>`
+    : esc(t.mensaje)
+  ultimoPartido = t.pedido.carpeta
+  $('paso4').classList.toggle('apagado', t.estado !== 'ok')
+  $('paso4').classList.toggle('hecho', t.estado === 'ok')
+  $('tip-tramo').textContent = t.pedido.modo === 'link' ? ' (el archivo tramo.mp4 de la carpeta del partido)' : ''
+}
+
+function pintarLog() {
+  const t = est.tarea
+  if (!t) return
+  const pre = $(t.tipo === 'instalacion' ? 'log-instalacion' : 'log-analisis')
+  if (t.lineas.length) {
+    const abajo = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20
+    pre.textContent += t.lineas.join('\n') + '\n'
+    if (pre.textContent.length > 200000) pre.textContent = pre.textContent.slice(-150000)
+    if (abajo) pre.scrollTop = pre.scrollHeight
+  }
+  lineasVistas = t.total_lineas
+}
+
+// ── partidos ───────────────────────────────────────────────────────
+function pintarPartidos() {
+  const l = est.partidos
+  $('partidos').innerHTML = l.length ? l.map((p) => `
+    <li>
+      <span class="nombre"><b>${esc(p.nombre)}</b><br><span class="dim chico">${new Date(p.fecha * 1000).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}${p.duracion_s ? ' · ' + mmss(p.duracion_s) + ' analizados' : ''}</span></span>
+      ${p.terminado ? '<span class="chip ok">Terminado</span>' : '<span class="chip aviso">A medias</span>'}
+      ${p.error_m != null ? `<span class="chip ${p.error_m > 0.5 ? 'aviso' : ''}">calibración ±${dec(p.error_m, 2)} m</span>` : ''}
+      ${p.terminado ? `<button class="chico" data-abrir="json" data-partido="${esc(p.nombre)}">partido.json</button>` : (p.pedido ? `<button class="chico" data-retomar="${esc(p.nombre)}">Retomar</button>` : '')}
+      <button class="chico" data-abrir="carpeta" data-partido="${esc(p.nombre)}">Carpeta</button>
+    </li>`).join('') : '<li class="dim">Todavía ninguno.</li>'
+}
+
+function mostrarGlobal(msg) { const g = $('aviso-global'); g.textContent = msg || ''; g.classList.toggle('oculto', !msg) }
+const ocupado = () => est?.tarea?.estado === 'corriendo'
+
+async function refrescar() {
+  if (pidiendo) return
+  pidiendo = true
+  try {
+    let nuevo = await api('/api/estado?desde=' + lineasVistas)
+    // otra tarea (o la página se abrió a mitad de una): el detalle arranca de cero
+    if (nuevo.tarea && nuevo.tarea.id !== tareaId) {
+      tareaId = nuevo.tarea.id
+      if (lineasVistas > 0) {
+        lineasVistas = 0
+        nuevo = await api('/api/estado?desde=0')
+      }
+      $(nuevo.tarea.tipo === 'instalacion' ? 'log-instalacion' : 'log-analisis').textContent = ''
+    }
+    est = nuevo
+    pintarChequeos(); pintarFormulario(); pintarAnalisis(); pintarLog(); pintarPartidos()
+    if (est.tarea?.estado !== 'error' || est.tarea?.tipo !== 'instalacion') mostrarGlobal('')
+  } catch (e) {
+    mostrarGlobal('Se perdió la conexión con el Analizador. ¿Cerraste la ventana negra? Abrilo de nuevo con «Abrir Analizador».')
+  } finally {
+    pidiendo = false
+  }
+}
+
+function retomar(nombre) {
+  const p = est.partidos.find((x) => x.nombre === nombre)?.pedido
+  if (!p) return
+  elegirVideo(p.modo === 'link' ? 'link' : 'archivo')
+  $(p.modo === 'link' ? 'video-link' : 'video-archivo').value = p.video || ''
+  $('nombre').value = nombre
+  $('desde').value = p.desde || '0:00'
+  $('duracion').value = p.duracion || '5:00'
+  $('todo').checked = !!p.todo
+  $('largo').value = p.largo || 40
+  $('ancho').value = p.ancho || 20
+  if (p.calidad) elegirCalidad(p.calidad)
+  $('paso2').scrollIntoView({ behavior: 'smooth' })
+}
+
+// ── botones ────────────────────────────────────────────────────────
+$('tab-archivo').onclick = () => elegirVideo('archivo')
+$('tab-link').onclick = () => elegirVideo('link')
+document.querySelectorAll('[data-calidad]').forEach((b) => (b.onclick = () => elegirCalidad(b.dataset.calidad)))
+$('todo').onchange = () => { $('duracion').disabled = $('todo').checked }
+$('nombre').oninput = () => est && pintarFormulario()
+
+$('btn-buscar').onclick = async () => {
+  $('btn-buscar').disabled = true
+  try {
+    const r = await api('/api/buscar-video', {})
+    if (r.ruta) {
+      $('video-archivo').value = r.ruta
+      if (!$('nombre').value.trim()) $('nombre').value = r.ruta.split(/[\\/]/).pop().replace(/\.[^.]+$/, '')
+    }
+  } catch (e) { mostrarGlobal(e.message) } finally { $('btn-buscar').disabled = false }
+}
+
+$('btn-instalar').onclick = async () => {
+  try { await api('/api/instalar', {}); refrescar() } catch (e) { mostrarGlobal(e.message) }
+}
+
+$('btn-analizar').onclick = async () => {
+  const err = $('error-form')
+  err.classList.add('oculto')
+  const video = modoVideo === 'link' ? $('video-link').value.trim() : $('video-archivo').value.trim()
+  const pedido = {
+    modo: modoVideo, video, nombre: $('nombre').value.trim(), desde: $('desde').value, duracion: $('duracion').value,
+    todo: $('todo').checked, largo: $('largo').value, ancho: $('ancho').value, calidad,
+    calib_de: $('calib-de').value, recalibrar: $('recalibrar').checked,
+  }
+  if (!pedido.nombre) { err.textContent = 'Ponele un nombre al partido (por ejemplo, la fecha y el rival).'; err.classList.remove('oculto'); return }
+  try {
+    await api('/api/analizar', pedido)
+    $('recalibrar').checked = false
+    await refrescar()
+    $('paso3').scrollIntoView({ behavior: 'smooth' })
+  } catch (e) { err.textContent = e.message; err.classList.remove('oculto') }
+}
+
+$('btn-detener').onclick = async () => {
+  if (!confirm('¿Detener el análisis? Lo ya hecho queda guardado y podés seguir después.')) return
+  await api('/api/detener', {}).catch(() => {})
+  refrescar()
+}
+const abrirCosa = (que, partido) => api('/api/abrir', { que, partido }).catch((e) => mostrarGlobal(e.message))
+$('btn-visor').onclick = () => abrirCosa('visor')
+$('btn-json').onclick = () => abrirCosa('json', ultimoPartido)
+$('btn-informe').onclick = () => abrirCosa('informe', ultimoPartido)
+$('btn-video').onclick = () => abrirCosa('video', ultimoPartido)
+$('partidos').onclick = (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  if (b.dataset.abrir) abrirCosa(b.dataset.abrir, b.dataset.partido)
+  if (b.dataset.retomar) retomar(b.dataset.retomar)
+}
+
+refrescar()
+setInterval(() => { if (ocupado() || !est) refrescar() }, 1000)
+setInterval(() => { if (!ocupado()) refrescar() }, 6000)
+</script>
+</body>
+</html>

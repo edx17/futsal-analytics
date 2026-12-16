@@ -14,6 +14,30 @@ Todavía no escribe nada en la app ni en la base: es para ver si con nuestras c�
 
 ---
 
+## 0. La forma fácil: «Abrir Analizador»
+
+Doble clic en **`Abrir Analizador.bat`** (Windows) o **`Abrir Analizador.command`** (Mac/Linux).
+Se abre una página en el navegador que lleva de la mano en 4 pasos:
+
+1. **Preparar**: la primera vez baja [uv](https://docs.astral.sh/uv/) y un Python 3.12 propio
+   (no hace falta tener Python instalado), y con «Instalar lo que falta» instala torch
+   (con CUDA si hay placa NVIDIA, si no la versión CPU) y `requirements.txt` en `.venv`.
+2. **El partido**: archivo (con «Buscar…») o link, nombre, tramo, medidas de la cancha,
+   calidad (Rápida 5 fps/small · Normal 10/medium · Máxima 25/medium) y calibración
+   (nueva o la de otro partido con la misma cámara).
+3. **Analizando**: corre `analizar.py --no-abrir`, muestra etapas, avance y cuánto falta;
+   «Detener» corta sin perder lo hecho y «Retomar» sigue donde quedó.
+4. **Verlo en el Visor**: abre `virtual-club.ar/video-analytics` y la carpeta con el `partido.json`.
+
+La página la sirve `lanzador.py` (sólo biblioteca estándar) en `127.0.0.1`, con una clave
+al azar en cada arranque: no se ve desde la red y no sube nada. La ventana negra es el
+servidor: hay que dejarla abierta. Cada partido queda en `resultados/<nombre>/`, con un
+`pedido.json` que guarda lo que se pidió (para Retomar).
+
+Si algo de eso falla, lo de abajo es el camino manual (el mismo que usa el lanzador por dentro).
+
+---
+
 ## 1. Instalar (una sola vez, en Windows)
 
 1. **Python 3.11 o 3.12** desde https://www.python.org/downloads/. En el instalador tildá **"Add python.exe to PATH"**.

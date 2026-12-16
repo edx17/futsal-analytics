@@ -32,6 +32,8 @@
   .caja > :last-child { margin-bottom: 0; }
   .caja b.t { display: block; margin-bottom: 1mm; }
   figure { margin: 3mm 0 5mm; break-inside: avoid; }
+  figure.chica img { width: 78%; margin: 0 auto; }
+  figure.chica figcaption { width: 78%; margin-left: auto; margin-right: auto; }
   figure img { width: 100%; border-radius: 6px; border: 1px solid #d8d8d8; display: block; }
   figcaption { font-size: 9pt; color: var(--gris); margin-top: 1.5mm; }
   .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
@@ -121,10 +123,10 @@
 
 <h2>El recorrido completo</h2>
 <ol class="pasos">
-  <li><b>Instalás el Analizador</b> en la compu (una sola vez, capítulo 5).</li>
-  <li><b>Lo corrés</b> con el video del partido (capítulo 6). Te abre una ventana para <b>marcar la cancha</b> (capítulo 7): son 2 o 3 minutos de clics.</li>
-  <li><b>Esperás</b> a que termine. Si se corta, volvés a correr lo mismo y sigue donde quedó.</li>
-  <li><b>Entrás a VirtualClub</b> con tu usuario y vas a <code>virtual-club.ar/video-analytics</code>. Arrastrás el <code>partido.json</code> y elegís el video (capítulo 9).</li>
+  <li><b>Abrís el Analizador</b> con doble clic en <code>Abrir Analizador</code>. La primera vez instala solo lo que le falta (capítulo 5).</li>
+  <li><b>Elegís el video</b> y el tramo, y le das a «Analizar» (capítulo 6). Se abre una ventana para <b>marcar la cancha</b> (capítulo 7): son 2 o 3 minutos de clics.</li>
+  <li><b>Esperás</b> mirando la barra de avance. Si se corta, tocás «Retomar» y sigue donde quedó.</li>
+  <li><b>Tocás «Abrir el Visor»</b>: te lleva a <code>virtual-club.ar/video-analytics</code>. Entrás con tu usuario, arrastrás el <code>partido.json</code> y elegís el video (capítulo 9).</li>
   <li><b>Revisás</b>: le ponés nombre a cada jugador, confirmás los remates y los goles (capítulo 12). Con eso los números pasan de «estimación» a «dato».</li>
 </ol>
 
@@ -190,89 +192,99 @@
 
 <table>
   <tbody>
-    <tr><th style="width:42mm">Sistema</th><td>Windows 10 u 11 (también anda en Mac y Linux, con los comandos equivalentes).</td></tr>
-    <tr><th>Python</th><td><b>3.11 o 3.12.</b> Con 3.13 o más nuevo, la librería de IA (torch) puede no instalarse.</td></tr>
-    <tr><th>Placa de video</th><td><b>NVIDIA recomendada.</b> Sin placa también anda, pero mucho más lento: conviene analizar menos cuadros por segundo y un modelo más liviano (capítulo 6).</td></tr>
-    <tr><th>Disco</th><td>Unos 6 GB libres para la instalación (torch es grande), más el video y los resultados.</td></tr>
-    <tr><th>Navegador</th><td>Chrome, Edge, Safari o Firefox actualizados, para el Visor.</td></tr>
-    <tr><th>Editor (opcional)</th><td>VS Code, para tener la terminal y el repo a mano.</td></tr>
+    <tr><th style="width:42mm">Sistema</th><td>Windows 10 u 11. También anda en Mac y Linux (ahí el archivo se llama <code>Abrir Analizador.command</code>).</td></tr>
+    <tr><th>Python</th><td><b>No hace falta instalarlo.</b> El Analizador se baja su propio Python 3.12 la primera vez, aparte del que tengas, sin tocar nada del sistema.</td></tr>
+    <tr><th>Placa de video</th><td><b>NVIDIA recomendada.</b> Sin placa también anda, pero mucho más lento: elegí la calidad «Rápida» y tramos cortos (capítulo 6). El Analizador la detecta solo.</td></tr>
+    <tr><th>Disco</th><td>Unos 6 GB libres para la instalación (la librería de IA es grande), más el video y los resultados.</td></tr>
+    <tr><th>Internet</th><td>Sólo la primera vez (para instalar y bajar el modelo de IA) y cuando analizás un link de YouTube.</td></tr>
+    <tr><th>Navegador</th><td>Chrome, Edge, Safari o Firefox actualizados.</td></tr>
+    <tr><th>Git</th><td>Para traer el código del repo (VS Code o GitHub Desktop sirven).</td></tr>
   </tbody>
 </table>
 
 <h2>¿Cuánto tarda?</h2>
-<p>Depende sobre todo de la placa de video y de cuántos cuadros por segundo se analizan. La primera corrida con el partido contra 25 de Mayo nos va a dar el número real para tu compu; el Analizador lo informa al final como <b>«Tiempo de proceso»</b>. Con eso calculamos cuánto lleva un partido entero.</p>
-
-<h2>¿Tengo placa NVIDIA?</h2>
-<p>En la terminal escribí <code>nvidia-smi</code>. Si aparece una tabla con el nombre de la placa, tenés. Si dice que no reconoce el comando, no.</p>
+<p>Depende sobre todo de la placa de video y de la calidad elegida. Mientras analiza, el Analizador muestra cuántos cuadros por segundo procesa y <b>cuánto falta</b>; al final informa el <b>«Tiempo de proceso»</b>. La primera corrida con el partido contra 25 de Mayo nos da el número real de tu compu para calcular un partido entero.</p>
 
 <!-- ───────────────────────────── 5 ───────────────────────────── -->
 <h1><span class="num">5</span>Instalar el Analizador</h1>
-<p class="bajada">Una sola vez por compu. Unos 20 minutos, la mayor parte esperando descargas.</p>
+<p class="bajada">Una sola vez por compu. Unos 20 minutos, casi todo esperando descargas. Fuera de traer el código, no hay que escribir comandos.</p>
 
 <ol class="pasos">
-  <li><b>Instalá Python 3.12</b> desde <code>python.org/downloads</code>. En la primera pantalla del instalador tildá <b>«Add python.exe to PATH»</b>.</li>
   <li><b>Traé el código.</b> En VS Code, con la carpeta del repo abierta, abrí la terminal (<span class="tecla">Ctrl</span> + <span class="tecla">ñ</span>):
-<pre>git fetch origin
-git checkout main
+<pre>git checkout main
 git pull</pre>
   <span class="dim">Si los cambios todavía no están en main: <code>git checkout claude/wonderful-thompson-2cj9um</code> y <code>git pull</code>.</span></li>
-  <li><b>Creá el entorno de Python</b> (una «cajita» con las librerías del Analizador, que no toca el resto de la compu):
-<pre>cd analizador
-python -m venv .venv
-.venv\Scripts\activate</pre>
-  Si PowerShell dice que no puede ejecutar scripts, corré una vez <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> y repetí la última línea. Si <code>python --version</code> dice 3.13 o más, usá <code>py -3.12 -m venv .venv</code>.</li>
-  <li><b>Instalá torch</b> (la librería de IA):
-<pre><span class="c"># con placa NVIDIA</span>
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-<span class="c"># sin placa</span>
-pip install torch torchvision</pre></li>
-  <li><b>Instalá el resto:</b>
-<pre>pip install -r requirements.txt</pre></li>
-  <li><b>Verificá:</b> tiene que imprimir dos números de versión, sin errores.
-<pre>python -c "import torch, cv2; print(torch.__version__, cv2.__version__)"</pre></li>
+  <li><b>Abrí la carpeta <code>analizador</code></b> en el Explorador de archivos y hacé <b>doble clic en <code>Abrir Analizador</code></b> (el .bat). Te conviene crearle un acceso directo en el escritorio: clic derecho → Enviar a → Escritorio.</li>
+  <li><b>La primera vez</b> se abre una ventana negra que baja el instalador <code>uv</code> y un Python 3.12 propio (1 o 2 minutos). Si Windows muestra «Windows protegió su PC», tocá <b>Más información → Ejecutar de todas formas</b>: es el archivo del repo.</li>
+  <li><b>Se abre el Analizador en el navegador</b>, en el paso 1 «Preparar». Muestra qué está listo y qué falta. Tocá <b>«Instalar lo que falta»</b>: elige solo la versión de la IA para tu placa (NVIDIA o sin placa) y la instala. Cuando todo está en verde, pasa al paso 2.</li>
 </ol>
 
+<figure class="chica"><img src="img/l1-preparar.png"><figcaption>Paso 1: el Analizador revisa la compu. Con todo en verde ya podés analizar.</figcaption></figure>
+
 <div class="caja">
-  <b class="t">Cada vez que abras una terminal nueva</b>
-  Entrá a la carpeta y activá el entorno antes de correr nada:
-  <pre>cd analizador
-.venv\Scripts\activate</pre>
-  Sabés que está activo porque la línea de la terminal empieza con <code>(.venv)</code>.
+  <b class="t">La ventana negra es el Analizador</b>
+  Mientras lo uses, <b>dejala abierta</b> (podés minimizarla). Si la cerrás, la página del navegador deja de responder; para volver, doble clic otra vez en <code>Abrir Analizador</code>. Si estaba analizando, tocá «Retomar» y sigue donde quedó.
+</div>
+
+<div class="caja verde">
+  <b class="t">Todo queda en tu compu</b>
+  El Analizador es una página que corre en tu propia máquina (<code>127.0.0.1</code>), con una clave que cambia cada vez que lo abrís: nadie más puede entrar, ni desde la red de tu casa. No sube el video a ningún lado.
 </div>
 
 <!-- ───────────────────────────── 6 ───────────────────────────── -->
 <h1><span class="num">6</span>Analizar un partido</h1>
 
-<h2>El comando</h2>
-<p>Con el entorno activado, desde la carpeta <code>analizador</code>:</p>
-<pre>python analizar.py --video "https://youtu.be/M0JUKcmyOWc" --desde 65 --duracion 300 --salida resultados/25demayo</pre>
-<p>Eso analiza 5 minutos (300 segundos) del video, empezando en el segundo 65, y deja todo en <code>resultados/25demayo</code>. En vez del link podés poner un archivo: <code>--video "D:\Partidos\25demayo.mp4"</code>.</p>
+<h2>Paso 2: el partido</h2>
+<figure class="chica"><img src="img/l2-partido.png"><figcaption>Paso 2: video, tramo, cancha y calidad. Lo que ya se usó antes queda recordado.</figcaption></figure>
+<ol class="pasos">
+  <li><b>El video:</b> en «Archivo» tocá <b>Buscar…</b> y elegí el .mp4, o en «Link» pegá el de YouTube, Vimeo o Drive.</li>
+  <li><b>Nombre del partido</b> (por ejemplo «25 de Mayo – fecha 3»). Es el nombre de la carpeta de resultados: uno distinto por partido.</li>
+  <li><b>El tramo:</b> desde qué minuto (<code>1:05</code>) y cuántos minutos analizar, o «hasta el final». <b>Para la primera prueba usá 5 minutos.</b></li>
+  <li><b>La cancha:</b> largo y ancho en metros (ver abajo).</li>
+  <li><b>La calidad:</b> «Normal» es la recomendada. «Rápida» para compus sin placa o para probar; «Máxima» analiza 25 cuadros por segundo y sigue mejor la pelota, pero tarda 2,5 veces más.</li>
+  <li><b>Calibración:</b> la primera vez, «Marcar la cancha». Si ya analizaste otro partido <b>con la misma cámara en el mismo lugar</b>, elegilo en la lista y te ahorrás marcarla.</li>
+  <li>Tocá <b>«Analizar»</b>.</li>
+</ol>
 
-<h2>Las opciones</h2>
+<h2>Paso 3: analizando</h2>
+<p>Primero (si pusiste un link) baja el tramo del video. Después se abre la <b>ventana de calibración</b> (capítulo 7): la página te recuerda las teclas mientras tanto. Cuando la cerrás, empieza el análisis.</p>
+<figure class="chica"><img src="img/l3-calibracion.png"><figcaption>Mientras marcás la cancha, la página muestra la ayuda de las teclas.</figcaption></figure>
+<figure class="chica"><img src="img/l4-analizando.png"><figcaption>Las etapas, la barra de avance y cuánto falta. «Detener» corta sin perder lo hecho.</figcaption></figure>
+
+<h2>Paso 4: listo</h2>
+<figure class="chica"><img src="img/l5-listo.png"><figcaption>Al terminar: abrir el Visor, mostrar el partido.json, el informe o el video con las marcas.</figcaption></figure>
+<p><b>«Abrir el Visor»</b> te lleva a <code>virtual-club.ar/video-analytics</code>; <b>«Mostrar el partido.json»</b> te abre la carpeta con el archivo marcado, para arrastrarlo ahí (capítulo 9).</p>
+
+<h2>Medí la cancha</h2>
+<p>El reglamento permite canchas de 25 a 42 m de largo y de 15 a 25 m de ancho. <b>Un error de 2 m en el largo es un 5 % de error en todas las distancias y velocidades.</b> Si la cancha no es de 40 × 20, medila una vez y cargala en el paso 2. Las marcas (círculo de 3 m, áreas de 6 m, penal a 6 m, doble penal a 10 m, arco de 3 m) son siempre iguales: el programa las ubica solo.</p>
+
+<h2>Si se corta</h2>
+<p>Luz, la compu se apaga, tocaste «Detener» o cerraste la ventana negra: abrí el Analizador de nuevo y en <b>«Partidos analizados»</b> tocá <b>«Retomar»</b>. El trabajo se guarda de a un minuto de video y sigue desde el último terminado. Si cambiás algo que afecta la detección (calidad, tramo, calibración), arranca de nuevo y aparta lo viejo en una carpeta <code>deteccion_vieja_…</code>.</p>
+
+<h2>Plan B: desde la terminal</h2>
+<p>Si el Analizador no abriera, se puede usar igual con comandos. Una vez:</p>
+<pre>cd analizador
+python -m venv .venv
+.venv\Scripts\activate
+<span class="c"># con placa NVIDIA</span>
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+<span class="c"># sin placa</span>
+pip install torch torchvision
+<span class="c"># el resto</span>
+pip install -r requirements.txt</pre>
+<p>Y para cada partido (con el entorno activado):</p>
+<pre>python analizar.py --video "https://youtu.be/M0JUKcmyOWc" --desde 65 --duracion 300 --salida resultados/25demayo</pre>
 <table>
   <thead><tr><th style="width:34mm">Opción</th><th>Para qué</th><th style="width:34mm">Si no la ponés</th></tr></thead>
   <tbody>
-    <tr><td><code>--video</code></td><td>Link de YouTube/Vimeo/Drive o un archivo .mp4</td><td>— (obligatoria)</td></tr>
-    <tr><td><code>--desde</code></td><td>Segundo del video donde empezar</td><td>0</td></tr>
-    <tr><td><code>--duracion</code></td><td>Cuántos segundos analizar (0 = hasta el final)</td><td>300</td></tr>
-    <tr><td><code>--salida</code></td><td>Carpeta de resultados. Usá una por partido</td><td>resultados/prueba</td></tr>
+    <tr><td><code>--video</code></td><td>Link o archivo .mp4</td><td>— (obligatoria)</td></tr>
+    <tr><td><code>--desde</code> <code>--duracion</code></td><td>Tramo en segundos (duración 0 = hasta el final)</td><td>0 y 300</td></tr>
+    <tr><td><code>--salida</code></td><td>Carpeta de resultados, una por partido</td><td>resultados/prueba</td></tr>
     <tr><td><code>--largo</code> <code>--ancho</code></td><td>Medidas de la cancha en metros</td><td>40 × 20</td></tr>
-    <tr><td><code>--calib</code></td><td>Reusar una calibración ya hecha (misma cámara)</td><td>se calibra</td></tr>
-    <tr><td><code>--fps</code></td><td>Cuadros por segundo analizados. 10 alcanza para jugadores; 25 ayuda con la pelota</td><td>10</td></tr>
-    <tr><td><code>--modelo</code></td><td><code>nano</code>, <code>small</code> o <code>medium</code>: más grande, más preciso y más lento</td><td>medium</td></tr>
+    <tr><td><code>--calib</code></td><td>Reusar una calibración (misma cámara)</td><td>se calibra</td></tr>
+    <tr><td><code>--fps</code> <code>--modelo</code></td><td>Calidad: Rápida = 5 / small · Normal = 10 / medium · Máxima = 25 / medium</td><td>10 / medium</td></tr>
   </tbody>
 </table>
-
-<h3>Sin placa NVIDIA: empezá corto</h3>
-<pre>python analizar.py --video "https://youtu.be/M0JUKcmyOWc" --desde 65 --duracion 120 --fps 5 --modelo small --salida resultados/25demayo_corto</pre>
-
-<h2>Medí la cancha</h2>
-<p>El reglamento permite canchas de 25 a 42 m de largo y de 15 a 25 m de ancho. <b>Un error de 2 m en el largo es un 5 % de error en todas las distancias y velocidades.</b> Si la cancha no es de 40 × 20, medila una vez y pasala:</p>
-<pre>python analizar.py --video partido.mp4 --largo 38 --ancho 19 --salida resultados/otra_cancha</pre>
-<p>Las marcas (círculo de 3 m, áreas de 6 m, penal a 6 m, doble penal a 10 m, arco de 3 m) son siempre iguales: el programa las ubica solo.</p>
-
-<h2>Si se corta</h2>
-<p>Luz, la compu se apaga, cerraste la ventana: <b>volvé a correr exactamente el mismo comando</b>. El trabajo se guarda de a un minuto de video y sigue desde el último terminado. Si cambiás algo que afecta la detección (cuadros por segundo, modelo, tramo, calibración), arranca de nuevo y aparta lo viejo en una carpeta <code>deteccion_vieja_…</code>.</p>
 
 <!-- ───────────────────────────── 7 ───────────────────────────── -->
 <h1><span class="num">7</span>La calibración de la cancha</h1>
@@ -320,14 +332,14 @@ pip install torch torchvision</pre></li>
     <tr><td>Más de 0,5 m</td><td>Te indica el <b>«peor punto»</b>: casi siempre es un clic mal puesto. <span class="tecla">R</span> para rehacer.</td></tr>
   </tbody>
 </table>
-<p>La calibración queda guardada en la carpeta de resultados (<code>calibracion.json</code>). Para otro tramo con la <b>misma cámara en el mismo lugar</b>: <code>--calib resultados/25demayo/calibracion.json</code> y te ahorrás los clics.</p>
+<p>La calibración queda guardada en la carpeta de resultados (<code>calibracion.json</code>). Para otro tramo con la <b>misma cámara en el mismo lugar</b>: en el paso 2 del Analizador elegí ese partido en «Calibración» y te ahorrás los clics.</p>
 
 <h3>La lista de puntos</h3>
 <div class="puntos"><!--CALIB-TABLA--></div>
 
 <!-- ───────────────────────────── 8 ───────────────────────────── -->
 <h1><span class="num">8</span>Qué deja el Analizador</h1>
-<p class="bajada">Todo queda en la carpeta que pusiste en <code>--salida</code>. El archivo que importa es uno: <b>partido.json</b>.</p>
+<p class="bajada">Todo queda en <code>analizador/resultados/</code>, en una carpeta con el nombre del partido (el botón «Carpeta» de «Partidos analizados» la abre). El archivo que importa es uno: <b>partido.json</b>.</p>
 
 <table>
   <thead><tr><th style="width:48mm">Archivo</th><th>Qué es</th></tr></thead>
@@ -539,14 +551,16 @@ pip install torch torchvision</pre></li>
 <table>
   <thead><tr><th style="width:62mm">Pasa esto</th><th>Hacé esto</th></tr></thead>
   <tbody>
-    <tr><td><code>python</code> no se reconoce</td><td>Reinstalá Python tildando «Add python.exe to PATH», y abrí una terminal nueva.</td></tr>
-    <tr><td>«No se puede ejecutar scripts» al activar</td><td><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> y repetí <code>.venv\Scripts\activate</code>.</td></tr>
-    <tr><td>torch no se instala</td><td>Seguro es Python 3.13 o más. Instalá 3.12 y creá el entorno con <code>py -3.12 -m venv .venv</code>.</td></tr>
-    <tr><td>«No module named …»</td><td>El entorno no está activado (falta <code>(.venv)</code> al principio de la línea). Activalo.</td></tr>
-    <tr><td>Muy lento</td><td>Sin placa NVIDIA: <code>--fps 5 --modelo small</code> y tramos más cortos para probar.</td></tr>
-    <tr><td>Se cortó a la mitad</td><td>Mismo comando de nuevo: sigue donde quedó.</td></tr>
+    <tr><td>Doble clic y la ventana negra se cierra enseguida</td><td>Abrí una terminal en la carpeta <code>analizador</code> y escribí <code>&amp; ".\Abrir Analizador.bat"</code>: así queda el mensaje a la vista.</td></tr>
+    <tr><td>«Windows protegió su PC»</td><td>Más información → Ejecutar de todas formas. Es el archivo del repo.</td></tr>
+    <tr><td>No pudo instalar uv o Python</td><td>Revisá internet (y que el antivirus o la red del trabajo no bloqueen <code>astral.sh</code> o <code>github.com</code>). Volvé a abrirlo: retoma.</td></tr>
+    <tr><td>«Instalar lo que falta» da error</td><td>Mirá el registro de abajo. Casi siempre es internet o falta de disco (hacen falta unos 6 GB). Volvé a tocar el botón: sigue desde donde quedó.</td></tr>
+    <tr><td>Con placa NVIDIA dice «sin placa»</td><td>Actualizá el driver de NVIDIA, cerrá y abrí el Analizador, y tocá de nuevo «Instalar lo que falta».</td></tr>
+    <tr><td>La página no responde</td><td>Se cerró la ventana negra. Doble clic otra vez en <code>Abrir Analizador</code>.</td></tr>
+    <tr><td>Muy lento</td><td>Calidad «Rápida» y tramos más cortos para probar.</td></tr>
+    <tr><td>Se cortó a la mitad</td><td>«Partidos analizados» → Retomar: sigue donde quedó.</td></tr>
     <tr><td>El error de calibración es alto</td><td>Rehacé (<span class="tecla">R</span>) mirando el «peor punto». Marcá más puntos, repartidos.</td></tr>
-    <tr><td>Distancias raras (muy altas o bajas)</td><td>Revisá la medida de la cancha (<code>--largo</code>, <code>--ancho</code>) y la calibración.</td></tr>
+    <tr><td>Distancias raras (muy altas o bajas)</td><td>Revisá la medida de la cancha (paso 2) y la calibración.</td></tr>
     <tr><td>Los equipos están cruzados</td><td>A es el color que más aparece. Poné los nombres al revés en «Equipos y plantel».</td></tr>
     <tr><td>El Visor dice que el archivo no es válido</td><td>Tiene que ser el <code>partido.json</code> (no <code>datos.json</code>). Si sólo tenés datos.json: <code>python exportar.py &lt;carpeta&gt;</code>.</td></tr>
     <tr><td>No aparecen las caras en la Revisión</td><td>Hace falta el <b>archivo</b> de video (no YouTube), el mismo que se analizó. Si analizaste un link, es <code>tramo.mp4</code> de la carpeta de resultados.</td></tr>
