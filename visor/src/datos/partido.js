@@ -336,9 +336,24 @@ export function seSolapan(a, b, margen = 0.5) {
   return a.some(([i1, f1]) => b.some(([i2, f2]) => i1 < f2 - margen && i2 < f1 - margen))
 }
 
+// parecido de apariencia entre dos personas (el mejor entre sus tramos), si el analizador lo calculó
+export function parecido(modelo, p, o) {
+  const tabla = modelo.datos.parecidos
+  if (!tabla) return null
+  let mejor = null
+  for (const a of p.ids) {
+    for (const [b, sim] of tabla[a] || []) {
+      if (o.ids.some((x) => String(x) === String(b)) && (mejor == null || sim > mejor)) mejor = sim
+    }
+  }
+  return mejor
+}
+
 export function candidatosUnion(modelo, p) {
   // con quién se puede unir: mismo equipo, nunca en cancha al mismo tiempo.
-  // Ordenados por lo cerca (en tiempo y lugar) que termina uno y empieza el otro.
+  // Ordenados por lo cerca (en tiempo y lugar) que termina uno y empieza el otro y, si el
+  // analizador reconoció la apariencia, sobre todo por lo parecidos que son.
+  const umbral = modelo.datos.umbral_parecido
   return modelo.personas
     .filter((o) => o.raiz !== p.raiz && o.equipo === p.equipo && !o.descartado && !seSolapan(o.intervalos, p.intervalos))
     .map((o) => {
@@ -352,7 +367,11 @@ export function candidatosUnion(modelo, p) {
           if (!mejor || puntaje < mejor.puntaje) mejor = { hueco_s: hueco, dist_m: dist, puntaje, t: antes[1] }
         }
       }
-      return { persona: o, ...mejor }
+      const sim = umbral != null ? parecido(modelo, p, o) : null
+      // 0,1 de coseno sobre el umbral vale como 20 s menos de hueco (y 0,1 abajo, 20 s más)
+      const puntaje = mejor.puntaje - (sim != null ? 200 * (sim - umbral) : 0)
+      const nivel = sim == null ? null : sim >= umbral ? 'muy' : sim >= umbral - 0.05 ? 'algo' : 'poco'
+      return { persona: o, ...mejor, puntaje, parecido: sim, nivel }
     })
     .sort((a, b) => a.puntaje - b.puntaje)
 }

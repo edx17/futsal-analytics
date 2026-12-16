@@ -122,7 +122,9 @@ function Identidades({ modelo, rev, cambiarRev, fuente, todo, mostrar }) {
     <>
       <p className="dim chico" style={{ margin: 0 }}>
         Cada número es un tramo en que la IA siguió a alguien sin perderlo. Ponele nombre, o unilo con otro tramo del mismo
-        jugador: la primera sugerencia es la que termina más cerca (en tiempo y lugar) de donde empieza esta.
+        jugador: {modelo.datos.parecidos
+          ? 'las sugerencias van de la más parecida (por su apariencia) y cercana a la menos.'
+          : 'la primera sugerencia es la que termina más cerca (en tiempo y lugar) de donde empieza esta.'}
       </p>
       <datalist id="plantel">{rev.plantel.map((n) => <option key={n} value={n} />)}</datalist>
       <div className="tarjetas-rev">
@@ -196,6 +198,7 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
                 <span className="chico" style={{ minWidth: 0 }}>
                   <b>{c.persona.etiqueta}</b>{' '}
                   <span className="dim">· {c.hueco_s < 60 ? `${fmt(c.hueco_s, 1)} s` : formatoTiempo(c.hueco_s)} {c.persona.intervalos[0][0] > (p.intervalos[0]?.[0] ?? 0) ? 'después' : 'antes'}, a {fmt(c.dist_m)} m</span>
+                  {c.nivel && <span className={`chip parecido ${c.nivel}`}>{{ muy: 'Muy parecido', algo: 'Parecido', poco: 'Poco parecido' }[c.nivel]}</span>}
                 </span>
               </span>
               <span className="fila" style={{ gap: 4, flexWrap: 'nowrap' }}>

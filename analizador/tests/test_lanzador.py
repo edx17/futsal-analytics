@@ -21,6 +21,10 @@ def test_lee_el_avance_del_analizador():
     assert av['etapa'] == 'deteccion' and av['bloques'] == 3 and 'Retomo' in av['detalle']
     L.leer_linea(av, '  bloque 2/3 listo · 31.4 cuadros/s · faltan ~1.5 min')
     assert av['pct'] == pytest.approx(66.7) and av['falta_min'] == 1.5
+    L.leer_linea(av, 'Reconociendo a cada jugador por su apariencia …')
+    assert av['etapa'] == 'apariencia' and av['pct'] == 0
+    L.leer_linea(av, '  Apariencia: 50/200 cuadros')
+    assert av['pct'] == 25
     L.leer_linea(av, 'Separando equipos, siguiendo jugadores y uniendo tramos …')
     assert av['etapa'] == 'calculos' and av['falta_min'] is None
     L.leer_linea(av, 'Para verlo en el Visor: abrí /x/resultados/p/partido.json')

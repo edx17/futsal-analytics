@@ -260,6 +260,27 @@ con el que no era. Para que cada número sea una sola persona:
 - **Un arquero por arco**: el que más se ve en ese arco; los otros "arqueros" que estaban al
   mismo tiempo, o que tienen bastante camiseta de equipo, son jugadores.
 
+- **Apariencia** (`apariencia.py`): un modelo de reconocimiento de personas (OSNet-AIN,
+  entrenado para reconocer a la misma persona en cámaras distintas) saca de cada recorte una
+  "huella" de 512 números que resume complexión, piernas, calzado, pelo y ropa, dos veces por
+  segundo. El umbral se calibra solo en cada partido: compara dos jugadores distintos del
+  mismo equipo en el mismo instante contra el mismo seguimiento uno a tres segundos después.
+  Si ese partido no separa bien (toma muy lejana, video borroso), la apariencia no se usa.
+  Con la huella:
+  - se corta un seguimiento donde la persona cambia de apariencia y no vuelve (un cruce);
+  - se **veta** una unión automática si el final de un tramo y el comienzo del otro no se
+    parecen (nunca une sólo por parecido: en las pruebas eso empeoraba);
+  - el Visor ordena las sugerencias de «¿Es el mismo jugador…?» por parecido y lo marca
+    («Muy parecido», «Parecido», «Poco parecido»).
+
+  El modelo (8,7 MB, licencia MIT) se baja solo la primera vez a `analizador/modelos/` y se
+  verifica. Necesita `onnxruntime` (lo instala «Instalar lo que falta»). Las huellas se
+  guardan en `apariencia.npz` junto a la detección, así que «Actualizar» no las recalcula.
+  Con placa NVIDIA y `onnxruntime-gpu` va en la placa; si no, en el procesador (unos minutos
+  más por partido). Para no usarla: `--apariencia no`. Las huellas no salen de la compu: al
+  `partido.json` sólo van los 5 tramos más parecidos de cada uno (`parecidos`) y el umbral
+  (`umbral_parecido`).
+
 `tests/test_identidades.py` lo mide con el partido simulado (sabe quién es quién de verdad)
 y colores mal leídos a propósito.
 
@@ -268,9 +289,9 @@ revisión nueva (con el plantel de la anterior) en vez de ponerle nombres a la p
 
 ## Lo que esta versión todavía NO hace (y está previsto)
 
-- Saber **quién es quién** sola: cada número es un seguimiento, no un jugador. Se corta cuando dos
-  se cruzan. Por ahora se arregla en la Revisión del Visor (nombrar y unir tramos, con
-  sugerencias); más adelante se ayuda con los cambios de la toma en vivo.
+- Saber **quién es quién** sola: cada número es un seguimiento, no un jugador. La apariencia
+  ayuda a no mezclar y a sugerir, pero los nombres se ponen en la Revisión del Visor; más
+  adelante se ayuda con los cambios de la toma en vivo.
 - El **arquero-jugador** (5 contra 4) con camiseta de arquero en campo rival queda como "otros".
 - **Goles**: salen de la toma en vivo. Acá sólo hay candidatos a remate para revisar.
 - La pelota **por el aire** se proyecta en el piso más lejos de lo que está: los pases largos
@@ -303,5 +324,7 @@ Esta versión toma lecciones de dos proyectos abiertos (licencia MIT), reescrita
 
 ## Licencias
 
-RF-DETR (Apache 2.0), trackers / ByteTrack (Apache 2.0), supervision (MIT), yt-dlp (Unlicense).
+RF-DETR (Apache 2.0), trackers / ByteTrack (Apache 2.0), supervision (MIT), yt-dlp (Unlicense),
+onnxruntime (MIT), OSNet-AIN de Kaiyang Zhou (deep-person-reid, MIT; pesos MSMT17 convertidos a
+ONNX por mprib/osnet-ain-x1-0-msmt17-onnx).
 No se usa YOLO de Ultralytics (AGPL).

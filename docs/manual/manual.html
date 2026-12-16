@@ -226,6 +226,11 @@ git pull</pre>
   Mientras lo uses, <b>dejala abierta</b> (podés minimizarla). Si la cerrás, la página del navegador deja de responder; para volver, doble clic otra vez en <code>Abrir Analizador</code>. Si estaba analizando, tocá «Retomar» y sigue donde quedó.
 </div>
 
+<div class="caja">
+  <b class="t">El reconocimiento por apariencia</b>
+  La primera vez que analizás, baja un modelo chico (8,7 MB) que reconoce a cada persona por su complexión, piernas, calzado y pelo. Se baja una sola vez y queda en la carpeta <code>analizador/modelos</code>. Suma unos minutos por partido (menos con placa NVIDIA); la barra de avance lo muestra como «Apariencia».
+</div>
+
 <div class="caja verde">
   <b class="t">Todo queda en tu compu</b>
   El Analizador es una página que corre en tu propia máquina (<code>127.0.0.1</code>), con una clave que cambia cada vez que lo abrís: nadie más puede entrar, ni desde la red de tu casa. No sube el video a ningún lado.
@@ -446,7 +451,7 @@ pip install -r requirements.txt</pre>
 <ul>
   <li><b>Las fotos</b>: cuatro recortes del video, con el jugador marcado: al empezar el tramo, dos del medio y al terminar. Tocá una para ver ese momento. Si en las fotos aparecen dos personas distintas, la IA se confundió a mitad del tramo: ponele el nombre del que más aparece.</li>
   <li><b>¿Quién es?</b>: escribí el nombre y <b>Guardar</b>. Si cargaste el plantel, te lo sugiere. <b>Si ponés el mismo nombre en dos tramos, quedan unidos</b>: en las tablas aparece un solo jugador. El rol (arquero o jugador) y el equipo son los de la mayor parte de su tiempo. Si el mismo nombre está en dos tramos a la vez, la tarjeta te avisa: uno de los dos es otra persona.</li>
-  <li><b>¿Es el mismo jugador que…?</b>: hasta 3 sugerencias de tramos que pueden ser la misma persona, ordenadas por lo cerca que termina uno y empieza el otro (por ejemplo, «6,0 s antes, a 5 m»), cada una con la <b>foto</b> de ese tramo más cercana al cambio: si es la misma persona, se ve a simple vista. <b>Ver</b> te lleva al momento del cambio; <b>Unir</b> los junta en un solo jugador y suma sus metros, toques y pases.</li>
+  <li><b>¿Es el mismo jugador que…?</b>: hasta 3 sugerencias de tramos que pueden ser la misma persona, ordenadas por lo parecidos que son (la IA compara complexión, piernas, calzado y pelo; lo marca con «Muy parecido», «Parecido» o «Poco parecido») y por lo cerca que termina uno y empieza el otro (por ejemplo, «6,0 s antes, a 5 m»), cada una con la <b>foto</b> de ese tramo más cercana al cambio: si es la misma persona, se ve a simple vista. <b>Ver</b> te lleva al momento del cambio; <b>Unir</b> los junta en un solo jugador y suma sus metros, toques y pases.</li>
   <li><b>No es un jugador</b>: para un suplente que calentaba, un DT, alguien del público. Deja de contar.</li>
   <li><b>Deshacer uniones</b>: si uniste mal.</li>
 </ul>
@@ -540,7 +545,7 @@ pip install -r requirements.txt</pre>
 
 <h2>Lo que todavía no hace</h2>
 <ul>
-  <li><b>Reconocer a cada jugador sola</b>: por eso la Revisión. Más adelante se va a ayudar con los cambios cargados en la toma de datos en vivo.</li>
+  <li><b>Ponerle nombre a cada jugador sola</b>: reconoce a cada persona por su apariencia para no mezclarlas y para sugerirte uniones, pero los nombres los ponés vos en la Revisión. Más adelante se va a ayudar con los cambios cargados en la toma de datos en vivo.</li>
   <li><b>Arquero-jugador</b> (5 contra 4) con camiseta de arquero en campo rival: puede quedar como «otros».</li>
   <li><b>Pelota por el aire</b>: se proyecta en el piso más lejos de lo que está; los pases largos por arriba pueden salir corridos.</li>
   <li><b>Goles automáticos</b>: salen de la revisión (o, más adelante, de la toma en vivo).</li>
@@ -569,6 +574,7 @@ pip install -r requirements.txt</pre>
     <tr><td>El Visor dice que el archivo no es válido</td><td>Tiene que ser el <code>partido.json</code> (no <code>datos.json</code>). Si sólo tenés datos.json: <code>python exportar.py &lt;carpeta&gt;</code>.</td></tr>
     <tr><td>No aparecen las fotos ni los clips en la Revisión</td><td>El partido se analizó con una versión anterior. En el Analizador, en «Partidos analizados», tocá <b>Actualizar</b> y después «Analizar»: no vuelve a detectar ni a calibrar. Volvé a abrir el nuevo <code>partido.json</code> en el Visor (si los seguimientos cambiaron, la revisión de nombres empieza de nuevo; el plantel y los equipos se conservan).</td></tr>
     <tr><td>Hay varios «arqueros», o un número muestra a distintas personas</td><td>Pasaba con la versión anterior del Analizador. Tocá <b>Actualizar</b> en ese partido: el seguimiento nuevo corta donde cambia la persona y deja un solo arquero por arco.</td></tr>
+    <tr><td>«No pude bajar el modelo de apariencia» o «Falta onnxruntime»</td><td>Analiza igual, sin reconocer por apariencia. Tocá «Instalar lo que falta» en el paso 1 y revisá que la red deje entrar a <code>huggingface.co</code>; la próxima vez lo baja.</td></tr>
     <tr><td>El video de YouTube no coincide con la cancha 2D</td><td>En «Elegir video», ajustá el segundo de inicio (tiene que ser el mismo <code>--desde</code> del análisis).</td></tr>
     <tr><td>Perdí la revisión</td><td>Si la descargaste: ⋮ → Cargar una revisión. Si no, se borró con los datos del navegador: descargala siempre al terminar.</td></tr>
     <tr><td>/video-analytics me manda al inicio</td><td>Tenés que entrar con el usuario superusuario. Si no anda con ese, los cambios todavía no están publicados (capítulo 3).</td></tr>

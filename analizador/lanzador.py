@@ -39,6 +39,7 @@ PAQUETES = [  # (nombre del paquete, para qué, obligatorio)
     ('numpy', 'Cálculos', True),
     ('yt-dlp', 'Bajar videos de YouTube', True),
     ('imageio-ffmpeg', 'Cortar el video', True),
+    ('onnxruntime', 'Reconocer a cada jugador por su apariencia', True),
 ]
 
 CALIDADES = {
@@ -206,6 +207,17 @@ def leer_linea(av, linea):
             av.update(etapa='deteccion', bloque=k, bloques=n, pct=round(100 * k / n, 1),
                       velocidad=float(m.group(3)), falta_min=float(m.group(4)),
                       detalle=f'Minuto {k} de {n} listo')
+    elif s.startswith('Bajando el modelo de apariencia'):
+        av.update(etapa='apariencia', pct=None, falta_min=None, detalle='Bajando el modelo de apariencia (una sola vez)…')
+    elif s.startswith('Reconociendo a cada jugador'):
+        av.update(etapa='apariencia', pct=0, falta_min=None, detalle='Reconociendo a cada jugador por su apariencia…')
+    elif s.startswith('Apariencia:'):
+        m = re.match(r'Apariencia: (\d+)/(\d+)', s)
+        if m and int(m.group(2)):
+            av.update(etapa='apariencia', pct=round(100 * int(m.group(1)) / int(m.group(2)), 1),
+                      detalle=f'Apariencia: {m.group(1)} de {m.group(2)} cuadros')
+    elif s.startswith('Uso las huellas de apariencia'):
+        av.update(etapa='apariencia', pct=100, detalle='La apariencia ya estaba calculada.')
     elif s.startswith('Separando equipos') or s.startswith('Arqueros, árbitros'):
         av.update(etapa='calculos', pct=None, falta_min=None, detalle='Separando equipos, arqueros, árbitros y pelota…')
     elif s.startswith('Armando el video'):

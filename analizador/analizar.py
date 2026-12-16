@@ -58,6 +58,7 @@ import cancha as C  # noqa: E402
 import eventos as EV  # noqa: E402
 import exportar as EX  # noqa: E402
 import fotos as FO  # noqa: E402
+import apariencia as AP  # noqa: E402
 import metricas as M  # noqa: E402
 import pelota as PE  # noqa: E402
 import roles as RO  # noqa: E402
@@ -379,6 +380,8 @@ def seguir(cuadros, fps_real):
                 d = min(ps, key=lambda p: sum(abs(a - b) for a, b in zip(p['caja'], caja)))
                 j = {'id': base[eq] + int(tid), 'equipo': eq, 'x': round(d['x'], 2), 'y': round(d['y'], 2),
                      'caja': [int(v) for v in caja], 'color': d.get('color')}
+                if d.get('huella') is not None:
+                    j['huella'] = d['huella']
                 if '_verdad' in d:  # sólo en el partido simulado: quién es de verdad, para medir errores
                     j['_verdad'] = d['_verdad']
                 jugadores.append(j)
@@ -438,7 +441,30 @@ def cortar_tramos(cuadros, fps_real):
     return cortes
 
 
-def unir_seguimientos(cuadros, vel_media=UNIR_VEL_MS, hueco_max=UNIR_HUECO_S):
+def cortar_por_apariencia(cuadros, umbral):
+    """Corta un seguimiento donde la huella de apariencia cambia: el seguidor pasó a otra persona
+    (típico: dos compañeros que se cruzan, con la misma camiseta). Devuelve cuántos cortes hizo."""
+    if umbral is None:
+        return 0
+    por_tramo = AP.huellas_por_tramo(cuadros)
+    cortes = {k: AP.cambios(lista, umbral) for k, lista in por_tramo.items()}
+    cortes = {k: v for k, v in cortes.items() if v}
+    if not cortes:
+        return 0
+    nuevo_id = max(j['id'] for c in cuadros for j in c['jugadores']) + 1
+    ids = {}
+    for k, ts in cortes.items():
+        ids[k] = [k] + list(range(nuevo_id, nuevo_id + len(ts)))
+        nuevo_id += len(ts)
+    for c in cuadros:
+        for j in c['jugadores']:
+            if j['id'] in cortes:
+                parte = sum(1 for t in cortes[j['id']] if c['t'] >= t)
+                j['id'] = ids[j['id']][parte]
+    return sum(len(v) for v in cortes.values())
+
+
+def unir_seguimientos(cuadros, vel_media=UNIR_VEL_MS, hueco_max=UNIR_HUECO_S, umbral_ap=None):
     """Une los pedazos: si un seguimiento termina y otro del MISMO equipo empieza poco después,
     cerca de donde se lo esperaba (siguiendo su carrera) y con la misma camiseta, son el mismo
     jugador. Si hay dos candidatos parecidos no se une: un tramo cortado se une en la revisión
@@ -452,6 +478,11 @@ def unir_seguimientos(cuadros, vel_media=UNIR_VEL_MS, hueco_max=UNIR_HUECO_S):
             tr['pos'].append((c['t'], j['x'], j['y']))
             if j.get('color') is not None:
                 tr['col'].append(j['color'])
+    huellas = AP.huellas_por_tramo(cuadros) if umbral_ap is not None else {}
+    for k, tr in tramos.items():
+        if k in huellas:
+            tr['ap_ini'] = AP.huella_media(huellas[k], hasta=tr['ini'] + 2.0)
+            tr['ap_fin'] = AP.huella_media(huellas[k], desde=tr['fin'] - 2.0)
     for tr in tramos.values():
         # velocidad al final (último medio segundo) para estimar dónde reaparece
         ult = [p for p in tr['pos'] if p[0] >= tr['fin'] - 0.5]
@@ -480,6 +511,13 @@ def unir_seguimientos(cuadros, vel_media=UNIR_VEL_MS, hueco_max=UNIR_HUECO_S):
                 continue
             hueco = tb['ini'] - ta['fin']
             if not 0 < hueco <= hueco_max:
+                continue
+            # la apariencia sólo veta: si no se parecen, no se unen aunque todo lo demás cierre.
+            # (No se usa para unir de más: dos compañeros con la misma ropa pueden parecerse
+            # tanto como uno consigo mismo. Esas uniones las sugiere el Visor, ordenadas por parecido.)
+            ap = (AP.coseno(ta['ap_fin'], tb['ap_ini'])
+                  if ta.get('ap_fin') is not None and tb.get('ap_ini') is not None else None)
+            if ap is not None and ap < umbral_ap:
                 continue
             h = min(hueco, 1.0)  # la carrera se proyecta como mucho un segundo
             esperado = (ta['p_fin'][0] + ta['v_fin'][0] * h, ta['p_fin'][1] + ta['v_fin'][1] * h)
@@ -775,8 +813,17 @@ def procesar(cuadros, fps_real):
     asignar_equipos(cuadros)
     seguir(cuadros, fps_real)
     cortar_tramos(cuadros, fps_real)
+    cal_ap = AP.calibrar(cuadros) if any(j.get('huella') is not None for c in cuadros for j in c['jugadores']) else None
+    umbral_ap = cal_ap and cal_ap['umbral']
+    if cal_ap:
+        if umbral_ap is None:
+            log('Apariencia: en este video no alcanza para distinguir a los jugadores; sigo sin ella.')
+        else:
+            n = cortar_por_apariencia(cuadros, umbral_ap)
+            log(f'Apariencia: umbral {umbral_ap:.2f} (distintos ≤ {cal_ap["distintas_p90"]:.2f}, '
+                f'mismo ≈ {cal_ap["mismas_p50"]:.2f}) · {n} cortes donde cambió la persona')
     sacados = sacar_quietos_afuera(cuadros, fps_real)
-    antes, _ = unir_seguimientos(cuadros)
+    antes, _ = unir_seguimientos(cuadros, umbral_ap=umbral_ap)
     # el equipo de cada seguimiento final: el que más veces tuvo
     votos = {}
     for c in cuadros:
@@ -800,6 +847,7 @@ def procesar(cuadros, fps_real):
     filas = M.metricas(cuadros, roles, fps_real)
     for r in filas:
         r['toques'] = res_ev.get('toques_por_id', {}).get(r['id'], 0)
+    res_ev['apariencia'] = cal_ap
     return roles, info_pelota, eventos, res_ev, filas, antes, sacados
 
 
@@ -818,6 +866,8 @@ def main():
     ap.add_argument('--lote', type=int, default=0, help='Cuadros por tanda (0 = automático)')
     ap.add_argument('--pelota-fina', choices=['auto', 'si', 'no'], default='auto',
                     help='Buscar la pelota también en recortes a tamaño real (más lento; auto = sí con GPU)')
+    ap.add_argument('--apariencia', choices=['si', 'no'], default='si',
+                    help='Reconocer a cada jugador por su apariencia para no mezclarlos (baja un modelo de 8,7 MB)')
     ap.add_argument('--no-abrir', action='store_true', help='No abrir el informe al terminar')
     args = ap.parse_args()
 
@@ -853,6 +903,14 @@ def main():
     cuadros, fps_real, seg = detectar(ruta, desde, duracion, cal, args.fps, lote, args.modelo, fina, args.salida, firma_calib)
     if not cuadros:
         sys.exit('No se analizó ningún cuadro.')
+    if args.apariencia == 'si':
+        modelo_ap = AP.cargar_modelo(log)
+        if modelo_ap:
+            log('Reconociendo a cada jugador por su apariencia' + (' (placa de video)' if modelo_ap.en_gpu else '') + ' …')
+            t_ap = time.time()
+            n = AP.calcular(ruta, cuadros, modelo_ap, args.salida,
+                            f'{os.path.basename(ruta)}|{os.path.getsize(ruta)}|{args.fps}|{args.modelo}', log)
+            log(f'Apariencia: {n} huellas en {time.time() - t_ap:.0f} s')
     roles, info_pelota, eventos, res_ev, filas, antes, sacados = procesar(cuadros, fps_real)
     res = resumen(cuadros, filas, seg, cuadros[-1]['t'] - cuadros[0]['t'], {'antes': antes, 'sacados': sacados},
                   info_pelota, roles, cal, res_ev)
@@ -870,9 +928,12 @@ def main():
 
     guardar_csv(os.path.join(args.salida, 'jugadores.csv'), filas)
     guardar_csv(os.path.join(args.salida, 'eventos.csv'), eventos)
+    parecidos = AP.parecidos(cuadros, roles, (res.get('apariencia') or {}).get('umbral'))
     for c in cuadros:
         c.pop('personas', None)
         c.pop('pelotas', None)
+        for j in c['jugadores']:
+            j.pop('huella', None)
     with open(os.path.join(args.salida, 'eventos.json'), 'w', encoding='utf-8') as fh:
         json.dump(eventos, fh, ensure_ascii=False, indent=1)
     with open(os.path.join(args.salida, 'datos.json'), 'w', encoding='utf-8') as fh:
@@ -883,7 +944,7 @@ def main():
     meta = {'titulo': os.path.basename(os.path.normpath(args.salida)), 'video_fuente': args.video, 'desde': args.desde,
             'video_descargado': not os.path.exists(args.video), 'fps': round(fps_real, 3), 'largo': C.LARGO,
             'ancho': C.ANCHO, 'calibracion_error_m': cal.error_m, 'modelo': args.modelo}
-    datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles(cuadros), calib.get('tam_video'))
+    datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles(cuadros), calib.get('tam_video'), parecidos)
     n_fotos, n_clips = FO.agregar(datos_visor, ruta, cuadros, log)
     log(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
     EX.guardar(os.path.join(args.salida, 'partido.json'), datos_visor)

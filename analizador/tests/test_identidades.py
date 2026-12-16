@@ -45,3 +45,39 @@ def test_un_arquero_por_arco(semilla):
     for k, r in roles.items():
         if r['rol'] == 'arquero':
             assert por[k].most_common(1)[0][0].startswith('arq'), f'#{k} no es arquero: {por[k].most_common(2)}'
+
+
+def _huellas(cuadros, semilla):
+    """Como un modelo de re-identificación: compañeros se parecen (misma ropa), cada uno con lo suyo."""
+    rng = np.random.default_rng(semilla + 7)
+    vec = {}
+
+    def v(k):
+        if k not in vec:
+            x = rng.normal(size=64)
+            vec[k] = x / np.linalg.norm(x)
+        return vec[k]
+    for i, c in enumerate(cuadros):
+        if i % 5 == 0:
+            for p in c['personas']:
+                h = 0.8 * v('eq' + p['_verdad'].split('-')[0]) + 0.32 * v(p['_verdad']) + 0.04 * rng.normal(size=64)
+                p['huella'] = (h / np.linalg.norm(h)).astype(np.float32)
+
+
+def test_con_apariencia_no_empeora():
+    C.configurar(S.L, S.A)
+    resultados = []
+    for usar in (False, True):
+        cuadros = S.simular(150, 3)
+        if usar:
+            _huellas(cuadros, 3)
+        roles, _, _, res_ev, *_ = AN.procesar(cuadros, S.FPS)
+        por = collections.defaultdict(collections.Counter)
+        for c in cuadros:
+            for j in c['jugadores']:
+                por[j['id']][j['_verdad']] += 1
+        malos = sum(sum(v.values()) - v.most_common(1)[0][1] for v in por.values())
+        resultados.append((malos, len(por), res_ev.get('apariencia')))
+    (sin, n_sin, _), (con, n_con, cal) = resultados
+    assert cal and cal['umbral'] is not None
+    assert con <= sin and n_con <= n_sin + 2
