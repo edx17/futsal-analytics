@@ -59,6 +59,7 @@ import eventos as EV  # noqa: E402
 import exportar as EX  # noqa: E402
 import fotos as FO  # noqa: E402
 import apariencia as AP  # noqa: E402
+import reanudaciones as RE  # noqa: E402
 import metricas as M  # noqa: E402
 import pelota as PE  # noqa: E402
 import roles as RO  # noqa: E402
@@ -382,6 +383,8 @@ def seguir(cuadros, fps_real):
                      'caja': [int(v) for v in caja], 'color': d.get('color')}
                 if d.get('huella') is not None:
                     j['huella'] = d['huella']
+                if d.get('cortada'):
+                    j['cortada'] = True
                 if '_verdad' in d:  # sólo en el partido simulado: quién es de verdad, para medir errores
                     j['_verdad'] = d['_verdad']
                 jugadores.append(j)
@@ -748,7 +751,11 @@ def informe_html(carpeta, res, filas, eventos, args):
         filas_ev = []
         for e in eventos:
             if e['tipo'] == 'remate':
-                d = f"#{e['id']} remata a {e['vel_kmh']} km/h desde {e['distancia_m']} m" + (' (al arco)' if e['al_arco'] else '')
+                vel = f" a {e['vel_kmh']} km/h" if e.get('vel_kmh') else ''
+                d = (f"#{e['id']} remata{vel} desde {e['distancia_m']} m" + (' (al arco)' if e['al_arco'] else '')
+                     + (' · PROBABLE GOL (después hubo saque del medio)' if e.get('gol_probable') else ''))
+            elif e['tipo'] == 'saque':
+                d = RE.NOMBRES.get(e['despues_de'], e['saque']) + f" · parado desde {e['parado_desde']:.1f} s"
             elif e['tipo'] == 'pase':
                 d = f"#{e['de']} → #{e['a']} ({e['largo_m']} m)"
             else:
@@ -788,12 +795,15 @@ modelo RF-DETR {args.modelo} · {args.fps} cuadros/s · cancha {C.LARGO:g} × {C
 </div>
 <h2>El juego (estimaciones)</h2>
 <p class="aviso">Posesión, pases, recuperaciones y remates salen de "qué jugador está pegado a la pelota". Son estimaciones para
-revisar, no datos confirmados. Los goles salen de la toma en vivo.</p>
+revisar, no datos confirmados. Con la pelota parada (lateral, corner, saque de arco, festejo de un gol) no se cuentan.
+Un saque del medio en medio del partido quiere decir que hubo un gol: confirmalo en la Revisión del Visor.</p>
 <div class="kpis">
 <div class="k"><b>{'—' if pa is None else f'{pa:.0f}% / {pb:.0f}%'}</b>Posesión A / B (sobre el {pos.get('cobertura_pct', 0)}% del tiempo que se pudo asignar)</div>
 <div class="k"><b>{res['pases']['A']} / {res['pases']['B']}</b>Pases A / B</div>
 <div class="k"><b>{res['recuperaciones']['A']} / {res['recuperaciones']['B']}</b>Recuperaciones A / B</div>
 <div class="k"><b>{res['remates_candidatos']['A']} / {res['remates_candidatos']['B']}</b>Candidatos a remate A / B</div>
+<div class="k"><b>{res.get('goles_probables', {}).get('A', 0)} / {res.get('goles_probables', {}).get('B', 0)}</b>Goles probables A / B (por el saque del medio que sigue)</div>
+<div class="k"><b>{'—' if res.get('tiempo_efectivo_pct') is None else f"{res['tiempo_efectivo_pct']:.0f}%"}</b>Tiempo con la pelota en juego</div>
 <div class="k"><b>{res['toques_en_area_rival']['A']} / {res['toques_en_area_rival']['B']}</b>Toques en el área rival A / B</div>
 </div>
 <h2>Video con el radar</h2><video src="resultado.mp4" controls muted></video>
@@ -811,6 +821,7 @@ def procesar(cuadros, fps_real):
     """Todo lo que viene después de detectar: equipos, seguimiento, roles, pelota, eventos y métricas."""
     log('Separando equipos, siguiendo jugadores y uniendo tramos …')
     asignar_equipos(cuadros)
+    n_cortadas = M.cajas_cortadas(cuadros)
     seguir(cuadros, fps_real)
     cortar_tramos(cuadros, fps_real)
     cal_ap = AP.calibrar(cuadros) if any(j.get('huella') is not None for c in cuadros for j in c['jugadores']) else None
@@ -848,6 +859,8 @@ def procesar(cuadros, fps_real):
     for r in filas:
         r['toques'] = res_ev.get('toques_por_id', {}).get(r['id'], 0)
     res_ev['apariencia'] = cal_ap
+    total_det = sum(len(c['personas']) for c in cuadros)
+    res_ev['cajas_cortadas_pct'] = round(100 * n_cortadas / total_det, 1) if total_det else 0
     return roles, info_pelota, eventos, res_ev, filas, antes, sacados
 
 
@@ -944,7 +957,7 @@ def main():
     meta = {'titulo': os.path.basename(os.path.normpath(args.salida)), 'video_fuente': args.video, 'desde': args.desde,
             'video_descargado': not os.path.exists(args.video), 'fps': round(fps_real, 3), 'largo': C.LARGO,
             'ancho': C.ANCHO, 'calibracion_error_m': cal.error_m, 'modelo': args.modelo}
-    datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles(cuadros), calib.get('tam_video'), parecidos)
+    datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles_en_juego(cuadros, res_ev), calib.get('tam_video'), parecidos)
     n_fotos, n_clips = FO.agregar(datos_visor, ruta, cuadros, log)
     log(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
     EX.guardar(os.path.join(args.salida, 'partido.json'), datos_visor)

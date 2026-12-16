@@ -243,7 +243,7 @@ function Remates({ modelo, cambiarRev, todo }) {
   return (
     <>
       <p className="dim chico" style={{ margin: 0 }}>
-        La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo. Mirá la jugada y elegí qué pasó.
+        La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo (y no la recibe un compañero). Si después hubo un saque del medio, lo marca «¿Fue gol?». Mirá la jugada y elegí qué pasó.
       </p>
       <div className="tarjetas-rev">
         {lista.map((e) => (
@@ -256,6 +256,14 @@ function Remates({ modelo, cambiarRev, todo }) {
               <span className="dim chico num">{formatoTiempo(e.t)}</span>
             </div>
             <span>{textoEvento(e, modelo)}</span>
+            {e.gol_probable && e.estado === 'sin revisar' && (
+              <div className="aviso-caja">
+                <span>
+                  <b>¿Fue gol?</b> Después hubo un saque del medio de {modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.
+                  {e.origen === 'saque del medio' ? ' La IA no vio el remate: es el último toque antes del gol.' : ''}
+                </span>
+              </div>
+            )}
             {e.clip
               ? <Clip clip={e.clip} t={e.t} leyenda="Recuadro: quién remata · amarillo: la pelota" />
               : <MiniRemate modelo={modelo} e={e} />}

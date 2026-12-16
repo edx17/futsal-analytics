@@ -200,7 +200,7 @@ el segundo del video, para ir a verlos.
 5. Si tenés ganas: 3 o 4 pases y 1 o 2 remates de la lista de eventos, con un "estuvo bien" o "no
    fue así". Es lo que nos dice qué tan confiables son.
 
-## Cómo trabaja (versión 3: adaptada a futsal)
+## Cómo trabaja (versión 4: adaptada a futsal)
 
 1. **Detecta** personas y **todos los candidatos a pelota** de cada cuadro, por bloques de un
    minuto que se pueden retomar. La pelota se busca además en recortes a tamaño real del video
@@ -222,12 +222,31 @@ el segundo del video, para ir a verlos.
    y que se puede recorrer a una velocidad posible. Lo que se queda quieto 20 s o más en el mismo
    lugar (el punto penal, una pelota de repuesto) no es la pelota. Si no se la ve, la secuencia se
    corta: sólo se completan huecos de hasta 0,6 s, y se marcan (en el radar se ve hueca).
-8. **El juego**: la tiene quien está a menos de 1 m (si un rival está casi igual de cerca, es una
-   disputa). Entre dos controles seguidos: mismo equipo = pase; otro equipo = recuperación. Una
-   pelota que sale a más de 43 km/h hacia el arco rival después de un control es un candidato a remate.
-9. **Lo físico**, con las zonas de intensidad de futsal: caminar (< 6 km/h), trote (6-12),
+8. **Pelota parada** (`reanudaciones.py`): reconoce cuándo el partido está parado y no cuenta
+   nada ahí (ni posesión, ni pases, ni recuperaciones):
+   - **saque del medio**: cada equipo en su mitad, alguien en el punto central sin rivales a
+     menos de 3 m, por lo menos 1,5 s. No necesita ver la pelota. El primero del video es el
+     inicio; uno después de cambiar de lado es el segundo tiempo; **cualquier otro quiere decir
+     que hubo un gol** del equipo que no saca. El último remate (o el último toque) de ese
+     equipo queda como **«¿Fue gol?»** para confirmar en la Revisión;
+   - **lateral y corner**: la pelota quieta sobre la banda o en la esquina después de irse
+     afuera o de no verse un rato (una pisada cerca de la línea no cuenta);
+   - **saque de arco**: la pelota se va por el fondo y la toma el arquero en su área.
+9. **El juego**: la tiene quien está a menos de 1 m (si un rival está casi igual de cerca, es una
+   disputa). Entre dos controles seguidos: mismo equipo = pase; otro equipo = recuperación. Un
+   rival que pasa pegado a la pelota un instante (menos de 0,25 s) entre dos del mismo equipo la
+   rozó: no son dos recuperaciones. Una pelota que sale a más de 43 km/h hacia el arco rival
+   después de un control es un candidato a remate, **salvo** que la reciba un compañero lejos
+   del arco (es un pase, como el saque largo del arquero al pivot) o que salga de la otra mitad
+   sin que se la vea llegar al arco.
+10. **Lo físico**, con las zonas de intensidad de futsal: caminar (< 6 km/h), trote (6-12),
    media (12-18), alta (18-25) y sprint (> 25). Esfuerzos de alta intensidad y sprints de 1 s o
-   más. Las distancias nunca se suman a través de un hueco del seguimiento.
+   más. Las distancias nunca se suman a través de un hueco del seguimiento. **Cajas cortadas**:
+   cuando le tapan las piernas a alguien (al arquero, el arco y la red, todo el tiempo) la caja
+   termina más arriba y el pie "salta" metros; se compara el alto de cada caja con el normal de
+   una persona a esa altura de la imagen y las muy bajas no se usan para medir. La velocidad
+   máxima es la mayor **sostenida durante 1 s**, como la miden los GPS: un pico de un cuadro es
+   ruido.
 
 ### Los archivos que deja
 
@@ -237,7 +256,7 @@ el segundo del video, para ir a verlos.
 | `resultado.mp4` | El video con cada uno marcado (ARQ = arquero, ARB = árbitro) y el radar 2D abajo |
 | `calor_A.png`, `calor_B.png`, `calor_pelota.png` | Mapas de calor |
 | `jugadores.csv` | Por seguimiento: rol, distancia total y por zona, velocidades, esfuerzos, sprints, toques |
-| `eventos.csv`, `eventos.json` | Pases, recuperaciones y candidatos a remate, con segundo del video y confianza |
+| `eventos.csv`, `eventos.json` | Pases, recuperaciones, candidatos a remate (con «probable gol») y saques (inicio, después de un gol, lateral, corner, saque de arco), con segundo del video y confianza |
 | `partido.json` | **Lo que abre el Visor** (`../visor`): todo el partido en un archivo para verlo y revisarlo, con las fotos y los clips para la Revisión |
 | `datos.json` | Las posiciones en metros cuadro por cuadro, los roles, la calibración y los eventos |
 | `calibracion.json`, `calibracion.jpg` | La calibración y cómo queda dibujada sobre el video |
@@ -293,7 +312,9 @@ revisión nueva (con el plantel de la anterior) en vez de ponerle nombres a la p
   ayuda a no mezclar y a sugerir, pero los nombres se ponen en la Revisión del Visor; más
   adelante se ayuda con los cambios de la toma en vivo.
 - El **arquero-jugador** (5 contra 4) con camiseta de arquero en campo rival queda como "otros".
-- **Goles**: salen de la toma en vivo. Acá sólo hay candidatos a remate para revisar.
+- **Goles seguros**: se deducen del saque del medio que viene después y se confirman en la
+  Revisión. Un gol al final del video (sin el saque) no se ve.
+- **Tiros libres y penales**: todavía no se reconocen como pelota parada.
 - La pelota **por el aire** se proyecta en el piso más lejos de lo que está: los pases largos
   por arriba pueden salir corridos.
 - Escribir en la app.
@@ -309,7 +330,16 @@ python -m pytest tests
 ```
 
 `python simular.py` arma un partido simulado completo (5 contra 5, arqueros, árbitros, cambios,
-jugadores tapados) y lo pasa por el mismo análisis: es el partido de ejemplo del Visor.
+jugadores tapados, goles con su saque del medio, laterales, corners, saques de arco, pases de
+primera y cajas con el ruido de un detector real: bamboleo del pie y piernas tapadas) y lo pasa
+por el mismo análisis: es el partido de ejemplo del Visor. `simular(..., verdad={})` deja lo que
+pasó de verdad, y `tests/test_reanudaciones.py` compara contra eso: en 5 minutos simulados
+encuentra todos los goles, casi todos los laterales, ~85 % de los pases (casi sin falsos), los
+remates sin pases disfrazados, y la distancia de los jugadores con ±3 % de error (el arquero,
++4 a +13 %).
+
+**El simulador sólo prueba lo que se le enseñó.** Lo que vale es comparar con un partido real
+revisado a mano: ver `docs/validacion.md`.
 
 ## De dónde salen algunas ideas
 

@@ -24,8 +24,8 @@ import sys
 FORMATO, VERSION = 'virtualclub-partido', 1
 # Sube cada vez que el analizador arma mejor el partido (aunque el formato no cambie): el
 # Analizador ofrece «Actualizar» a los partidos hechos con una versión anterior.
-# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia
-ANALISIS = 3
+# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia · 4: pelota parada, goles y distancias
+ANALISIS = 4
 COLORES = {'A': '#338ced', 'B': '#e76624'}  # azul / naranja: se distinguen también con daltonismo
 
 
@@ -140,7 +140,7 @@ def desde_datos_json(carpeta):
             'video_descargado': os.path.exists(os.path.join(carpeta, 'tramo.mp4')),
             'fps': None, 'largo': largo, 'ancho': ancho, 'calibracion_error_m': cal.get('error_m')}
     return partido(meta, cuadros, roles, filas, d.get('eventos') or eventos, {**res, **res_ev},
-                   EV.controles(cuadros), cal.get('tam_video'))
+                   EV.controles_en_juego(cuadros, res_ev), cal.get('tam_video'))
 
 
 def buscar_video(carpeta):

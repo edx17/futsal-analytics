@@ -193,6 +193,7 @@ export function crearModelo(d, rev = revisionVacia()) {
     const estado = rev.eventos?.[e.id_evento] || 'sin revisar'
     const ev = { ...e, estado }
     if (e.tipo === 'remate') ev.quien = raiz(e.id)
+    else if (e.tipo === 'saque') ev.quien = e.id == null ? null : raiz(e.id)
     else {
       ev.de = raiz(e.de)
       ev.a = raiz(e.a)
@@ -233,6 +234,8 @@ export function crearModelo(d, rev = revisionVacia()) {
       remates: rem.length,
       remates_al_arco: rem.filter((e) => (e.estado === 'sin revisar' ? e.al_arco : e.estado === 'al_arco' || e.estado === 'gol')).length,
       goles: rem.filter((e) => e.estado === 'gol').length,
+      // deducidos del saque del medio que vino después, todavía sin confirmar
+      goles_probables: rem.filter((e) => e.estado === 'sin revisar' && e.gol_probable).length,
       toques_area: d.resumen?.toques_en_area_rival?.[eq] ?? null,
       distancia_m: gente.reduce((s, p) => s + p.distancia_m, 0),
       sprints: gente.reduce((s, p) => s + p.sprints, 0),

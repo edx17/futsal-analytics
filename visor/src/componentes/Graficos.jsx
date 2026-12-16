@@ -222,13 +222,23 @@ export function textoEvento(e, modelo) {
   if (e.tipo === 'pase') return `Pase de ${n(e.de)} a ${n(e.a)}${e.largo_m >= 1 ? ` · ${fmt(e.largo_m)} m` : ''}`
   if (e.tipo === 'recuperacion') return `${n(e.a)} recupera (pierde ${n(e.de)})`
   if (e.tipo === 'remate') {
-    const q = e.estado === 'gol' ? 'Gol' : e.estado === 'al_arco' || (e.estado === 'sin revisar' && e.al_arco) ? 'Remate al arco' : 'Remate'
-    return `${q} de ${n(e.quien)} · ${e.vel_kmh} km/h desde ${fmt(e.distancia_m)} m`
+    const q = e.estado === 'gol' ? 'Gol' : e.estado === 'sin revisar' && e.gol_probable ? 'Probable gol'
+      : e.estado === 'al_arco' || (e.estado === 'sin revisar' && e.al_arco) ? 'Remate al arco' : 'Remate'
+    return `${q} de ${n(e.quien)} · ${e.vel_kmh ? `${e.vel_kmh} km/h ` : ''}desde ${fmt(e.distancia_m)} m`
+  }
+  if (e.tipo === 'saque') {
+    const que = SAQUES[e.despues_de] || 'Saque'
+    return `${que}${e.quien != null ? ` · saca ${n(e.quien)}` : ''} · parado ${fmt(e.t - e.parado_desde)} s`
   }
   return e.tipo
 }
 
-const NOMBRE_TIPO = { pase: 'Pases', recuperacion: 'Recuperaciones', remate: 'Remates' }
+const SAQUES = {
+  inicio: 'Saque inicial', segundo_tiempo: 'Saque del segundo tiempo', gol: 'Saque del medio después de un gol',
+  lateral: 'Lateral', corner: 'Corner', arco: 'Saque de arco',
+}
+
+const NOMBRE_TIPO = { pase: 'Pases', recuperacion: 'Recuperaciones', remate: 'Remates', saque: 'Saques' }
 
 export function ListaEventos({ modelo, eventos, actual, onIr, alto = 420 }) {
   const [tipo, setTipo] = useState('todos')
@@ -240,7 +250,7 @@ export function ListaEventos({ modelo, eventos, actual, onIr, alto = 420 }) {
   return (
     <div>
       <div className="filtros" role="group" aria-label="Filtrar eventos">
-        {['todos', 'remate', 'pase', 'recuperacion'].map((t) => (
+        {['todos', 'remate', 'pase', 'recuperacion', 'saque'].map((t) => (
           <button key={t} className="btn chico" aria-pressed={tipo === t} onClick={() => setTipo(t)}>
             {t === 'todos' ? 'Todos' : NOMBRE_TIPO[t]}
           </button>
@@ -272,6 +282,7 @@ export function ListaEventos({ modelo, eventos, actual, onIr, alto = 420 }) {
 
 export function Estado({ e }) {
   if (e.estado === 'gol') return <span className="chip ok">✓ Gol</span>
+  if (e.estado === 'sin revisar' && e.gol_probable) return <span className="chip aviso">¿Gol?</span>
   if (e.estado === 'confirmado' || e.estado === 'al_arco' || e.estado === 'remate') return <span className="chip ok">✓ Revisado</span>
   if (e.confianza === 'baja') return <span className="chip aviso">Dudoso</span>
   return null
