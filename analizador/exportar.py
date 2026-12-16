@@ -24,8 +24,8 @@ import sys
 FORMATO, VERSION = 'virtualclub-partido', 1
 # Sube cada vez que el analizador arma mejor el partido (aunque el formato no cambie): el
 # Analizador ofrece «Actualizar» a los partidos hechos con una versión anterior.
-# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia · 4: pelota parada, goles y distancias · 5: arreglos con el primer partido real
-ANALISIS = 5
+# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia · 4: pelota parada, goles y distancias · 5: arreglos con el primer partido real · 6: dorsales
+ANALISIS = 6
 COLORES = {'A': '#338ced', 'B': '#e76624'}  # azul / naranja: se distinguen también con daltonismo
 
 
@@ -184,6 +184,9 @@ if __name__ == '__main__':
             cuadros = json.load(fh)['cuadros']
         n_fotos, n_clips = FO.agregar(datos, video, cuadros)
         print(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
+        import dorsales as DO
+        n_dor = DO.agregar(datos, video, cuadros, datos.get('roles') or {}, carpeta)
+        print(f'Dorsales leídos: {n_dor} (mirá dorsales.html para ver qué se pudo leer)')
     else:
         print('Sin video: el partido.json queda sin fotos (pasale el video como segundo argumento).')
     guardar(os.path.join(carpeta, 'partido.json'), datos)

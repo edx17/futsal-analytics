@@ -57,6 +57,7 @@ import bloques as BL  # noqa: E402
 import cancha as C  # noqa: E402
 import eventos as EV  # noqa: E402
 import exportar as EX  # noqa: E402
+import dorsales as DO  # noqa: E402
 import fotos as FO  # noqa: E402
 import apariencia as AP  # noqa: E402
 import reanudaciones as RE  # noqa: E402
@@ -924,6 +925,8 @@ def main():
                     help='Buscar la pelota también en recortes a tamaño real (más lento; auto = sí con GPU)')
     ap.add_argument('--apariencia', choices=['si', 'no'], default='si',
                     help='Reconocer a cada jugador por su apariencia para no mezclarlos (baja un modelo de 8,7 MB)')
+    ap.add_argument('--dorsales', choices=['si', 'no'], default='si',
+                    help='Intentar leer el número de la camiseta (experimental; baja un lector de 34,5 MB)')
     ap.add_argument('--no-abrir', action='store_true', help='No abrir el informe al terminar')
     args = ap.parse_args()
 
@@ -1005,6 +1008,9 @@ def main():
     datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles_en_juego(cuadros, res_ev), calib.get('tam_video'), parecidos)
     n_fotos, n_clips = FO.agregar(datos_visor, ruta, cuadros, log)
     log(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
+    if args.dorsales == 'si':
+        n_dor = DO.agregar(datos_visor, ruta, cuadros, datos_visor.get('roles') or {}, args.salida, log)
+        log(f'Dorsales leídos: {n_dor} (mirá dorsales.html para ver qué se pudo leer)')
     EX.guardar(os.path.join(args.salida, 'partido.json'), datos_visor)
     log('Para verlo en el Visor: abrí', os.path.abspath(os.path.join(args.salida, 'partido.json')))
     ruta_inf = os.path.abspath(os.path.join(args.salida, 'informe.html'))

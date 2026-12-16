@@ -168,6 +168,7 @@ la cancha). Para reusarla con otro tramo del mismo video: `--calib resultados/25
 | `--fps` | Cuadros por segundo que se analizan. 10 alcanza para jugadores; 25 ayuda con la pelota | 10 |
 | `--modelo` | `nano`, `small` o `medium` (más grande = más preciso y más lento) | medium |
 | `--pelota-fina` | Buscar la pelota también en recortes a tamaño real (`si`, `no`, `auto` = sí con GPU) | auto |
+| `--dorsales` | Intentar leer el número de la camiseta (`si`, `no`) | si |
 | `--pelota-futsal` | Usar el detector de pelota entrenado con futsal en los recortes, si existe (`auto`, `no`) | auto |
 
 ### Detector de pelota entrenado con futsal (opcional)
@@ -331,6 +332,18 @@ con el que no era. Para que cada número sea una sola persona:
   `partido.json` sólo van los 5 tramos más parecidos de cada uno (`parecidos`) y el umbral
   (`umbral_parecido`).
 
+- **Dorsales** (`dorsales.py`, experimental): de cada seguimiento se eligen hasta 24
+  momentos en que el jugador se ve grande (80 px o más de alto), solo y entero; se recortan
+  dos franjas del torso y un lector de texto (PARSeq, versión ONNX de OnnxTR, Apache 2.0,
+  34,5 MB, se baja solo la primera vez) intenta leer un número de 1 o 2 cifras. Vale sólo lo
+  que se repite: al menos 2 lecturas seguras (confianza ≥ 0,7) y el 60 % de los votos. Es la
+  idea de Koshkina y Elder (CVPR 2024), sin su modelo de legibilidad ni el ajuste con
+  camisetas: en una toma desde la tribuna lee a los que pasan cerca de la cámara y casi nunca
+  a los del otro lado. En el Visor sale un chip «¿Dorsal 10?» en la tarjeta y «Mismo dorsal»
+  en las sugerencias de unión (que suben o bajan según coincida). Deja `dorsales.html` en la
+  carpeta del partido con los recortes y lo que leyó, para ver si en ese video se puede.
+  Para no usarlo: `--dorsales no`.
+
 `tests/test_identidades.py` lo mide con el partido simulado (sabe quién es quién de verdad)
 y colores mal leídos a propósito.
 
@@ -393,4 +406,5 @@ Esta versión toma lecciones de dos proyectos abiertos (licencia MIT), reescrita
 RF-DETR (Apache 2.0), trackers / ByteTrack (Apache 2.0), supervision (MIT), yt-dlp (Unlicense),
 onnxruntime (MIT), OSNet-AIN de Kaiyang Zhou (deep-person-reid, MIT; pesos MSMT17 convertidos a
 ONNX por mprib/osnet-ain-x1-0-msmt17-onnx).
+PARSeq (Bautista y Atienza, Apache 2.0) en la versión ONNX de OnnxTR (Felix Dittrich, Apache 2.0).
 No se usa YOLO de Ultralytics (AGPL).
