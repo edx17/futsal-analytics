@@ -116,7 +116,7 @@
   <!-- 2 · EL PARTIDO -->
   <section class="paso" id="paso2" aria-labelledby="t2">
     <div class="paso-cabeza"><span class="num">2</span><h2 id="t2">El partido</h2></div>
-    <div id="aviso-fotos" class="caja ok oculto">Cargué ese partido tal como se analizó. Tocá <b>«Analizar»</b>: usa lo ya detectado y la calibración guardada, y sólo vuelve a armar los resultados, ahora con las fotos de cada jugador y los clips de las jugadas para revisar. Tarda unos minutos.</div>
+    <div id="aviso-fotos" class="caja ok oculto">Cargué ese partido tal como se analizó. Tocá <b>«Analizar»</b>: usa lo ya detectado y la calibración guardada, y vuelve a armar los resultados con la última versión (mejor seguimiento de cada jugador, fotos y clips). Tarda unos minutos. Como los seguimientos cambian, en el Visor la revisión de nombres empieza de nuevo (el plantel y los equipos se conservan).</div>
 
     <div class="campo">
       <label id="lbl-video">El video</label>
@@ -383,7 +383,7 @@ function pintarPartidos() {
       <span class="nombre"><b>${esc(p.nombre)}</b><br><span class="dim chico">${new Date(p.fecha * 1000).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}${p.duracion_s ? ' · ' + mmss(p.duracion_s) + ' analizados' : ''}</span></span>
       ${p.terminado ? '<span class="chip ok">Terminado</span>' : '<span class="chip aviso">A medias</span>'}
       ${p.error_m != null ? `<span class="chip ${p.error_m > 0.5 ? 'aviso' : ''}">calibración ±${dec(p.error_m, 2)} m</span>` : ''}
-      ${p.terminado && !p.fotos && p.pedido ? `<button class="chico" data-retomar="${esc(p.nombre)}" data-fotos="1" title="Vuelve a armar el partido.json con las fotos de cada jugador y los clips de las jugadas dudosas. No vuelve a detectar ni a calibrar: tarda unos minutos.">Sumar fotos</button>` : ''}
+      ${p.terminado && !p.actual && p.pedido ? `<button class="chico primario" data-retomar="${esc(p.nombre)}" data-fotos="1" title="Vuelve a armar el partido con la última versión del analizador: mejor seguimiento de cada jugador, fotos y clips. No vuelve a detectar ni a calibrar: tarda unos minutos.">Actualizar</button>` : ''}
       ${p.terminado ? `<button class="chico" data-abrir="json" data-partido="${esc(p.nombre)}">partido.json</button>` : (p.pedido ? `<button class="chico" data-retomar="${esc(p.nombre)}">Retomar</button>` : '')}
       <button class="chico" data-abrir="carpeta" data-partido="${esc(p.nombre)}">Carpeta</button>
     </li>`).join('') : '<li class="dim">Todavía ninguno.</li>'

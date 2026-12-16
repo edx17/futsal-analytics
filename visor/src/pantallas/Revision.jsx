@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ir, leerRuta } from '../navegacion.js'
-import { candidatosUnion, formatoTiempo, MIN_SEGUNDOS_REVISAR } from '../datos/partido.js'
+import { candidatosUnion, formatoTiempo, MIN_SEGUNDOS_REVISAR, normalizarNombre } from '../datos/partido.js'
 import * as R from '../datos/revision.js'
 import Cancha from '../componentes/Cancha.jsx'
 import { fmt, textoEvento } from '../componentes/Graficos.jsx'
@@ -73,7 +73,7 @@ export default function Revision({ modelo, rev, cambiarRev, fuente, pedirVideo, 
             {s === 'jugadores'
               ? 'Este partido.json no trae las fotos de los jugadores. '
               : 'Este partido.json no trae los clips de las jugadas. '}
-            En el Analizador, tocá <b>«Sumar fotos»</b> en este partido y volvé a abrir el partido.json
+            En el Analizador, tocá <b>«Actualizar»</b> en este partido y volvé a abrir el partido.json
             {s === 'jugadores' ? <>, o elegí el <b>archivo</b> de video (si analizaste un link, es tramo.mp4).</> : '.'}
           </span>
           {s === 'jugadores' && <button className="btn chico" onClick={pedirVideo}>Elegir video</button>}
@@ -146,7 +146,10 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
   const hecha = !!p.nombre || p.descartado
   const guardar = () => {
     if (nombre.trim() === p.nombre) return
-    cambiarRev((r) => R.ponerNombre(r, p.raiz, nombre))
+    // si ya eran varios tramos con el mismo nombre, el nombre nuevo va para todos
+    cambiarRev((r) => p.raices.reduce((acc, x) => R.ponerNombre(acc, x, nombre), r))
+    const otro = nombre.trim() && modelo.personas.find((o) => o.raiz !== p.raiz && o.nombre && normalizarNombre(o.nombre) === normalizarNombre(nombre))
+    if (otro) mostrar(`Unido con el otro ${otro.nombre}: se cuentan como un solo jugador.`)
   }
   const ini = p.intervalos[0]?.[0]
   const fin = p.intervalos[p.intervalos.length - 1]?.[1]
@@ -159,9 +162,15 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
           {p.rol === 'arquero' && <span className="chip">Arquero</span>}
           {p.ids.length > 1 && <span className="chip">{p.ids.length} tramos unidos</span>}
           {p.descartado && <span className="chip">Descartado</span>}
+          {p.raices.length > 1 && <span className="chip">{p.raices.length} con este nombre</span>}
         </div>
         <span className="dim chico num" title="Tiempo en que se lo ve">{formatoTiempo(p.segundos)} visto · {formatoTiempo(ini)}–{formatoTiempo(fin)}</span>
       </div>
+      {p.conflicto && (
+        <div className="aviso-caja chico">
+          Este nombre está en dos tramos al mismo tiempo: uno de los dos es otra persona. Revisá las fotos y cambiale el nombre al que no es.
+        </div>
+      )}
       {hayFotos(muestras, fuente) && <div className="recortes">
         {muestras.map((m) => (
           <Recorte key={`${m.t}`} fuente={fuente} tamVideo={modelo.meta.tam_video} muestra={m} onClick={() => ver(m.t - 2)} />
@@ -209,7 +218,7 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
             Deshacer uniones
           </button>
         ) : <span />}
-        <button className="btn chico fantasma" onClick={() => cambiarRev((r) => R.descartar(r, p.raiz, !p.descartado))}>
+        <button className="btn chico fantasma" onClick={() => cambiarRev((r) => p.raices.reduce((acc, x) => R.descartar(acc, x, !p.descartado), r))}>
           {p.descartado ? 'Volver a contarlo' : 'No es un jugador'}
         </button>
       </div>

@@ -65,6 +65,8 @@ export function formatoTiempo(s) {
   return `${neg ? '-' : ''}${m}:${String(r).padStart(2, '0')}`
 }
 
+export const normalizarNombre = (n) => (n || '').trim().toLocaleLowerCase('es').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ')
+
 function raizDe(uniones, id) {
   let k = String(id)
   const vistos = new Set()
@@ -84,7 +86,20 @@ export function crearModelo(d, rev = revisionVacia()) {
   const t0 = cuadros.length ? cuadros[0][0] : 0
   const t1 = cuadros.length ? cuadros[cuadros.length - 1][0] : 0
   const dtCuadro = cuadros.length > 1 ? (t1 - t0) / (cuadros.length - 1) : 0.1
-  const raiz = (id) => raizDe(rev.uniones || {}, id)
+  // Dos tramos con el mismo nombre son el mismo jugador aunque no se hayan unido a mano:
+  // la raíz final de cada tramo es la de su grupo de nombre (la primera de ese nombre).
+  const porNombre = {}
+  for (const [r, n] of Object.entries(rev.nombres || {})) {
+    const clave = normalizarNombre(n)
+    if (!clave) continue
+    if (!porNombre[clave] || Number(r) < Number(porNombre[clave])) porNombre[clave] = r
+  }
+  const raizMano = (id) => raizDe(rev.uniones || {}, id)
+  const raiz = (id) => {
+    const r = raizMano(id)
+    const n = rev.nombres?.[r]
+    return (n && porNombre[normalizarNombre(n)]) || r
+  }
 
   const nombresEquipo = {
     A: rev.equipos?.A?.nombre || meta.equipos?.A?.nombre || 'Equipo A',
@@ -113,13 +128,17 @@ export function crearModelo(d, rev = revisionVacia()) {
     let p = porRaiz.get(r)
     if (!p) {
       p = {
-        raiz: r, ids: [], equipo: f.equipo, rol, segundos: 0, distancia_m: 0, vel_max_kmh: 0,
+        raiz: r, ids: [], raices: [], equipo: f.equipo, rol, segundos: 0, porEquipo: {}, porRol: {}, distancia_m: 0, vel_max_kmh: 0,
         sprints: 0, esfuerzos_alta: 0, toques: 0, zonas: Object.fromEntries(ZONAS.map((z) => [z.clave, 0])),
         intervalos: [], pases_dados: 0, pases_recibidos: 0, recuperaciones: 0, perdidas: 0, remates: 0,
       }
       porRaiz.set(r, p)
     }
     p.ids.push(f.id)
+    const rm = raizMano(f.id)
+    if (!p.raices.includes(rm)) p.raices.push(rm)
+    p.porEquipo[f.equipo] = (p.porEquipo[f.equipo] || 0) + (f.segundos || 0)
+    p.porRol[rol] = (p.porRol[rol] || 0) + (f.segundos || 0)
     p.segundos += f.segundos || 0
     p.distancia_m += f.distancia_m || 0
     p.vel_max_kmh = Math.max(p.vel_max_kmh, f.vel_max_kmh || 0)
@@ -128,10 +147,17 @@ export function crearModelo(d, rev = revisionVacia()) {
     p.toques += f.toques || 0
     for (const z of ZONAS) p.zonas[z.clave] += f[`m_${z.clave}`] || 0
     if (tramos[f.id]) p.intervalos.push([tramos[f.id].ini, tramos[f.id].fin, tramos[f.id].p0, tramos[f.id].p1])
-    // el rol más "importante" gana: un arquero unido con un tramo de campo sigue siendo arquero
-    if (rol === 'arquero') p.rol = 'arquero'
   }
   for (const p of porRaiz.values()) {
+    // equipo y rol: los de la mayor parte del tiempo (un tramo corto de "arquero" o con la
+    // camiseta mal leída no cambia lo que es el jugador)
+    const mayor = (o, previo) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || previo
+    const enEquipo = Object.fromEntries(Object.entries(p.porEquipo).filter(([e]) => EQUIPOS.includes(e)))
+    p.equipo = mayor(Object.keys(enEquipo).length ? enEquipo : p.porEquipo, p.equipo)
+    const enCancha = Object.fromEntries(Object.entries(p.porRol).filter(([r]) => r === 'jugador' || r === 'arquero'))
+    p.rol = mayor(Object.keys(enCancha).length ? enCancha : p.porRol, p.rol)
+    delete p.porEquipo
+    delete p.porRol
     p.descartado = !!rev.descartados?.[p.raiz]
     p.nombre = rev.nombres?.[p.raiz] || ''
     p.etiqueta = p.nombre || `#${p.raiz}`
@@ -150,6 +176,13 @@ export function crearModelo(d, rev = revisionVacia()) {
     p.x_media = n ? sx / n : largo / 2
     p.y_media = n ? sy / n : ancho / 2
     p.intervalos.sort((a, b) => a[0] - b[0])
+    // mismo nombre en dos tramos a la vez: uno de los dos es otra persona
+    let finHasta = -Infinity
+    p.conflicto = false
+    for (const [ini, fin] of p.intervalos) {
+      if (p.raices.length > 1 && ini < finHasta - 0.5) p.conflicto = true
+      finHasta = Math.max(finHasta, fin)
+    }
   }
   const persona = (id) => porRaiz.get(raiz(id))
   const juega = (p) => p && !p.descartado && (p.rol === 'jugador' || p.rol === 'arquero') && EQUIPOS.includes(p.equipo)

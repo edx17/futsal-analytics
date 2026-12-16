@@ -35,9 +35,12 @@ def lado_de_cada_equipo(cuadros, desde, hasta, largo):
     return 'A' if a < b else 'B'
 
 
-def asignar_roles(cuadros, equipos, largo, ancho):
+def asignar_roles(cuadros, equipos, largo, ancho, de_equipo=None):
     """Pone 'rol' a cada jugador de cada cuadro y corrige 'equipo' de los arqueros.
+    de_equipo: {id: 'A'|'B'} para los seguimientos "otros" en los que igual se vio bastante una
+    camiseta de equipo (un jugador con el color mal leído en parte del tramo).
     Devuelve {id: {'rol':..., 'equipo':...}}."""
+    de_equipo = de_equipo or {}
     pos = {}
     for c in cuadros:
         for j in c['jugadores']:
@@ -59,6 +62,24 @@ def asignar_roles(cuadros, equipos, largo, ancho):
                       'desde': float(s[0, 0]), 'hasta': float(s[-1, 0])}
         else:
             out[k] = {'rol': 'otro', 'equipo': 'otros'}
+    # un solo arquero por arco a la vez: el que más se vio se queda con el puesto; los otros
+    # "arqueros" de ese arco que estaban al mismo tiempo son jugadores con el color mal leído
+    # (o alguien detrás del arco)
+    for arco in ('izquierdo', 'derecho'):
+        cands = sorted((k for k, r in out.items() if r['rol'] == 'arquero' and r['arco'] == arco),
+                       key=lambda k: -len(pos[k]))
+        aceptados = []
+        for k in cands:
+            r = out[k]
+            d0, d1 = r['desde'] - 0.05, r['hasta'] + 0.05  # un tramo de un solo cuadro también dura algo
+            pisa = sum(max(0.0, min(d1, out[a]['hasta']) - max(d0, out[a]['desde'])) for a in aceptados)
+            if k in de_equipo or pisa > 0.2 * (d1 - d0):
+                out[k] = {'rol': 'jugador', 'equipo': de_equipo[k]} if k in de_equipo else {'rol': 'otro', 'equipo': 'otros'}
+            else:
+                aceptados.append(k)
+    for k, r in out.items():
+        if r['rol'] == 'otro' and k in de_equipo:
+            out[k] = {'rol': 'jugador', 'equipo': de_equipo[k]}
     # los arqueros: de qué equipo son
     for c in cuadros:
         for j in c['jugadores']:

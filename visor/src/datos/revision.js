@@ -3,7 +3,9 @@
 import { revisionVacia } from './partido.js'
 
 export function clave(meta) {
-  return `visor:revision:${meta?.titulo || 'partido'}|${meta?.generado || ''}`
+  // con firma de seguimientos (analizador nuevo): la misma revisión sirve mientras los
+  // seguimientos sean los mismos, aunque el partido.json se haya vuelto a exportar
+  return `visor:revision:${meta?.titulo || 'partido'}|${meta?.firma_seguimientos ? `s:${meta.firma_seguimientos}` : meta?.generado || ''}`
 }
 
 export function cargar(meta) {
@@ -16,11 +18,34 @@ export function cargar(meta) {
   return revisionVacia()
 }
 
-// Si el mismo partido se volvió a exportar (por ejemplo, para sumarle las fotos), su
-// partido.json es otro y la revisión hecha quedó guardada con la clave vieja: se trae
-// la más reciente del mismo partido. Los números de seguimiento no cambian porque el
-// analizador reusa lo ya detectado.
+// partido.json sin firma (de antes): si el mismo partido se volvió a exportar para
+// sumarle las fotos, la revisión hecha quedó con la clave vieja y se trae la más reciente.
+// Lo que sirve de una revisión anterior del mismo partido aunque los seguimientos hayan
+// cambiado: el plantel y los nombres de los equipos (no dependen de los números).
+export function plantelAnterior(meta) {
+  try {
+    const prefijo = `visor:revision:${meta?.titulo || 'partido'}|`
+    let mejor = null
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (!k?.startsWith(prefijo) || k === clave(meta)) continue
+      const r = normalizar(JSON.parse(localStorage.getItem(k)))
+      const n = r.plantel.length + Object.keys(r.nombres).length
+      if (n && (!mejor || n > mejor.n)) mejor = { r, n }
+    }
+    if (!mejor) return null
+    const { r } = mejor
+    const plantel = [...new Set([...r.plantel, ...Object.values(r.nombres)])]
+    return { ...revisionVacia(), plantel, equipos: r.equipos }
+  } catch {
+    return null
+  }
+}
+
 export function anterior(meta) {
+  // con firma, la clave ya reconoce la misma corrida; otra firma son otros seguimientos y
+  // los nombres caerían sobre la persona equivocada
+  if (meta?.firma_seguimientos) return null
   try {
     const prefijo = `visor:revision:${meta?.titulo || 'partido'}|`
     let mejor = null
@@ -28,6 +53,7 @@ export function anterior(meta) {
       const k = localStorage.key(i)
       if (!k?.startsWith(prefijo) || k === clave(meta)) continue
       const generado = k.slice(prefijo.length)
+      if (generado.startsWith('s:')) continue
       if (!mejor || generado > mejor.generado) mejor = { k, generado }
     }
     if (!mejor) return null
@@ -65,7 +91,7 @@ export function normalizar(r) {
 }
 
 export function descargar(meta, rev) {
-  const datos = { formato: 'virtualclub-revision', partido: { titulo: meta?.titulo, generado: meta?.generado }, ...rev }
+  const datos = { formato: 'virtualclub-revision', partido: { titulo: meta?.titulo, generado: meta?.generado, firma_seguimientos: meta?.firma_seguimientos }, ...rev }
   const blob = new Blob([JSON.stringify(datos, null, 1)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
@@ -77,7 +103,8 @@ export function descargar(meta, rev) {
 export function leerArchivo(texto, meta) {
   const r = JSON.parse(texto)
   if (r.formato !== 'virtualclub-revision') throw new Error('Ese archivo no es una revisión del Visor.')
-  if (r.partido?.generado && meta?.generado && r.partido.generado !== meta.generado) {
+  const misma = r.partido?.firma_seguimientos && r.partido.firma_seguimientos === meta?.firma_seguimientos
+  if (!misma && r.partido?.generado && meta?.generado && r.partido.generado !== meta.generado) {
     throw new Error('Esa revisión es de otro partido (o de otra corrida del analizador).')
   }
   return normalizar(r)

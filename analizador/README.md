@@ -32,7 +32,7 @@ Se abre una página en el navegador que lleva de la mano en 4 pasos:
 Al terminar, el analizador saca del video las **fotos de cada jugador** y unos **clips de las
 jugadas para revisar** (`fotos.py`) y las mete en `partido.json`, para que la Revisión del Visor
 las muestre aunque se vea con YouTube. Para un partido analizado antes de esto: en «Partidos
-analizados», **Sumar fotos** y «Analizar» (reusa lo detectado y la calibración), o
+analizados», **Actualizar** y «Analizar» (reusa lo detectado y la calibración), o
 `python exportar.py resultados/<partido> [video.mp4]`.
 
 La página la sirve `lanzador.py` (sólo biblioteca estándar) en `127.0.0.1`, con una clave
@@ -242,6 +242,29 @@ el segundo del video, para ir a verlos.
 | `datos.json` | Las posiciones en metros cuadro por cuadro, los roles, la calibración y los eventos |
 | `calibracion.json`, `calibracion.jpg` | La calibración y cómo queda dibujada sobre el video |
 | `deteccion/` | Las detecciones por minuto (para retomar). Se puede borrar al terminar |
+
+### Quién es quién: cómo se evita mezclar jugadores
+
+El seguidor (ByteTrack) sólo mira cajas, así que cuando dos jugadores se cruzan puede seguir
+con el que no era. Para que cada número sea una sola persona:
+
+- **Color dudoso**: una detección lejos de todos los colores de camiseta (dos personas
+  superpuestas, sombra) o a mitad de camino entre dos, va con el equipo de la caja con la que
+  se superpone en el cuadro anterior, en vez de saltar de equipo.
+- **Cortar**: un seguimiento se corta donde la caja salta más de lo que alguien corre
+  (10 m/s) o donde la camiseta cambia de color y se mantiene distinta (0,4 s).
+- **Unir con cuidado**: dos tramos se unen solos sólo si el hueco es corto (≤ 2,5 s), el
+  segundo empieza donde se esperaba por la carrera del primero, la camiseta es la misma y no
+  hay otro candidato parecido. Mejor un tramo cortado (se une en la Revisión mirando las
+  fotos) que dos jugadores mezclados.
+- **Un arquero por arco**: el que más se ve en ese arco; los otros "arqueros" que estaban al
+  mismo tiempo, o que tienen bastante camiseta de equipo, son jugadores.
+
+`tests/test_identidades.py` lo mide con el partido simulado (sabe quién es quién de verdad)
+y colores mal leídos a propósito.
+
+`meta.firma_seguimientos` cambia cuando cambian los seguimientos: el Visor empieza una
+revisión nueva (con el plantel de la anterior) en vez de ponerle nombres a la persona equivocada.
 
 ## Lo que esta versión todavía NO hace (y está previsto)
 
