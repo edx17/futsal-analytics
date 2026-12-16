@@ -18,6 +18,7 @@ export default function Panel({ modelo, pend }) {
   const red = useMemo(() => redDePases(modelo, equipoRed), [modelo, equipoRed])
 
   const golesConfirmados = porEquipo.A.goles + porEquipo.B.goles > 0
+  const probables = porEquipo.A.goles_probables + porEquipo.B.goles_probables
   const res = datos.resumen || {}
   const filas = [
     {
@@ -42,8 +43,11 @@ export default function Panel({ modelo, pend }) {
             <span className="eq-nombre">{nombresEquipo.A}</span>
           </div>
           <div style={{ textAlign: 'center' }}>
-            {golesConfirmados ? (
-              <div className="goles">{porEquipo.A.goles} – {porEquipo.B.goles}</div>
+            {golesConfirmados || probables ? (
+              <div className={`goles ${golesConfirmados ? '' : 'dim'}`}
+                title={probables ? 'Incluye goles deducidos del saque del medio: confirmalos en la Revisión' : undefined}>
+                {porEquipo.A.goles + porEquipo.A.goles_probables} – {porEquipo.B.goles + porEquipo.B.goles_probables}
+              </div>
             ) : (
               <div className="goles dim" title="Los goles se confirman en la Revisión">? – ?</div>
             )}
@@ -53,7 +57,7 @@ export default function Panel({ modelo, pend }) {
             <span className="barra-eq" style={{ background: colores.B }} />
           </div>
         </div>
-        <div className="dim chico num" style={{ textAlign: 'center', marginTop: 6 }}>{golesConfirmados ? '' : 'Goles por confirmar · '}{formatoTiempo(modelo.duracion)} analizados</div>
+        <div className="dim chico num" style={{ textAlign: 'center', marginTop: 6 }}>{probables ? `${probables === 1 ? '1 gol' : `${probables} goles`} por confirmar en la Revisión · ` : golesConfirmados ? '' : 'Goles por confirmar · '}{formatoTiempo(modelo.duracion)} analizados</div>
         <div className="fila" style={{ marginTop: 14, justifyContent: 'center' }}>
           {meta.simulado && <span className="chip aviso">Datos simulados</span>}
           <span className={`chip ${res.pelota_vista_pct >= 60 ? 'ok' : 'aviso'}`}>Pelota vista en el {fmt(res.pelota_vista_pct)}% del tiempo</span>

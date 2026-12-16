@@ -34,6 +34,8 @@ def test_partido_json_para_el_visor(tmp_path):
     for e in d['eventos']:
         if e['tipo'] == 'remate':
             assert str(e['id']) in conocidos
+        elif e['tipo'] == 'saque':
+            assert e['id'] is None or str(e['id']) in conocidos
         else:
             assert str(e['de']) in conocidos and str(e['a']) in conocidos
 

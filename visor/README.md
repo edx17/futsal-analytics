@@ -78,8 +78,11 @@ Lo escribe `analizador/exportar.py` (`formato: "virtualclub-partido"`, `version:
   salió el video y desde qué segundo.
 - `resumen`: los números del informe (pelota vista, posesión, etc.).
 - `jugadores`: una fila por seguimiento (rol, equipo, distancia, zonas, velocidades, toques).
-- `eventos`: pases, recuperaciones y candidatos a remate, cada uno con `id_evento` (la revisión
-  se guarda por ese id).
+- `eventos`: pases, recuperaciones, candidatos a remate y saques, cada uno con `id_evento` (la
+  revisión se guarda por ese id). Un remate con `gol_probable` es el último antes de un saque del
+  medio (hubo un gol): el marcador lo cuenta en gris hasta que se confirma. Los `saque` llevan
+  `despues_de` (`inicio`, `segundo_tiempo`, `gol`, `lateral`, `corner`, `arco`), quién saca (`id`)
+  y desde cuándo estuvo parado (`parado_desde`).
 - `controles`: quién tuvo la pelota y cuándo: `[id, equipo, ini, fin, x0, y0, x1, y1]`.
 - `cuadros`: `[t, [[id, x, y], …], [x, y, interpolada] | null]` en metros.
 - `muestras`: para cada seguimiento, hasta 4 momentos (al empezar, dos del medio, al terminar) con

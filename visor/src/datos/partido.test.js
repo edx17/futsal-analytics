@@ -67,7 +67,7 @@ describe('revisión', () => {
     const unido = m1.persona(otro.raiz)
     expect(unido.ids.length).toBe(2)
     expect(unido.segundos).toBeCloseTo(corto.segundos + otro.segundos, 3)
-    expect(m1.vigentes.every((e) => e.tipo === 'remate' || e.de !== e.a)).toBe(true)
+    expect(m1.vigentes.every((e) => e.tipo === 'remate' || e.tipo === 'saque' || e.de !== e.a)).toBe(true)
   })
 
   it('no ofrece unir a dos que estuvieron juntos en cancha', () => {
@@ -166,5 +166,24 @@ describe('sugerencias por parecido de apariencia', () => {
     expect(con[0].persona.raiz).toBe(tercero.raiz)
     expect(con[0].nivel).toBe('muy')
     expect(con[1].nivel).toBeNull() // sin dato de parecido no se marca
+  })
+})
+
+describe('goles deducidos del saque del medio', () => {
+  it('cuentan como probables hasta que se confirman o se descartan', () => {
+    const m0 = crearModelo(datos)
+    const probables = m0.eventos.filter((e) => e.gol_probable)
+    expect(probables.length).toBeGreaterThan(0)
+    const total = (m) => m.porEquipo.A.goles_probables + m.porEquipo.B.goles_probables
+    expect(total(m0)).toBe(probables.length)
+    const g = probables[0]
+    const m1 = crearModelo(datos, estadoEvento(revisionVacia(), g.id_evento, 'gol'))
+    expect(total(m1)).toBe(probables.length - 1)
+    expect(m1.porEquipo[g.equipo].goles).toBe(1)
+    const m2 = crearModelo(datos, estadoEvento(revisionVacia(), g.id_evento, 'descartado'))
+    expect(total(m2)).toBe(probables.length - 1)
+    expect(m2.porEquipo[g.equipo].goles).toBe(0)
+    // los saques están en la lista de jugadas, sin jugador "de" ni "a"
+    expect(m0.eventos.some((e) => e.tipo === 'saque')).toBe(true)
   })
 })

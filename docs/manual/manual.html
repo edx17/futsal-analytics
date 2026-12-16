@@ -463,7 +463,15 @@ pip install -r requirements.txt</pre>
 
 <h2>Remates</h2>
 <figure><img src="img/08-remates.png"><figcaption>Cada candidato a remate con su clip: el que remata, marcado, y la pelota en amarillo.</figcaption></figure>
-<p>La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo. Cada tarjeta trae un <b>clip</b> de la jugada (ver abajo). Si con eso no alcanza, <b>▶ Ver en el video completo</b>. Elegí: <b>Gol</b>, <b>Al arco</b>, <b>Afuera</b> o <b>No fue remate</b>. Los goles que marques aparecen en el marcador.</p>
+<p>La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo y no la recibe un compañero (así el saque largo del arquero al pivot no cuenta como remate). Cada tarjeta trae un <b>clip</b> de la jugada (ver abajo). Si con eso no alcanza, <b>▶ Ver en el video completo</b>. Elegí: <b>Gol</b>, <b>Al arco</b>, <b>Afuera</b> o <b>No fue remate</b>. Los goles que marques aparecen en el marcador.</p>
+<div class="caja">
+  <b class="t">«¿Fue gol?»: los goles salen del saque del medio</b>
+  Cuando, en medio del partido, los dos equipos se acomodan cada uno en su mitad y alguien saca del medio, es que hubo un gol del otro equipo. La IA marca su último remate (o su último toque, si no vio el remate) como <b>«¿Fue gol?»</b> y el marcador lo muestra en gris hasta que lo confirmes con <b>Gol</b>. El primer saque del medio del video es el inicio, y uno después de cambiar de lado es el segundo tiempo: ninguno de los dos cuenta como gol.
+</div>
+<div class="caja">
+  <b class="t">Pelota parada</b>
+  Mientras la pelota está afuera (lateral, corner, saque de arco) o después de un gol, no se cuentan posesión, pases ni recuperaciones. En la lista de jugadas del Partido aparecen como <b>Saques</b>, con cuánto tiempo estuvo parado.
+</div>
 
 <h2>Jugadas dudosas</h2>
 <figure><img src="img/09-dudosas.png"><figcaption>Pases y recuperaciones donde la pelota casi no se vio entre un jugador y otro.</figcaption></figure>
@@ -535,10 +543,12 @@ pip install -r requirements.txt</pre>
 <table>
   <thead><tr><th style="width:52mm">Medida</th><th>Confianza</th></tr></thead>
   <tbody>
-    <tr><td>Distancia, velocidades, mapas de calor</td><td><b>Buena</b> con una buena calibración y la cancha bien medida.</td></tr>
+    <tr><td>Distancia, velocidades, mapas de calor</td><td><b>Buena</b> con una buena calibración y la cancha bien medida. Al arquero lo tapan el arco y la red: esas cajas no se usan para medir, pero puede quedar algo alto. La velocidad máxima es la sostenida durante 1 s.</td></tr>
     <tr><td>Posesión por equipo</td><td><b>Buena</b> si la pelota se ve más del 60 % del tiempo.</td></tr>
     <tr><td>Pases y recuperaciones</td><td><b>Media.</b> Las «dudosas» conviene revisarlas.</td></tr>
     <tr><td>Remates</td><td><b>Candidatos.</b> Siempre revisarlos; los goles los confirmás vos.</td></tr>
+    <tr><td>Goles</td><td><b>Probables</b>, por el saque del medio que viene después. Un gol en los últimos segundos del video (sin el saque) no se ve.</td></tr>
+    <tr><td>Laterales, corners, saques de arco</td><td><b>Media.</b> Hace falta ver la pelota quieta en la línea. Los tiros libres todavía no.</td></tr>
     <tr><td>Números por jugador</td><td>Sólo después de «Quién es quién»: antes, un jugador puede estar repartido en varios #números.</td></tr>
   </tbody>
 </table>
@@ -548,7 +558,8 @@ pip install -r requirements.txt</pre>
   <li><b>Ponerle nombre a cada jugador sola</b>: reconoce a cada persona por su apariencia para no mezclarlas y para sugerirte uniones, pero los nombres los ponés vos en la Revisión. Más adelante se va a ayudar con los cambios cargados en la toma de datos en vivo.</li>
   <li><b>Arquero-jugador</b> (5 contra 4) con camiseta de arquero en campo rival: puede quedar como «otros».</li>
   <li><b>Pelota por el aire</b>: se proyecta en el piso más lejos de lo que está; los pases largos por arriba pueden salir corridos.</li>
-  <li><b>Goles automáticos</b>: salen de la revisión (o, más adelante, de la toma en vivo).</li>
+  <li><b>Goles seguros</b>: los propone a partir del saque del medio; los confirmás en la Revisión.</li>
+  <li><b>Tiros libres y penales</b>: todavía no los reconoce como pelota parada.</li>
 </ul>
 <div class="caja aviso">
   <b class="t">Importante</b>

@@ -9,6 +9,7 @@ revisados a mano. Por eso:
 """
 import numpy as np
 
+import reanudaciones as RE
 import roles as R
 
 RADIO_CONTROL_M = 1.0     # pelota a menos de esto de los pies = la controla (en futsal se juega muy pegado)
@@ -16,7 +17,11 @@ MARGEN_DISPUTA_M = 0.3    # si un rival está casi igual de cerca, es una disput
 CONTROL_MIN_S = 0.15      # hay que tenerla al menos esto para contar como control
 UNIR_CONTROL_S = 0.5      # el mismo jugador, con huecos más cortos que esto, es un solo control (conducción)
 TRANSICION_MAX_S = 3.0    # más que esto entre dos controles: no se puede decir qué pasó
+ROCE_S = 0.25             # un rival que "la tiene" menos que esto entre dos del mismo equipo, la rozó
 REMATE_VEL_MS = 12.0      # ~43 km/h
+REMATE_LEJOS_M = 20.0     # desde más lejos (la otra mitad) sólo cuenta si se ve llegar al arco
+DESPUES_S = 2.5           # el que la toca después dice si fue remate o pase
+CERCA_ARCO_M = 3.0
 ROLES_CON_PELOTA = ('jugador', 'arquero')
 
 
@@ -75,8 +80,23 @@ def _vista_entre(cuadros, ts, a, b):
     return sum(1 for c in seg if c.get('pelota') and not c['pelota'].get('interpolada')) / len(seg)
 
 
+def sin_roces(ctrl):
+    """Saca los "controles" cortísimos de un rival entre dos del mismo equipo: el que marca
+    pegado rozó la pelota (o pasó por al lado), pero el equipo siguió con ella."""
+    out = []
+    for i, k in enumerate(ctrl):
+        if 0 < i < len(ctrl) - 1:
+            a, b = ctrl[i - 1], ctrl[i + 1]
+            if (k['fin'] - k['ini'] < ROCE_S and a['equipo'] == b['equipo'] != k['equipo']
+                    and b['ini'] - a['fin'] <= TRANSICION_MAX_S):
+                continue
+        out.append(k)
+    return out
+
+
 def transiciones(cuadros, ctrl):
     """Entre dos controles seguidos: pase (mismo equipo, otro jugador) o pérdida/recuperación."""
+    ctrl = sin_roces(ctrl)
     ts = np.array([c['t'] for c in cuadros])
     out = []
     for a, b in zip(ctrl, ctrl[1:]):
@@ -115,14 +135,17 @@ def posesion(cuadros, ctrl):
     }
 
 
-def remates(cuadros, ctrl, lados, largo, ancho, ventana_s=0.4):
+def remates(cuadros, ctrl, lados, largo, ancho, roles=None, paradas=(), ventana_s=0.4):
     """Candidatos a remate: la pelota sale rápido, poco después de un control, y su
-    trayectoria cruza la línea de fondo del arco rival cerca de los palos."""
+    trayectoria cruza la línea de fondo del arco rival cerca de los palos.
+    No es remate si la recibe un compañero lejos del arco (es un pase, como el saque largo
+    del arquero al pivot), ni si sale de la otra mitad y no se la ve llegar al arco."""
     c_arco = ancho / 2
+    roles = roles or {}
     ts = np.array([c['t'] for c in cuadros])
     out = []
     ultimo = -1e9
-    for k in ctrl:
+    for n_k, k in enumerate(ctrl):
         if k['fin'] - ultimo < 1.0:
             continue
         i = int(np.searchsorted(ts, k['fin']))
@@ -148,12 +171,50 @@ def remates(cuadros, ctrl, lados, largo, ancho, ventana_s=0.4):
         y_cruce = y0 + vy * (arco_x - x0) / vx
         if abs(y_cruce - c_arco) > 1.5 + 1.5:   # entre palos, con 1,5 m de margen
             continue
+        # quién la toca después
+        sig = ctrl[n_k + 1] if n_k + 1 < len(ctrl) else None
+        if sig and sig['ini'] - k['fin'] <= DESPUES_S and not RE.cruza_parada(paradas, k['fin'], sig['ini']):
+            if sig['equipo'] == k['equipo'] and sig['id'] != k['id'] and abs(sig['x0'] - arco_x) > CERCA_ARCO_M:
+                continue  # la recibió un compañero: fue un pase
+        dist = abs(arco_x - x0)
+        if dist > REMATE_LEJOS_M or roles.get(k['id'], {}).get('rol') == 'arquero':
+            # desde lejos sólo si se ve llegar al arco, o lo para el arquero rival, o sale por el fondo
+            llega = any(abs(c['pelota']['x'] - arco_x) <= CERCA_ARCO_M for c in cuadros[i:int(np.searchsorted(ts, k['fin'] + 3))]
+                        if c.get('pelota') and not c['pelota'].get('interpolada'))
+            ataja = sig and sig['equipo'] != k['equipo'] and roles.get(sig['id'], {}).get('rol') == 'arquero' and abs(sig['x0'] - arco_x) <= 6
+            if not (llega or ataja):
+                continue
         out.append({'tipo': 'remate', 't': round(k['fin'], 2), 'id': k['id'], 'equipo': k['equipo'],
                     'x': round(x0, 2), 'y': round(y0, 2), 'vel_kmh': round(vel * 3.6),
-                    'al_arco': abs(y_cruce - c_arco) <= 1.5, 'distancia_m': round(abs(arco_x - x0), 1),
+                    'al_arco': abs(y_cruce - c_arco) <= 1.5, 'distancia_m': round(dist, 1),
                     'confianza': 'baja', 'origen': 'ia', 'estado': 'para revisar'})
         ultimo = k['fin']
     return out
+
+
+def marcar_goles(rem, paradas, lados, largo, ancho):
+    """Cada gol (deducido del saque del medio) marca su remate como "probable gol"; si la IA
+    no había visto un remate, agrega uno con el último toque del que hizo el gol."""
+    for p in paradas:
+        if p['tipo'] != 'gol':
+            continue
+        cerca = [r for r in rem if r['equipo'] == p['equipo'] and p['ini'] - 8 <= r['t'] <= p['ini'] + 1]
+        if cerca:
+            r = cerca[-1]
+        elif p.get('goleador') is not None:
+            izq = R.defiende_izquierdo(lados, p['t_toque'])
+            arco_x = 0.0 if izq != p['equipo'] else largo
+            r = {'tipo': 'remate', 't': round(p['t_toque'], 2), 'id': p['goleador'], 'equipo': p['equipo'],
+                 'x': round(p['x_toque'], 2), 'y': round(p['y_toque'], 2), 'vel_kmh': None, 'al_arco': True,
+                 'distancia_m': round(abs(arco_x - p['x_toque']), 1), 'confianza': 'baja', 'origen': 'saque del medio',
+                 'estado': 'para revisar'}
+            rem.append(r)
+        else:
+            continue
+        r['gol_probable'] = True
+        r['al_arco'] = True
+    rem.sort(key=lambda r: r['t'])
+    return rem
 
 
 def toques_en_area_rival(ctrl, lados, largo, ancho):
@@ -175,22 +236,41 @@ def analizar(cuadros, largo, ancho):
     """Todo junto. Devuelve (eventos, resumen)."""
     if not cuadros:
         return [], {}
-    ctrl = controles(cuadros)
+    roles = {}
+    for c in cuadros:
+        for j in c['jugadores']:
+            roles.setdefault(j['id'], {'rol': j.get('rol', 'jugador')})
+    ctrl_todos = controles(cuadros)
     lados = R.lados_por_ventana(cuadros, largo)
-    trans = transiciones(cuadros, ctrl)
-    rem = remates(cuadros, ctrl, lados, largo, ancho)
+    paradas = RE.detectar(cuadros, ctrl_todos, lados, roles, largo, ancho)
+    ctrl = RE.recortar_controles(ctrl_todos, paradas)
+    trans = [t for t in transiciones(cuadros, ctrl) if not RE.cruza_parada(paradas, t['t'], t['t_fin'])]
+    rem = marcar_goles(remates(cuadros, ctrl, lados, largo, ancho, roles, paradas), paradas, lados, largo, ancho)
+    saques = RE.como_eventos(paradas)
     toques = {}
     for k in ctrl:
         toques[k['id']] = toques.get(k['id'], 0) + 1
+    total = cuadros[-1]['t'] - cuadros[0]['t'] if len(cuadros) > 1 else 0
+    parado = sum(p['fin'] - p['ini'] for p in paradas)
     res = {
         'posesion': posesion(cuadros, ctrl),
         'controles': len(ctrl),
         'pases': {e: sum(1 for t in trans if t['tipo'] == 'pase' and t['equipo'] == e) for e in ('A', 'B')},
         'recuperaciones': {e: sum(1 for t in trans if t['tipo'] == 'recuperacion' and t['equipo'] == e) for e in ('A', 'B')},
         'remates_candidatos': {e: sum(1 for r in rem if r['equipo'] == e) for e in ('A', 'B')},
+        'goles_probables': {e: sum(1 for p in paradas if p['tipo'] == 'gol' and p['equipo'] == e) for e in ('A', 'B')},
+        'saques': {t: sum(1 for p in paradas if p['tipo'] == t) for t in RE.NOMBRES},
+        'pelota_parada_s': round(parado, 1),
+        'tiempo_efectivo_pct': round(100 * (1 - parado / total), 1) if total else None,
         'toques_en_area_rival': toques_en_area_rival(ctrl, lados, largo, ancho),
         'toques_por_id': toques,
+        'paradas': [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in p.items()} for p in paradas],
         'lados': [{'desde': round(a, 1), 'hasta': round(b, 1), 'defiende_izquierdo': l} for a, b, l in lados],
     }
-    eventos = sorted(trans + rem, key=lambda e: e['t'])
+    eventos = sorted(trans + rem + saques, key=lambda e: e['t'])
     return eventos, res
+
+
+def controles_en_juego(cuadros, res):
+    """Los controles sin los de pelota parada (para exportar al Visor)."""
+    return RE.recortar_controles(controles(cuadros), (res or {}).get('paradas') or [])

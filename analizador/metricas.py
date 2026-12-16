@@ -8,6 +8,15 @@ oscila alrededor del umbral, se sale recién 2 km/h por debajo (histéresis).
 
 Las distancias se suman sólo entre muestras seguidas y válidas: nunca a través de un
 hueco del seguimiento ni de un salto imposible.
+
+Cajas cortadas: cuando al jugador le tapan las piernas (el arco, la red, otro jugador) la caja
+termina más arriba y el "pie" se proyecta metros más lejos. Al arquero le pasa todo el tiempo,
+y cada vez suma distancia que no corrió. Como la parte de arriba de la caja (la cabeza) no se
+corta, se compara el alto de cada caja con el alto normal de una persona cuya cabeza está a esa
+altura de la imagen (lo que se ve en todo el partido). Las muy bajas no se usan para medir.
+
+La velocidad máxima es la mayor sostenida durante 1 s (como la miden los GPS de los equipos):
+un pico de un cuadro es ruido, no una carrera.
 """
 import numpy as np
 
@@ -18,6 +27,40 @@ ZONAS_KMH = [('caminar', 0, 6), ('trote', 6, 12), ('media', 12, 18), ('alta', 18
 UMBRAL_ALTA_KMH, UMBRAL_SPRINT_KMH = 18.0, 25.0
 HISTERESIS_KMH = 2.0
 ESFUERZO_MIN_S = 1.0
+VEL_MAX_VENTANA_S = 1.0
+CORTADA_REL = 0.72       # una caja más baja que esto (respecto de lo normal a esa altura) está cortada
+
+
+def cajas_cortadas(cuadros, bandas=24):
+    """Marca p['cortada'] en las detecciones de personas con las piernas tapadas.
+    Devuelve cuántas marcó."""
+    tops, altos = [], []
+    for c in cuadros:
+        for p in c['personas']:
+            x1, y1, x2, y2 = p['caja']
+            tops.append(y1)
+            altos.append(y2 - y1)
+    if len(tops) < 200:
+        return 0
+    tops, altos = np.array(tops, float), np.array(altos, float)
+    bordes = np.quantile(tops, np.linspace(0, 1, bandas + 1))
+    centros, normal = [], []
+    for a, b in zip(bordes, bordes[1:]):
+        m = (tops >= a) & (tops <= b)
+        if m.sum() >= 20:
+            centros.append(float(np.median(tops[m])))
+            normal.append(float(np.percentile(altos[m], 70)))   # parados: los agachados y cortados son menos
+    if len(centros) < 3:
+        return 0
+    n = 0
+    for c in cuadros:
+        for p in c['personas']:
+            x1, y1, x2, y2 = p['caja']
+            esperado = np.interp(y1, centros, normal)
+            if esperado > 0 and (y2 - y1) < CORTADA_REL * esperado:
+                p['cortada'] = True
+                n += 1
+    return n
 
 
 def suavizar(v, n):
@@ -57,7 +100,8 @@ def metricas(cuadros, info_ids, fps_real):
     series = {}
     for c in cuadros:
         for j in c['jugadores']:
-            series.setdefault(j['id'], []).append((c['t'], j['x'], j['y']))
+            if not j.get('cortada'):
+                series.setdefault(j['id'], []).append((c['t'], j['x'], j['y']))
     n_suave = max(2, int(round(fps_real * SUAVIZADO_S)))
     filas = []
     for tid, s in series.items():
@@ -66,7 +110,7 @@ def metricas(cuadros, info_ids, fps_real):
             continue
         info = info_ids.get(tid, {})
         dist_zona = {z: 0.0 for z, _, _ in ZONAS_KMH}
-        v_todas, alta, sprints, segundos_vistos = [], 0, 0, 0.0
+        v_todas, alta, sprints, segundos_vistos, v_max_sost = [], 0, 0, 0.0, 0.0
         x_todos, y_todos = [], []
         for idx in _tramos(s[:, 0]):
             if len(idx) < 2:
@@ -85,6 +129,15 @@ def metricas(cuadros, info_ids, fps_real):
                 m = validos & (kmh >= a) & (kmh < b)
                 dist_zona[z] += float(paso[m].sum())
             v_todas.append(vel[validos])
+            # la mayor velocidad sostenida durante VEL_MAX_VENTANA_S
+            if t[-1] - t[0] >= VEL_MAX_VENTANA_S:
+                dist_acum = np.concatenate(([0.0], np.cumsum(np.where(validos, paso, 0.0))))
+                fin = np.searchsorted(t, t + VEL_MAX_VENTANA_S)
+                ok = fin < len(t)
+                if ok.any():
+                    i = np.flatnonzero(ok)
+                    v_sost = (dist_acum[fin[i]] - dist_acum[i]) / (t[fin[i]] - t[i])
+                    v_max_sost = max(v_max_sost, float(v_sost.max()))
             alta += contar_esfuerzos(t[1:], kmh, validos, UMBRAL_ALTA_KMH)
             sprints += contar_esfuerzos(t[1:], kmh, validos, UMBRAL_SPRINT_KMH)
         if segundos_vistos <= 0:
@@ -95,7 +148,7 @@ def metricas(cuadros, info_ids, fps_real):
             'id': tid, 'equipo': info.get('equipo', 'otros'), 'rol': info.get('rol', 'jugador'),
             'segundos': round(segundos_vistos, 1),
             'distancia_m': round(dist, 1), 'm_por_min': round(dist / segundos_vistos * 60, 1),
-            'vel_max_kmh': round(float(np.percentile(v_ok, 98)) * 3.6, 1) if len(v_ok) else 0,
+            'vel_max_kmh': round(v_max_sost * 3.6, 1),
             'vel_media_kmh': round(float(v_ok.mean()) * 3.6, 1) if len(v_ok) else 0,
             'esfuerzos_alta': alta, 'sprints': sprints,
             'x_media': round(float(np.concatenate(x_todos).mean()), 1),
