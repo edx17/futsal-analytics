@@ -17,11 +17,14 @@ MARGEN_DISPUTA_M = 0.3    # si un rival está casi igual de cerca, es una disput
 CONTROL_MIN_S = 0.15      # hay que tenerla al menos esto para contar como control
 UNIR_CONTROL_S = 0.5      # el mismo jugador, con huecos más cortos que esto, es un solo control (conducción)
 TRANSICION_MAX_S = 3.0    # más que esto entre dos controles: no se puede decir qué pasó
+PASE_MIN_M = 2.0          # un pase mueve la pelota por lo menos esto
 ROCE_S = 0.25             # un rival que "la tiene" menos que esto entre dos del mismo equipo, la rozó
 REMATE_VEL_MS = 12.0      # ~43 km/h
+REMATE_VEL_MAX_MS = 36.0  # ~130 km/h: más rápido es un salto de la pelota (otra cosa detectada)
 REMATE_LEJOS_M = 20.0     # desde más lejos (la otra mitad) sólo cuenta si se ve llegar al arco
 DESPUES_S = 2.5           # el que la toca después dice si fue remate o pase
 CERCA_ARCO_M = 3.0
+VUELO_S = 1.5             # hasta cuánto después del toque se busca dónde llegó la pelota
 ROLES_CON_PELOTA = ('jugador', 'arquero')
 
 
@@ -109,8 +112,10 @@ def transiciones(cuadros, ctrl):
                 'x0': a['x1'], 'y0': a['y1'], 'x1': b['x0'], 'y1': b['y0'],
                 'pelota_vista_pct': round(100 * vista), 'confianza': conf, 'origen': 'ia'}
         if a['equipo'] == b['equipo']:
-            out.append({**base, 'tipo': 'pase', 'equipo': a['equipo'],
-                        'largo_m': round(float(np.hypot(b['x0'] - a['x1'], b['y0'] - a['y1'])), 1)})
+            largo = float(np.hypot(b['x0'] - a['x1'], b['y0'] - a['y1']))
+            if largo < PASE_MIN_M:
+                continue   # la pelota casi no se movió: es el mismo jugador con otro número (se cortó el seguimiento)
+            out.append({**base, 'tipo': 'pase', 'equipo': a['equipo'], 'largo_m': round(largo, 1)})
         else:
             out.append({**base, 'tipo': 'recuperacion', 'equipo': b['equipo'], 'pierde': a['equipo']})
     return out
@@ -148,18 +153,30 @@ def remates(cuadros, ctrl, lados, largo, ancho, roles=None, paradas=(), ventana_
     for n_k, k in enumerate(ctrl):
         if k['fin'] - ultimo < 1.0:
             continue
-        i = int(np.searchsorted(ts, k['fin']))
-        j = int(np.searchsorted(ts, k['fin'] + ventana_s + 0.3))
+        # a dónde llega la pelota antes de que la toque otro (aunque en el vuelo no se la vea:
+        # un remate fuerte casi nunca se ve entero)
+        sig = ctrl[n_k + 1] if n_k + 1 < len(ctrl) else None
+        lim = k['fin'] + VUELO_S
+        if sig:
+            lim = min(lim, sig['ini'])
+        i = int(np.searchsorted(ts, k['fin'], 'right'))
+        j = int(np.searchsorted(ts, lim, 'right'))
         pts = [(c['t'], c['pelota']['x'], c['pelota']['y']) for c in cuadros[i:j]
                if c.get('pelota') and not c['pelota'].get('interpolada')]
-        if len(pts) < 2:
+        if not pts:
             continue
-        (t0, x0, y0), (t1, x1, y1) = pts[0], pts[-1]
-        if t1 - t0 < 0.15:
+        t0, x0, y0 = k['fin'], k['x1'], k['y1']
+        # la dirección y la velocidad: del primer punto ya lejos del pie (después la pelota puede
+        # rebotar, entrar al arco o desviarse)
+        lejos = [q for q in pts if np.hypot(q[1] - x0, q[2] - y0) >= 2.5]
+        if not lejos:
+            continue
+        t1, x1, y1 = lejos[0]
+        if t1 - t0 < 0.1:
             continue
         vx, vy = (x1 - x0) / (t1 - t0), (y1 - y0) / (t1 - t0)
         vel = float(np.hypot(vx, vy))
-        if vel < REMATE_VEL_MS or abs(vx) < 1e-6:
+        if vel < REMATE_VEL_MS or vel > REMATE_VEL_MAX_MS or abs(vx) < 1e-6:
             continue
         izq = R.defiende_izquierdo(lados, k['fin'])
         if izq is None:
@@ -172,7 +189,6 @@ def remates(cuadros, ctrl, lados, largo, ancho, roles=None, paradas=(), ventana_
         if abs(y_cruce - c_arco) > 1.5 + 1.5:   # entre palos, con 1,5 m de margen
             continue
         # quién la toca después
-        sig = ctrl[n_k + 1] if n_k + 1 < len(ctrl) else None
         if sig and sig['ini'] - k['fin'] <= DESPUES_S and not RE.cruza_parada(paradas, k['fin'], sig['ini']):
             if sig['equipo'] == k['equipo'] and sig['id'] != k['id'] and abs(sig['x0'] - arco_x) > CERCA_ARCO_M:
                 continue  # la recibió un compañero: fue un pase
@@ -199,19 +215,23 @@ def marcar_goles(rem, paradas, lados, largo, ancho):
         if p['tipo'] != 'gol':
             continue
         cerca = [r for r in rem if r['equipo'] == p['equipo'] and p['ini'] - 8 <= r['t'] <= p['ini'] + 1]
+        cerca = [r for r in cerca if not r.get('gol_probable')]
         if cerca:
             r = cerca[-1]
-        elif p.get('goleador') is not None:
+        else:
+            # la IA no vio el remate: se agrega con el último toque de ese equipo (si lo hay;
+            # si no, sin jugador, para completarlo en la Revisión)
             izq = R.defiende_izquierdo(lados, p['t_toque'])
             arco_x = 0.0 if izq != p['equipo'] else largo
-            r = {'tipo': 'remate', 't': round(p['t_toque'], 2), 'id': p['goleador'], 'equipo': p['equipo'],
-                 'x': round(p['x_toque'], 2), 'y': round(p['y_toque'], 2), 'vel_kmh': None, 'al_arco': True,
-                 'distancia_m': round(abs(arco_x - p['x_toque']), 1), 'confianza': 'baja', 'origen': 'saque del medio',
+            x = p['x_toque'] if p.get('x_toque') is not None else abs(arco_x - 6.0)
+            y = p['y_toque'] if p.get('y_toque') is not None else ancho / 2
+            r = {'tipo': 'remate', 't': round(p['t_toque'], 2), 'id': p.get('goleador'), 'equipo': p['equipo'],
+                 'x': round(x, 2), 'y': round(y, 2), 'vel_kmh': None, 'al_arco': True,
+                 'distancia_m': round(abs(arco_x - x), 1), 'confianza': 'baja', 'origen': 'gol sin remate visto',
                  'estado': 'para revisar'}
             rem.append(r)
-        else:
-            continue
         r['gol_probable'] = True
+        r['gol_por'] = p.get('por', 'saque')   # 'arco' (se la vio adentro), 'saque' (del medio después) o las dos
         r['al_arco'] = True
     rem.sort(key=lambda r: r['t'])
     return rem

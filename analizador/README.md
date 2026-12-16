@@ -208,7 +208,10 @@ el segundo del video, para ir a verlos.
    candidatos de un tamaño imposible para una pelota de futsal en ese lugar de la cancha.
 2. **Separa los colores de camiseta en cada cuadro**, sin el color del piso. En futsal puede haber
    cinco colores en cancha (dos equipos, dos arqueros y los árbitros): los dos grupos más grandes
-   son los equipos y el resto queda como "otros".
+   son los equipos y el resto queda como "otros". Un grupo de "otros" que juega en el medio de la
+   cancha (no en la banda como los árbitros ni en el arco como los arqueros) y con un color
+   parecido al de un equipo es ese equipo con otra luz: en el primer partido real, las camisetas
+   de 25 de Mayo con sombra se leían grises y medio equipo quedaba afuera.
 3. **Sigue a los jugadores dentro de su color**: dos jugadores de distinto color que se cruzan
    no pueden intercambiar el número. Un jugador tapado se espera hasta 3 s.
 4. **Descarta** a quien no juega: quieto fuera de las líneas (banco, público) o fuera de las
@@ -218,7 +221,10 @@ el segundo del video, para ir a verlos.
 6. **Arqueros y árbitros.** De los "otros", el que camina por la banda es árbitro; el que pasa el
    tiempo cerca de un arco es arquero, y es del equipo que defiende ese arco en ese momento (se
    deduce de dónde están sus jugadores; sirve también después del cambio de lado).
-7. **La pelota**: elige, mirando todo el tramo, la secuencia de candidatos que suma más confianza
+7. **La pelota**: descarta los **puntos fijos**, lugares donde aparece una "pelota" casi todos
+   los minutos (la marca del doble penal, la mesa de control, una pelota de repuesto; en el
+   primer partido real eran 1 de cada 4 pelotas "vistas"). El punto central nunca se descarta.
+   Después elige, mirando todo el tramo, la secuencia de candidatos que suma más confianza
    y que se puede recorrer a una velocidad posible. Lo que se queda quieto 20 s o más en el mismo
    lugar (el punto penal, una pelota de repuesto) no es la pelota. Si no se la ve, la secuencia se
    corta: sólo se completan huecos de hasta 0,6 s, y se marcan (en el radar se ve hueca).
@@ -231,11 +237,15 @@ el segundo del video, para ir a verlos.
      equipo queda como **«¿Fue gol?»** para confirmar en la Revisión;
    - **lateral y corner**: la pelota quieta sobre la banda o en la esquina después de irse
      afuera o de no verse un rato (una pisada cerca de la línea no cuenta);
-   - **saque de arco**: la pelota se va por el fondo y la toma el arquero en su área.
+   - **saque de arco**: la pelota se va por el fondo y la toma el arquero en su área;
+   - **pelota adentro del arco**: vista detrás de la línea de fondo (más de 0,3 m), entre los
+     palos, tres veces en 1,5 s. Es la señal más directa de un gol y dice quién lo hizo (el
+     que ataca ese arco) aunque los colores de un equipo se lean mal.
 9. **El juego**: la tiene quien está a menos de 1 m (si un rival está casi igual de cerca, es una
    disputa). Entre dos controles seguidos: mismo equipo = pase; otro equipo = recuperación. Un
    rival que pasa pegado a la pelota un instante (menos de 0,25 s) entre dos del mismo equipo la
-   rozó: no son dos recuperaciones. Una pelota que sale a más de 43 km/h hacia el arco rival
+   rozó: no son dos recuperaciones. Un "pase" de menos de 2 m entre dos números del mismo equipo
+   es el mismo jugador al que se le cortó el seguimiento. Una pelota que sale a más de 43 km/h hacia el arco rival
    después de un control es un candidato a remate, **salvo** que la reciba un compañero lejos
    del arco (es un pase, como el saque largo del arquero al pivot) o que salga de la otra mitad
    sin que se la vea llegar al arco.
@@ -337,6 +347,11 @@ pasó de verdad, y `tests/test_reanudaciones.py` compara contra eso: en 5 minuto
 encuentra todos los goles, casi todos los laterales, ~85 % de los pases (casi sin falsos), los
 remates sin pases disfrazados, y la distancia de los jugadores con ±3 % de error (el arquero,
 +4 a +13 %).
+
+`tests/test_partido_real.py` usa el `datos.json` del primer partido real (Libertadores vs
+25 de Mayo, 5 minutos; sin video ni fotos) y cuida lo que se sabe que pasó: el saque inicial de
+25 de Mayo, el gol de Libertadores a los 2:55 (con la pelota adentro del arco y el saque del medio
+de los 3:20), los dos equipos completos y que la mesa de control no sea un lateral.
 
 **El simulador sólo prueba lo que se le enseñó.** Lo que vale es comparar con un partido real
 revisado a mano: ver `docs/validacion.md`.

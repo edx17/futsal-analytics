@@ -7,8 +7,11 @@ controla", y el lateral del rival cuenta como una recuperación.
 Cómo se reconoce cada cosa:
 
 - **Saque del medio**: los dos equipos, cada uno en su mitad; alguien parado en el punto
-  central sin rivales a menos de 3 m (la regla); la pelota en el medio o sin verse. Dura
-  por lo menos 1,5 s. No depende de ver la pelota.
+  central; la pelota quieta en el medio por lo menos 0,6 s (una pelota que cruza el medio en
+  juego no es un saque). Dura por lo menos 1,5 s. Quién saca: hacia dónde sale la pelota (casi
+  siempre para atrás) o, si se vio entrar, el que recibió el gol.
+- **Pelota adentro del arco**: vista detrás de la línea de fondo, entre los palos, tres veces en
+  1,5 s. Es la señal más directa de un gol y dice quién lo hizo aunque los colores se lean mal.
   - El primero del video es el **inicio** (si el video empieza ahí).
   - Si los equipos cambiaron de lado, es el **segundo tiempo**.
   - Si no, **hubo un gol**: del equipo que NO saca. El goleador es el último de ese equipo
@@ -27,9 +30,13 @@ import roles as R
 
 ROLES = ('jugador', 'arquero')
 MEDIO_RADIO_M = 1.5        # alguien a menos de esto del punto central
-MEDIO_LIBRE_M = 2.5        # sin rivales a menos de esto (la regla dice 3 m)
 MEDIO_MIN_S = 1.5
 MEDIO_TOLERA_FUERA = 1     # cuántos jugadores (en total) pueden aparecer del lado equivocado
+MEDIO_MIN_JUGADORES = 4    # jugadores con equipo vistos (entre los dos)
+MEDIO_QUIETA_S = 0.6       # la pelota quieta en el medio por lo menos esto
+RED_MIN_M = 0.3            # adentro del arco: por lo menos esto detrás de la línea (no la atajada sobre la línea)
+RED_M = 2.0                # hasta cuánto detrás de la línea de fondo está la red
+EN_ARCO_MIN = 3            # veces que se la ve adentro del arco (en 1,5 s) para decir que entró
 INICIO_S = 10.0            # un saque del medio en los primeros segundos del video es el inicio
 QUIETA_M = 0.5             # la pelota "quieta": todas sus posiciones a menos de esto de la mediana
 QUIETA_MIN_S = 1.0
@@ -59,30 +66,33 @@ def _en_su_mitad(j, izq, largo):
 
 
 def saques_del_medio(cuadros, lados, largo, ancho):
-    """[{'ini','fin','equipo'}]: tramos con la formación de un saque del medio."""
+    """[{'ini','fin','equipo'}]: tramos con la formación de un saque del medio. 'equipo' (el que
+    saca) puede ser None si el que está en el medio no tiene equipo claro."""
     cx, cy = largo / 2, ancho / 2
+    t_ini = cuadros[0]['t'] if cuadros else 0
     marcas = []
     for c in cuadros:
         izq = R.defiende_izquierdo(lados, c['t'])
         if izq is None:
-            marcas.append(None)
+            marcas.append(False)
             continue
         gente = _gente(c)
         n = {e: sum(1 for j in gente if j['equipo'] == e) for e in ('A', 'B')}
-        if min(n.values()) < 3:
-            marcas.append(None)
+        # basta con ver a algunos de cada equipo (a veces un equipo se detecta mal)
+        if min(n.values()) < 1 or sum(n.values()) < MEDIO_MIN_JUGADORES:
+            marcas.append(False)
             continue
         fuera = sum(1 for j in gente if not _en_su_mitad(j, izq, largo))
-        en_medio = [j for j in gente if np.hypot(j['x'] - cx, j['y'] - cy) <= MEDIO_RADIO_M]
+        # el que saca: cualquiera en el medio que no sea árbitro (puede haber quedado sin equipo)
+        en_medio = [j for j in c['jugadores'] if j.get('rol') != 'arbitro'
+                    and np.hypot(j['x'] - cx, j['y'] - cy) <= MEDIO_RADIO_M]
         if fuera > MEDIO_TOLERA_FUERA or not en_medio:
-            marcas.append(None)
+            marcas.append(False)
             continue
-        saca = min(en_medio, key=lambda j: np.hypot(j['x'] - cx, j['y'] - cy))
-        rival_cerca = any(j['equipo'] != saca['equipo'] and np.hypot(j['x'] - cx, j['y'] - cy) < MEDIO_LIBRE_M
-                          for j in gente)
-        cands = [p for p in (c.get('pelotas') or [])] + ([c['pelota']] if c.get('pelota') else [])
-        pelota_ok = not cands or any(np.hypot(p['x'] - cx, p['y'] - cy) <= 1.2 for p in cands) or not _vista(c)
-        marcas.append(saca['equipo'] if (not rival_cerca and pelota_ok) else None)
+        # quién saca: el del medio, si es de un equipo y no hay un rival igual de cerca (con el
+        # error de la calibración, el que espera en la línea puede parecer adentro del círculo)
+        con_eq = {j['equipo'] for j in en_medio if j['equipo'] in ('A', 'B') and j.get('rol') in ROLES}
+        marcas.append(con_eq.pop() if len(con_eq) == 1 else '?')
     out, actual = [], None
     for c, m in zip(cuadros, marcas):
         t = c['t']
@@ -98,9 +108,20 @@ def saques_del_medio(cuadros, lados, largo, ancho):
         out.append(actual)
     res = []
     for s in out:
-        if s['fin'] - s['ini'] < MEDIO_MIN_S:
+        al_empezar = s['ini'] - t_ini <= 3.0
+        if s['fin'] - s['ini'] < (0.3 if al_empezar else MEDIO_MIN_S):
             continue
-        ult = s['votos'][-max(1, len(s['votos']) // 3):]     # quién saca: el del final
+        # la pelota tiene que verse QUIETA en el centro un rato (o el video empieza ahí): una
+        # pelota que pasa por el medio en juego no es un saque
+        cerca = [(c['t'], _vista(c)['x'], _vista(c)['y']) for c in cuadros
+                 if s['ini'] - 0.5 <= c['t'] <= s['fin'] + 1.5 and _vista(c)
+                 and np.hypot(_vista(c)['x'] - cx, _vista(c)['y'] - cy) <= 1.5]
+        quieta = any(t2 - t1 >= MEDIO_QUIETA_S for k, (t1, x1, y1) in enumerate(cerca) for (t2, x2, y2) in cerca[k + 1:]
+                     if t2 - t1 <= 3.0 and np.hypot(x2 - x1, y2 - y1) <= 0.6)
+        if not (quieta or al_empezar):
+            continue
+        votos = [v for v in s['votos'] if v != '?']
+        ult = votos[-max(1, len(votos) // 3):] if votos else []    # quién saca: el del final
         fin = s['fin']
         # el saque es cuando la pelota sale del centro (los jugadores siguen en su mitad un rato)
         en_centro = False
@@ -118,8 +139,46 @@ def saques_del_medio(cuadros, lados, largo, ancho):
             elif en_centro and d > 1.5:
                 fin = c['t'] - 0.1
                 break
-        res.append({'ini': s['ini'], 'fin': fin, 'equipo': max(set(ult), key=ult.count)})
+        # hacia dónde sale la pelota: casi siempre para atrás, a la mitad del que sacó
+        hacia = None
+        for c in cuadros:
+            if c['t'] <= fin - 0.1:
+                continue
+            if c['t'] > fin + 3:
+                break
+            p = _vista(c)
+            if p and abs(p['x'] - cx) >= 2.0:
+                izq = R.defiende_izquierdo(lados, c['t'])
+                if izq:
+                    hacia = izq if p['x'] < cx else ('B' if izq == 'A' else 'A')
+                break
+        res.append({'ini': s['ini'], 'fin': fin, 'equipo': max(set(ult), key=ult.count) if ult else None,
+                    'hacia': hacia})
     return res
+
+
+def en_el_arco(cuadros, largo, ancho):
+    """La pelota vista detrás de la línea de fondo, entre los palos: adentro del arco.
+    [{'t', 'arco_x'}] (el primer momento de cada vez)."""
+    c_arco = ancho / 2
+    obs = []
+    for c in cuadros:
+        p = _vista(c)
+        if not p or abs(p['y'] - c_arco) > 1.5 + 0.2:
+            continue
+        if -RED_M <= p['x'] < -RED_MIN_M:
+            obs.append((c['t'], 0.0))
+        elif largo + RED_MIN_M < p['x'] <= largo + RED_M:
+            obs.append((c['t'], largo))
+    out = []
+    for i, (t, arco) in enumerate(obs):
+        if out and out[-1]['arco_x'] == arco and t - out[-1]['ultimo'] <= 10:
+            out[-1]['ultimo'] = t
+            continue
+        juntas = [o for o in obs[i:] if o[1] == arco and o[0] - t <= 1.5]
+        if len(juntas) >= EN_ARCO_MIN:
+            out.append({'t': t, 'arco_x': arco, 'ultimo': t})
+    return out
 
 
 def _tramos_quieta(cuadros):
@@ -247,30 +306,77 @@ def _cambio_de_lado(lados, t_antes, t_despues):
     return a is not None and b is not None and a != b
 
 
+def _ultimo_toque(ctrl, equipo, t, antes_s=4.0):
+    previos = [k for k in ctrl if k['equipo'] == equipo and t - antes_s <= k['fin'] <= t + 0.3]
+    return previos[-1] if previos else None
+
+
+def _gol(base, t_gol, hace, ctrl, confianza, por):
+    ult = _ultimo_toque(ctrl, hace, t_gol)
+    return {**base, 'tipo': 'gol', 'ini': t_gol, 'equipo': hace, 'confianza': confianza, 'por': por,
+            'goleador': ult['id'] if ult else None, 't_toque': ult['fin'] if ult else t_gol - 1.0,
+            'x_toque': ult['x1'] if ult else None, 'y_toque': ult['y1'] if ult else None}
+
+
 def detectar(cuadros, ctrl, lados, roles, largo, ancho):
     """Las paradas del partido: [{'tipo','ini','fin','equipo',...}], ordenadas.
     tipo: 'inicio' | 'segundo_tiempo' | 'gol' | 'lateral' | 'corner' | 'arco'.
-    En 'gol', 'equipo' es el que hizo el gol y 'goleador' el último de ese equipo que la tuvo."""
+    En 'gol', 'equipo' es el que hizo el gol y 'goleador' el último de ese equipo que la tuvo.
+
+    Un gol se reconoce por la pelota adentro del arco, por el saque del medio que sigue, o
+    (mejor) por las dos cosas. La pelota en el arco dice además quién lo hizo aunque los
+    colores de un equipo se lean mal: el que ataca ese arco."""
     if not cuadros:
         return []
     t_ini = cuadros[0]['t']
+    otro = {'A': 'B', 'B': 'A'}
+    redes = en_el_arco(cuadros, largo, ancho)
+    usadas = set()
+
+    def hizo_el_gol(red):
+        izq = R.defiende_izquierdo(lados, red['t'])
+        if izq is None:
+            return None
+        defiende = izq if red['arco_x'] == 0.0 else otro[izq]
+        return otro[defiende]
+
     paradas = []
     for s in saques_del_medio(cuadros, lados, largo, ancho):
-        saca = s['equipo']
-        base = {'fin': s['fin'], 'equipo_saca': saca, 'x': round(largo / 2, 2), 'y': round(ancho / 2, 2)}
+        # quién saca: hacia dónde salió la pelota; si no, el que estaba en el medio
+        saca = s['hacia'] or s['equipo']
+        if saca is None:    # el primero que la toca después
+            sig = next((k for k in ctrl if s['fin'] - 0.3 <= k['ini'] <= s['fin'] + 3), None)
+            saca = sig['equipo'] if sig else None
+        base = {'fin': s['fin'], 'x': round(largo / 2, 2), 'y': round(ancho / 2, 2)}
         if s['ini'] - t_ini <= INICIO_S:
-            paradas.append({**base, 'tipo': 'inicio', 'ini': t_ini, 'equipo': saca})
+            paradas.append({**base, 'tipo': 'inicio', 'ini': t_ini, 'equipo': saca, 'equipo_saca': saca})
             continue
         if _cambio_de_lado(lados, s['ini'] - 30, s['fin'] + 30):
-            paradas.append({**base, 'tipo': 'segundo_tiempo', 'ini': s['ini'], 'equipo': saca})
+            paradas.append({**base, 'tipo': 'segundo_tiempo', 'ini': s['ini'], 'equipo': saca, 'equipo_saca': saca})
             continue
-        hace = 'B' if saca == 'A' else 'A'
-        previos = [k for k in ctrl if k['equipo'] == hace and s['ini'] - GOL_BUSCA_S <= k['fin'] < s['ini']]
-        ult = previos[-1] if previos else None
+        red = next((r for i, r in reversed(list(enumerate(redes)))
+                    if i not in usadas and s['ini'] - GOL_BUSCA_S <= r['t'] < s['ini']), None)
+        if red is not None:
+            usadas.add(redes.index(red))
+            hace = hizo_el_gol(red)
+            if hace:
+                paradas.append({**_gol(base, red['t'], hace, ctrl, 'media', 'arco y saque'), 'equipo_saca': otro[hace]})
+                continue
+        if saca is None:
+            continue
+        hace = otro[saca]
+        ult = _ultimo_toque(ctrl, hace, s['ini'], GOL_BUSCA_S)
         t_gol = ult['fin'] + 0.5 if ult else s['ini'] - 15
-        paradas.append({**base, 'tipo': 'gol', 'ini': t_gol, 'equipo': hace,
-                        'goleador': ult['id'] if ult else None, 't_toque': ult['fin'] if ult else None,
-                        'x_toque': ult['x1'] if ult else None, 'y_toque': ult['y1'] if ult else None})
+        paradas.append({**_gol(base, t_gol, hace, ctrl, 'baja', 'saque'), 'equipo_saca': saca})
+    # la pelota entró y no hubo saque del medio después (p. ej. al final del video)
+    for i, red in enumerate(redes):
+        if i in usadas:
+            continue
+        hace = hizo_el_gol(red)
+        if hace:
+            base = {'fin': min(red['ultimo'] + 1.0, cuadros[-1]['t']), 'x': round(red['arco_x'], 2),
+                    'y': round(ancho / 2, 2), 'equipo_saca': otro[hace]}
+            paradas.append(_gol(base, red['t'], hace, ctrl, 'baja', 'arco'))
     paradas += laterales_y_corners(cuadros, ctrl, largo, ancho)
     paradas += saques_de_arco(cuadros, ctrl, roles, largo, ancho)
     paradas.sort(key=lambda p: p['ini'])

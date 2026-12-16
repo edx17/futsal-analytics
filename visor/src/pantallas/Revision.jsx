@@ -259,8 +259,15 @@ function Remates({ modelo, cambiarRev, todo }) {
             {e.gol_probable && e.estado === 'sin revisar' && (
               <div className="aviso-caja">
                 <span>
-                  <b>¿Fue gol?</b> Después hubo un saque del medio de {modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.
-                  {e.origen === 'saque del medio' ? ' La IA no vio el remate: es el último toque antes del gol.' : ''}
+                  <b>¿Fue gol?</b>{' '}
+                  {e.gol_por === 'arco' ? 'La IA vio la pelota adentro del arco.'
+                    : e.gol_por === 'arco y saque' ? `La IA vio la pelota adentro del arco y después sacó del medio ${modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.`
+                      : `Después hubo un saque del medio de ${modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.`}
+                  {e.origen === 'gol sin remate visto'
+                    ? e.id == null
+                      ? ' La IA vio la pelota adentro del arco pero no el remate: mirá la jugada para saber quién fue.'
+                      : ' La IA no vio el remate: es el último toque antes del gol.'
+                    : ''}
                 </span>
               </div>
             )}

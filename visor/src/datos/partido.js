@@ -192,7 +192,7 @@ export function crearModelo(d, rev = revisionVacia()) {
   for (const e of d.eventos) {
     const estado = rev.eventos?.[e.id_evento] || 'sin revisar'
     const ev = { ...e, estado }
-    if (e.tipo === 'remate') ev.quien = raiz(e.id)
+    if (e.tipo === 'remate') ev.quien = e.id == null ? null : raiz(e.id)
     else if (e.tipo === 'saque') ev.quien = e.id == null ? null : raiz(e.id)
     else {
       ev.de = raiz(e.de)

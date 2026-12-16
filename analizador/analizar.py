@@ -69,6 +69,7 @@ UMBRAL_PERSONA, UMBRAL_PELOTA = 0.35, 0.20
 MARGEN_CANCHA = 1.0                # metros fuera de las líneas que todavía cuentan como "en cancha"
 TRACK_MIN_S = 3.0                  # seguimientos más cortos no van a la tabla por jugador
 # seguimiento: cortar cuando pasa a ser otra persona y unir sólo cuando no hay dudas
+ARQUERO_ZONA_M, BANDA_ZONA_M = 6.0, 1.5   # para saber si un color "juega en el medio"
 ESCALA_COLOR = np.array([0.5, 1, 1], np.float32)  # la luz cambia el brillo más que el tono
 COLOR_LEJOS = 22.0        # una detección más lejos que esto de todos los colores es dudosa
 COLOR_AMBIGUO = 5.0       # o si está casi igual de cerca de dos
@@ -302,13 +303,15 @@ def asignar_equipos(cuadros, grupos=5, misma_camiseta=12.0):
     camiseta con luz y con sombra) se juntan; los dos más grandes son los equipos y el resto
     va a "otros" (arqueros y árbitros, que se separan después por dónde están)."""
     feats = np.array([p['color'] for c in cuadros for p in c['personas'] if p['color'] is not None], dtype=np.float32)
+    xy = np.array([(p['x'], p['y']) for c in cuadros for p in c['personas'] if p['color'] is not None], dtype=np.float32)
     if len(feats) < 30:
         for c in cuadros:
             for p in c['personas']:
                 p['equipo'] = 'otros'
         return
     escala = np.array([0.5, 1, 1], np.float32)  # la luz cambia el brillo más que el tono
-    muestra = feats[np.random.default_rng(0).choice(len(feats), min(len(feats), 20000), replace=False)]
+    elegidos = np.random.default_rng(0).choice(len(feats), min(len(feats), 20000), replace=False)
+    muestra, xy_m = feats[elegidos], xy[elegidos]
     k = min(grupos, len(np.unique(muestra, axis=0)))
     km = KMeans(n_clusters=k, n_init=10, random_state=0).fit(muestra * escala)
     tam = np.bincount(km.labels_, minlength=k)
@@ -326,6 +329,20 @@ def asignar_equipos(cuadros, grupos=5, misma_camiseta=12.0):
             nombre[g] = eq
         else:
             nombre[g] = 'otros'
+    # Un grupo grande de "otros" que juega en el medio de la cancha (no en la banda como los
+    # árbitros ni en el arco como los arqueros) y con un color parecido al de un equipo es ese
+    # equipo con otra luz: pasó con unas camisetas claras que con sombra se leían grises.
+    interior = ((xy_m[:, 0] > ARQUERO_ZONA_M) & (xy_m[:, 0] < C.LARGO - ARQUERO_ZONA_M)
+                & (xy_m[:, 1] > BANDA_ZONA_M) & (xy_m[:, 1] < C.ANCHO - BANDA_ZONA_M))
+    for g in list(nombre):
+        if nombre[g] != 'otros' or len(equipos_centros) < 2:
+            continue
+        mio = km.labels_ == g
+        if tam[g] < 0.08 * len(muestra) or interior[mio].mean() < 0.5:
+            continue
+        d = sorted((float(np.linalg.norm(centros[g] - c)), eq) for c, eq in equipos_centros)
+        if d[0][0] < 2.2 * misma_camiseta and d[1][0] > 1.6 * d[0][0]:
+            nombre[g] = d[0][1]
     nombres = sorted(set(nombre.values()))
     for c in cuadros:
         cols = [p for p in c['personas'] if p['color'] is not None]
