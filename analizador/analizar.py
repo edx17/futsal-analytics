@@ -57,6 +57,7 @@ import bloques as BL  # noqa: E402
 import cancha as C  # noqa: E402
 import eventos as EV  # noqa: E402
 import exportar as EX  # noqa: E402
+import dorsales as DO  # noqa: E402
 import fotos as FO  # noqa: E402
 import apariencia as AP  # noqa: E402
 import reanudaciones as RE  # noqa: E402
@@ -66,9 +67,12 @@ import roles as RO  # noqa: E402
 
 PERSONA, PELOTA = 1, 37            # clases COCO del modelo preentrenado
 UMBRAL_PERSONA, UMBRAL_PELOTA = 0.35, 0.20
+UMBRAL_PELOTA_FUTSAL = 0.30
+MODELO_PELOTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'pelota_futsal.pth')
 MARGEN_CANCHA = 1.0                # metros fuera de las líneas que todavía cuentan como "en cancha"
 TRACK_MIN_S = 3.0                  # seguimientos más cortos no van a la tabla por jugador
 # seguimiento: cortar cuando pasa a ser otra persona y unir sólo cuando no hay dudas
+ARQUERO_ZONA_M, BANDA_ZONA_M = 6.0, 1.5   # para saber si un color "juega en el medio"
 ESCALA_COLOR = np.array([0.5, 1, 1], np.float32)  # la luz cambia el brillo más que el tono
 COLOR_LEJOS = 22.0        # una detección más lejos que esto de todos los colores es dudosa
 COLOR_AMBIGUO = 5.0       # o si está casi igual de cerca de dos
@@ -183,7 +187,15 @@ def zonas_pelota(cal, alto, ancho, lado=576, solape=96):
     return sorted(set(zonas))
 
 
-def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fina, carpeta, firma_calib):
+def firma_modelo(ruta):
+    """Algo que cambia si se reentrena el modelo (para no mezclar detecciones de dos modelos)."""
+    if not ruta or not os.path.exists(ruta):
+        return None
+    return f'{os.path.getsize(ruta)}-{int(os.path.getmtime(ruta))}'
+
+
+def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fina, carpeta, firma_calib,
+             modelo_pelota=None):
     """Pasada 1: personas, color de camiseta y candidatos a pelota en cada cuadro (sin seguir todavía).
     Se guarda por bloques de un minuto: si se corta, al volver a correr sigue desde donde quedó."""
     cap = cv2.VideoCapture(ruta)
@@ -197,6 +209,7 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
     plan = BL.plan(ini, fin, paso, fps)
     cache = BL.Cache(carpeta, {'video': os.path.basename(ruta), 'tam_bytes': os.path.getsize(ruta), 'ini': ini,
                                'fin': fin, 'paso': paso, 'modelo': modelo_nombre, 'pelota_fina': bool(pelota_fina),
+                               'pelota_futsal': firma_modelo(modelo_pelota),
                                'calibracion': firma_calib})
     faltan = [b for b in plan if not cache.listo(b[0])]
     n_total = (fin - ini + paso - 1) // paso
@@ -216,7 +229,17 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
         except Exception:  # noqa: BLE001 — en CPU o versiones viejas no hace falta
             pass
         pts_piso = puntos_piso(cal, alto, ancho)
-        zonas = zonas_pelota(cal, alto, ancho) if pelota_fina else []
+        modelo_pel = None
+        if modelo_pelota:
+            # el detector entrenado con pelotas de futsal (entrenar_pelota.py): mira los recortes
+            from rfdetr import RFDETR
+            modelo_pel = RFDETR.from_checkpoint(modelo_pelota, trust_checkpoint=True)
+            try:
+                modelo_pel.optimize_for_inference()
+            except Exception:  # noqa: BLE001
+                pass
+            log('Pelota: uso el detector entrenado con futsal en los recortes')
+        zonas = zonas_pelota(cal, alto, ancho) if (pelota_fina or modelo_pel) else []
         if zonas:
             log(f'Pelota: además del cuadro entero, {len(zonas)} recortes a tamaño real por cuadro')
 
@@ -248,12 +271,15 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
                 cands = candidatos(det[det.class_id == PELOTA])
                 if zonas:
                     recortes = [rgb[y0:y1, x0:x1] for x0, y0, x1, y1 in zonas]
-                    dz = modelo.predict(recortes if len(recortes) > 1 else recortes[0], threshold=UMBRAL_PELOTA,
-                                        include_source_image=False)
+                    m_rec = modelo_pel or modelo
+                    dz = m_rec.predict(recortes if len(recortes) > 1 else recortes[0],
+                                       threshold=UMBRAL_PELOTA_FUTSAL if modelo_pel else UMBRAL_PELOTA,
+                                       include_source_image=False)
                     if not isinstance(dz, list):
                         dz = [dz]
                     for (x0, y0, _, _), d in zip(zonas, dz):
-                        cands += candidatos(d[d.class_id == PELOTA], (x0, y0))
+                        # el modelo de futsal sólo conoce la pelota: todas sus detecciones cuentan
+                        cands += candidatos(d if modelo_pel else d[d.class_id == PELOTA], (x0, y0))
                 pelotas = []
                 for conf, caja in cands:
                     P = cal.a_cancha([[(caja[0] + caja[2]) / 2, (caja[1] + caja[3]) / 2]])[0]
@@ -302,13 +328,15 @@ def asignar_equipos(cuadros, grupos=5, misma_camiseta=12.0):
     camiseta con luz y con sombra) se juntan; los dos más grandes son los equipos y el resto
     va a "otros" (arqueros y árbitros, que se separan después por dónde están)."""
     feats = np.array([p['color'] for c in cuadros for p in c['personas'] if p['color'] is not None], dtype=np.float32)
+    xy = np.array([(p['x'], p['y']) for c in cuadros for p in c['personas'] if p['color'] is not None], dtype=np.float32)
     if len(feats) < 30:
         for c in cuadros:
             for p in c['personas']:
                 p['equipo'] = 'otros'
         return
     escala = np.array([0.5, 1, 1], np.float32)  # la luz cambia el brillo más que el tono
-    muestra = feats[np.random.default_rng(0).choice(len(feats), min(len(feats), 20000), replace=False)]
+    elegidos = np.random.default_rng(0).choice(len(feats), min(len(feats), 20000), replace=False)
+    muestra, xy_m = feats[elegidos], xy[elegidos]
     k = min(grupos, len(np.unique(muestra, axis=0)))
     km = KMeans(n_clusters=k, n_init=10, random_state=0).fit(muestra * escala)
     tam = np.bincount(km.labels_, minlength=k)
@@ -326,6 +354,20 @@ def asignar_equipos(cuadros, grupos=5, misma_camiseta=12.0):
             nombre[g] = eq
         else:
             nombre[g] = 'otros'
+    # Un grupo grande de "otros" que juega en el medio de la cancha (no en la banda como los
+    # árbitros ni en el arco como los arqueros) y con un color parecido al de un equipo es ese
+    # equipo con otra luz: pasó con unas camisetas claras que con sombra se leían grises.
+    interior = ((xy_m[:, 0] > ARQUERO_ZONA_M) & (xy_m[:, 0] < C.LARGO - ARQUERO_ZONA_M)
+                & (xy_m[:, 1] > BANDA_ZONA_M) & (xy_m[:, 1] < C.ANCHO - BANDA_ZONA_M))
+    for g in list(nombre):
+        if nombre[g] != 'otros' or len(equipos_centros) < 2:
+            continue
+        mio = km.labels_ == g
+        if tam[g] < 0.08 * len(muestra) or interior[mio].mean() < 0.5:
+            continue
+        d = sorted((float(np.linalg.norm(centros[g] - c)), eq) for c, eq in equipos_centros)
+        if d[0][0] < 2.2 * misma_camiseta and d[1][0] > 1.6 * d[0][0]:
+            nombre[g] = d[0][1]
     nombres = sorted(set(nombre.values()))
     for c in cuadros:
         cols = [p for p in c['personas'] if p['color'] is not None]
@@ -877,10 +919,14 @@ def main():
     ap.add_argument('--fps', type=float, default=10, help='Cuadros por segundo a analizar (10 alcanza; 25 para la pelota)')
     ap.add_argument('--modelo', choices=['nano', 'small', 'medium'], default='medium')
     ap.add_argument('--lote', type=int, default=0, help='Cuadros por tanda (0 = automático)')
+    ap.add_argument('--pelota-futsal', choices=['auto', 'no'], default='auto',
+                    help='Usar el detector de pelota entrenado con futsal (modelos/pelota_futsal.pth) si está')
     ap.add_argument('--pelota-fina', choices=['auto', 'si', 'no'], default='auto',
                     help='Buscar la pelota también en recortes a tamaño real (más lento; auto = sí con GPU)')
     ap.add_argument('--apariencia', choices=['si', 'no'], default='si',
                     help='Reconocer a cada jugador por su apariencia para no mezclarlos (baja un modelo de 8,7 MB)')
+    ap.add_argument('--dorsales', choices=['si', 'no'], default='si',
+                    help='Intentar leer el número de la camiseta (experimental; baja un lector de 34,5 MB)')
     ap.add_argument('--no-abrir', action='store_true', help='No abrir el informe al terminar')
     args = ap.parse_args()
 
@@ -913,7 +959,9 @@ def main():
     import torch
     lote = args.lote or (8 if torch.cuda.is_available() else 1)
     fina = args.pelota_fina == 'si' or (args.pelota_fina == 'auto' and torch.cuda.is_available())
-    cuadros, fps_real, seg = detectar(ruta, desde, duracion, cal, args.fps, lote, args.modelo, fina, args.salida, firma_calib)
+    m_pel = MODELO_PELOTA if args.pelota_futsal == 'auto' and os.path.exists(MODELO_PELOTA) else None
+    cuadros, fps_real, seg = detectar(ruta, desde, duracion, cal, args.fps, lote, args.modelo, fina, args.salida, firma_calib,
+                                      m_pel)
     if not cuadros:
         sys.exit('No se analizó ningún cuadro.')
     if args.apariencia == 'si':
@@ -960,6 +1008,9 @@ def main():
     datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles_en_juego(cuadros, res_ev), calib.get('tam_video'), parecidos)
     n_fotos, n_clips = FO.agregar(datos_visor, ruta, cuadros, log)
     log(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
+    if args.dorsales == 'si':
+        n_dor = DO.agregar(datos_visor, ruta, cuadros, datos_visor.get('roles') or {}, args.salida, log)
+        log(f'Dorsales leídos: {n_dor} (mirá dorsales.html para ver qué se pudo leer)')
     EX.guardar(os.path.join(args.salida, 'partido.json'), datos_visor)
     log('Para verlo en el Visor: abrí', os.path.abspath(os.path.join(args.salida, 'partido.json')))
     ruta_inf = os.path.abspath(os.path.join(args.salida, 'informe.html'))

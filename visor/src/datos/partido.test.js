@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  buscarCuadro, candidatosUnion, crearModelo, mapaCalor, pendientes, posesion, redDePases, revisionVacia, validar,
+  buscarCuadro, candidatosUnion, crearModelo, dorsal, mapaCalor, pendientes, posesion, redDePases, revisionVacia, validar,
 } from './partido.js'
 import { descartar, estadoEvento, ponerNombre, unir } from './revision.js'
 
@@ -166,6 +166,26 @@ describe('sugerencias por parecido de apariencia', () => {
     expect(con[0].persona.raiz).toBe(tercero.raiz)
     expect(con[0].nivel).toBe('muy')
     expect(con[1].nivel).toBeNull() // sin dato de parecido no se marca
+  })
+})
+
+describe('sugerencias por dorsal leído', () => {
+  it('el mismo dorsal sube, uno distinto baja', () => {
+    const base = crearModelo(datos)
+    const p = base.personas.find((x) => candidatosUnion(base, x).length >= 3)
+    const c = candidatosUnion(base, p)
+    const [primero, tercero] = [c[0].persona, c[2].persona]
+    const d = (n) => ({ numero: n, votos: 3, parte: 1, intentos: 10 })
+    const dorsales = { [p.ids[0]]: d('10'), [tercero.ids[0]]: d('10'), [primero.ids[0]]: d('7') }
+    const m = crearModelo({ ...datos, dorsales })
+    const yo = m.personas.find((x) => x.raiz === p.raiz)
+    expect(dorsal(m, yo).numero).toBe('10')
+    const con = candidatosUnion(m, yo)
+    const lugar = (raiz) => con.findIndex((x) => x.persona.raiz === raiz)
+    expect(lugar(tercero.raiz)).toBeLessThan(2)
+    expect(con[lugar(tercero.raiz)].mismoDorsal).toBe(true)
+    expect(con[lugar(primero.raiz)].mismoDorsal).toBe(false)
+    expect(lugar(primero.raiz)).toBeGreaterThan(0)
   })
 })
 

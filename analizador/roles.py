@@ -80,6 +80,7 @@ def asignar_roles(cuadros, equipos, largo, ancho, de_equipo=None):
     for k, r in out.items():
         if r['rol'] == 'otro' and k in de_equipo:
             out[k] = {'rol': 'jugador', 'equipo': de_equipo[k]}
+    otros_con_color_de_equipo(cuadros, out, pos, largo, ancho)
     # los arqueros: de qué equipo son
     for c in cuadros:
         for j in c['jugadores']:
@@ -98,6 +99,41 @@ def asignar_roles(cuadros, equipos, largo, ancho, de_equipo=None):
         for j in c['jugadores']:
             j['equipo'] = out[j['id']]['equipo']
     return out
+
+
+ESCALA_COLOR = np.array([0.5, 1, 1])
+COLOR_MISMO_EQUIPO = 26.0   # distancia de color (con el brillo a la mitad) hasta la que es el mismo equipo
+
+
+def otros_con_color_de_equipo(cuadros, out, pos, largo, ancho):
+    """Un "otro" que juega en el medio de la cancha con un color parecido al de un equipo es de
+    ese equipo (la camiseta con otra luz). Se compara su color típico con el de cada equipo."""
+    colores = {}
+    for c in cuadros:
+        for j in c['jugadores']:
+            if j.get('color') is not None:
+                colores.setdefault(j['id'], []).append(j['color'])
+    tipico = {k: np.median(np.array(v, float), axis=0) * ESCALA_COLOR for k, v in colores.items() if len(v) >= 3}
+    por_eq = {}
+    for k, r in out.items():
+        if r['rol'] == 'jugador' and r['equipo'] in ('A', 'B') and k in tipico:
+            por_eq.setdefault(r['equipo'], []).append((len(pos[k]), tipico[k]))
+    if len(por_eq) < 2:
+        return 0
+    centro = {e: np.average(np.array([v for _, v in l]), axis=0, weights=[n for n, _ in l]) for e, l in por_eq.items()}
+    n = 0
+    for k, r in out.items():
+        if r['rol'] != 'otro' or k not in tipico:
+            continue
+        s = np.array(pos[k])
+        dentro = ((s[:, 1] > 6) & (s[:, 1] < largo - 6) & (s[:, 2] > 1.5) & (s[:, 2] < ancho - 1.5)).mean()
+        if dentro < 0.5:
+            continue
+        d = sorted((float(np.linalg.norm(tipico[k] - c)), e) for e, c in centro.items())
+        if d[0][0] < COLOR_MISMO_EQUIPO and d[1][0] > 1.5 * d[0][0]:
+            out[k] = {'rol': 'jugador', 'equipo': d[0][1]}
+            n += 1
+    return n
 
 
 def lados_por_ventana(cuadros, largo, ventana=VENTANA_LADO_S):

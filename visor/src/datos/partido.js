@@ -192,7 +192,7 @@ export function crearModelo(d, rev = revisionVacia()) {
   for (const e of d.eventos) {
     const estado = rev.eventos?.[e.id_evento] || 'sin revisar'
     const ev = { ...e, estado }
-    if (e.tipo === 'remate') ev.quien = raiz(e.id)
+    if (e.tipo === 'remate') ev.quien = e.id == null ? null : raiz(e.id)
     else if (e.tipo === 'saque') ev.quien = e.id == null ? null : raiz(e.id)
     else {
       ev.de = raiz(e.de)
@@ -352,6 +352,18 @@ export function parecido(modelo, p, o) {
   return mejor
 }
 
+// el dorsal que el analizador leyó en la camiseta (experimental): el más votado entre sus tramos
+export function dorsal(modelo, p) {
+  const tabla = modelo.datos.dorsales
+  if (!tabla) return null
+  let mejor = null
+  for (const id of p.ids) {
+    const d = tabla[id] ?? tabla[String(id)]
+    if (d && (!mejor || d.votos > mejor.votos)) mejor = d
+  }
+  return mejor
+}
+
 export function candidatosUnion(modelo, p) {
   // con quién se puede unir: mismo equipo, nunca en cancha al mismo tiempo.
   // Ordenados por lo cerca (en tiempo y lugar) que termina uno y empieza el otro y, si el
@@ -374,7 +386,11 @@ export function candidatosUnion(modelo, p) {
       // 0,1 de coseno sobre el umbral vale como 20 s menos de hueco (y 0,1 abajo, 20 s más)
       const puntaje = mejor.puntaje - (sim != null ? 200 * (sim - umbral) : 0)
       const nivel = sim == null ? null : sim >= umbral ? 'muy' : sim >= umbral - 0.05 ? 'algo' : 'poco'
-      return { persona: o, ...mejor, puntaje, parecido: sim, nivel }
+      // el mismo dorsal leído en los dos vale como 60 s menos de hueco; distinto, 60 s más
+      const da = dorsal(modelo, p)
+      const db = dorsal(modelo, o)
+      const mismoDorsal = da && db ? da.numero === db.numero : null
+      return { persona: o, ...mejor, puntaje: puntaje + (mismoDorsal == null ? 0 : mismoDorsal ? -60 : 60), parecido: sim, nivel, mismoDorsal }
     })
     .sort((a, b) => a.puntaje - b.puntaje)
 }

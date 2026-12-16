@@ -224,7 +224,7 @@ export function textoEvento(e, modelo) {
   if (e.tipo === 'remate') {
     const q = e.estado === 'gol' ? 'Gol' : e.estado === 'sin revisar' && e.gol_probable ? 'Probable gol'
       : e.estado === 'al_arco' || (e.estado === 'sin revisar' && e.al_arco) ? 'Remate al arco' : 'Remate'
-    return `${q} de ${n(e.quien)} · ${e.vel_kmh ? `${e.vel_kmh} km/h ` : ''}desde ${fmt(e.distancia_m)} m`
+    return `${q}${e.quien != null ? ` de ${n(e.quien)}` : ' (falta quién)'} · ${e.vel_kmh ? `${e.vel_kmh} km/h ` : ''}desde ${fmt(e.distancia_m)} m`
   }
   if (e.tipo === 'saque') {
     const que = SAQUES[e.despues_de] || 'Saque'

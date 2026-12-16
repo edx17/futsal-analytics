@@ -258,6 +258,17 @@ git pull</pre>
 
 <h2>Paso 4: listo</h2>
 <figure class="chica"><img src="img/l5-listo.png"><figcaption>Al terminar: abrir el Visor, mostrar el partido.json, el informe o el video con las marcas.</figcaption></figure>
+
+<h2>Opcional: un detector de pelota de futsal</h2>
+<p>La IA de fábrica conoce pelotas de fútbol en general. En un video de futsal desde la tribuna ve la pelota menos de la mitad del tiempo, y sin pelota faltan remates. La tarjeta <b>Detector de pelota de futsal</b> la entrena con fotos de futsal:</p>
+<figure class="chica"><img src="img/l6-pelota.png"><figcaption>Elegís los .zip, las épocas (40 está bien) y «Entrenar». La barra muestra cada época y cuánto falta.</figcaption></figure>
+<ol class="pasos">
+  <li>En <b>universe.roboflow.com</b> (cuenta gratis) buscá <code>futsal ball</code> y elegí datasets con fotos parecidas a tus videos.</li>
+  <li><b>Download Dataset</b> → formato <b>COCO</b> → bajarlo como .zip. Podés juntar varios.</li>
+  <li><b>Elegir los .zip…</b> → <b>Entrenar</b>. Tarda de 1 a 3 horas con placa NVIDIA: dejalo de noche. Sin placa no conviene.</li>
+  <li>Al terminar dice qué porcentaje de pelotas encontró en las fotos de prueba. Desde ahí se usa solo.</li>
+  <li>Los partidos que ya analizaste hay que <b>analizarlos de nuevo</b> (con otro nombre) para que lo aprovechen: «Actualizar» no vuelve a detectar.</li>
+</ol>
 <p><b>«Abrir el Visor»</b> te lleva a <code>virtual-club.ar/video-analytics</code>; <b>«Mostrar el partido.json»</b> te abre la carpeta con el archivo marcado, para arrastrarlo ahí (capítulo 9).</p>
 
 <h2>Medí la cancha</h2>
@@ -452,6 +463,7 @@ pip install -r requirements.txt</pre>
   <li><b>Las fotos</b>: cuatro recortes del video, con el jugador marcado: al empezar el tramo, dos del medio y al terminar. Tocá una para ver ese momento. Si en las fotos aparecen dos personas distintas, la IA se confundió a mitad del tramo: ponele el nombre del que más aparece.</li>
   <li><b>¿Quién es?</b>: escribí el nombre y <b>Guardar</b>. Si cargaste el plantel, te lo sugiere. <b>Si ponés el mismo nombre en dos tramos, quedan unidos</b>: en las tablas aparece un solo jugador. El rol (arquero o jugador) y el equipo son los de la mayor parte de su tiempo. Si el mismo nombre está en dos tramos a la vez, la tarjeta te avisa: uno de los dos es otra persona.</li>
   <li><b>¿Es el mismo jugador que…?</b>: hasta 3 sugerencias de tramos que pueden ser la misma persona, ordenadas por lo parecidos que son (la IA compara complexión, piernas, calzado y pelo; lo marca con «Muy parecido», «Parecido» o «Poco parecido») y por lo cerca que termina uno y empieza el otro (por ejemplo, «6,0 s antes, a 5 m»), cada una con la <b>foto</b> de ese tramo más cercana al cambio: si es la misma persona, se ve a simple vista. <b>Ver</b> te lleva al momento del cambio; <b>Unir</b> los junta en un solo jugador y suma sus metros, toques y pases.</li>
+  <li><b>¿Dorsal 10?</b> (experimental): si la IA pudo leer el número de la camiseta varias veces, lo muestra en la tarjeta, y en las sugerencias marca <b>Mismo dorsal</b>. Lee bien sólo a los que pasan cerca de la cámara: confirmalo en las fotos. En la carpeta del partido, <code>dorsales.html</code> muestra los recortes y lo que leyó en cada uno.</li>
   <li><b>No es un jugador</b>: para un suplente que calentaba, un DT, alguien del público. Deja de contar.</li>
   <li><b>Deshacer uniones</b>: si uniste mal.</li>
 </ul>

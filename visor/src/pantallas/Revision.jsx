@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ir, leerRuta } from '../navegacion.js'
-import { candidatosUnion, formatoTiempo, MIN_SEGUNDOS_REVISAR, normalizarNombre } from '../datos/partido.js'
+import { candidatosUnion, dorsal, formatoTiempo, MIN_SEGUNDOS_REVISAR, normalizarNombre } from '../datos/partido.js'
 import * as R from '../datos/revision.js'
 import Cancha from '../componentes/Cancha.jsx'
 import { fmt, textoEvento } from '../componentes/Graficos.jsx'
@@ -146,6 +146,7 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
     return [0, 1, 2, 3].map((i) => todas[Math.round((i * (todas.length - 1)) / 3)])
   }, [modelo, p])
   const hecha = !!p.nombre || p.descartado
+  const dor = dorsal(modelo, p)
   const guardar = () => {
     if (nombre.trim() === p.nombre) return
     // si ya eran varios tramos con el mismo nombre, el nombre nuevo va para todos
@@ -162,6 +163,7 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
           <i className="punto" style={{ background: modelo.colores[p.equipo] }} aria-label={modelo.nombresEquipo[p.equipo]} />
           <b>{p.etiqueta}</b>
           {p.rol === 'arquero' && <span className="chip">Arquero</span>}
+          {dor && <span className="chip" title={`El analizador leyó ${dor.numero} en la camiseta ${dor.votos} veces de ${dor.intentos} intentos (experimental: confirmalo en las fotos)`}>¿Dorsal {dor.numero}?</span>}
           {p.ids.length > 1 && <span className="chip">{p.ids.length} tramos unidos</span>}
           {p.descartado && <span className="chip">Descartado</span>}
           {p.raices.length > 1 && <span className="chip">{p.raices.length} con este nombre</span>}
@@ -198,6 +200,7 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
                 <span className="chico" style={{ minWidth: 0 }}>
                   <b>{c.persona.etiqueta}</b>{' '}
                   <span className="dim">· {c.hueco_s < 60 ? `${fmt(c.hueco_s, 1)} s` : formatoTiempo(c.hueco_s)} {c.persona.intervalos[0][0] > (p.intervalos[0]?.[0] ?? 0) ? 'después' : 'antes'}, a {fmt(c.dist_m)} m</span>
+                  {c.mismoDorsal && <span className="chip parecido muy">Mismo dorsal</span>}
                   {c.nivel && <span className={`chip parecido ${c.nivel}`}>{{ muy: 'Muy parecido', algo: 'Parecido', poco: 'Poco parecido' }[c.nivel]}</span>}
                 </span>
               </span>
@@ -259,8 +262,15 @@ function Remates({ modelo, cambiarRev, todo }) {
             {e.gol_probable && e.estado === 'sin revisar' && (
               <div className="aviso-caja">
                 <span>
-                  <b>¿Fue gol?</b> Después hubo un saque del medio de {modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.
-                  {e.origen === 'saque del medio' ? ' La IA no vio el remate: es el último toque antes del gol.' : ''}
+                  <b>¿Fue gol?</b>{' '}
+                  {e.gol_por === 'arco' ? 'La IA vio la pelota adentro del arco.'
+                    : e.gol_por === 'arco y saque' ? `La IA vio la pelota adentro del arco y después sacó del medio ${modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.`
+                      : `Después hubo un saque del medio de ${modelo.nombresEquipo[e.equipo === 'A' ? 'B' : 'A']}.`}
+                  {e.origen === 'gol sin remate visto'
+                    ? e.id == null
+                      ? ' La IA vio la pelota adentro del arco pero no el remate: mirá la jugada para saber quién fue.'
+                      : ' La IA no vio el remate: es el último toque antes del gol.'
+                    : ''}
                 </span>
               </div>
             )}

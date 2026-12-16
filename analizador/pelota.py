@@ -83,6 +83,69 @@ def _quietos(cuadros, largo, ancho, celda=0.5, ventana_s=10.0, ocupacion=0.5):
     return fuera, t0, ventana_s, celda
 
 
+FIJO_CELDA = 0.5
+FIJO_VENTANA_S = 60.0
+FIJO_MIN_S = 1.5            # en cada minuto, al menos esto de tiempo en el mismo lugar
+FIJO_MINUTOS = 0.6          # ... en al menos esta parte de los minutos del video (y en 3 o más)
+FIJO_LIBRE_CENTRO_M = 1.0   # el punto central nunca: ahí está la pelota en cada saque del medio
+
+
+def puntos_fijos(cuadros, largo, ancho):
+    """Celdas donde aparece una "pelota" casi todos los minutos: marcas del piso (el doble penal,
+    el punto penal), la mesa de control, una pelota de repuesto. En un partido real eran 1 de
+    cada 4 pelotas "vistas". La pelota de verdad no se queda en el mismo lugar minuto tras minuto.
+    Usa los candidatos (c['pelotas']) si están, si no la pelota elegida. Devuelve un set de celdas."""
+    if len(cuadros) < 2:
+        return set()
+    dt = float(np.median(np.diff([c['t'] for c in cuadros])))
+    t0 = cuadros[0]['t']
+    n_vent = int((cuadros[-1]['t'] - t0) // FIJO_VENTANA_S) + 1
+    if n_vent < 3:
+        return set()
+    usar_cands = any(c.get('pelotas') for c in cuadros)
+    pres = {}
+    for c in cuadros:
+        if usar_cands:
+            ps = c.get('pelotas') or []
+        else:
+            ps = [c['pelota']] if c.get('pelota') and not c['pelota'].get('interpolada') else []
+        w = int((c['t'] - t0) // FIJO_VENTANA_S)
+        vistas = set()
+        for p in ps:
+            cx, cy = int(np.floor(p['x'] / FIJO_CELDA)), int(np.floor(p['y'] / FIJO_CELDA))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    vistas.add((cx + dx, cy + dy))
+        for k in vistas:
+            pres.setdefault(k, {}).setdefault(w, 0)
+            pres[k][w] += 1
+    fijos = set()
+    for k, por_vent in pres.items():
+        x, y = (k[0] + 0.5) * FIJO_CELDA, (k[1] + 0.5) * FIJO_CELDA
+        if np.hypot(x - largo / 2, y - ancho / 2) <= FIJO_LIBRE_CENTRO_M:
+            continue
+        minutos = sum(1 for n in por_vent.values() if n * dt >= FIJO_MIN_S)
+        if minutos >= max(3, FIJO_MINUTOS * n_vent):
+            fijos.add(k)
+    return fijos
+
+
+def en_punto_fijo(fijos, x, y):
+    return (int(np.floor(x / FIJO_CELDA)), int(np.floor(y / FIJO_CELDA))) in fijos
+
+
+def limpiar_elegida(cuadros, largo, ancho):
+    """Para datos sin candidatos (un datos.json): saca la pelota elegida de los puntos fijos."""
+    fijos = puntos_fijos(cuadros, largo, ancho)
+    n = 0
+    for c in cuadros:
+        p = c.get('pelota')
+        if p and en_punto_fijo(fijos, p['x'], p['y']):
+            c['pelota'] = None
+            n += 1
+    return n
+
+
 def recorrido(cuadros, largo, ancho):
     """Elige la pelota de cada cuadro (c['pelota']) a partir de c['pelotas'].
     Devuelve números para el informe."""
@@ -90,6 +153,9 @@ def recorrido(cuadros, largo, ancho):
             'interpolados': 0, 'secuencias': 0}
     q = _quietos(cuadros, largo, ancho)
     fuera, t0, vent, celda = q if q else (set(), 0, 10.0, 0.5)
+    fijos = puntos_fijos(cuadros, largo, ancho)
+    info['puntos_fijos'] = len(fijos)
+    info['descartados_puntos_fijos'] = 0
 
     # 1. candidatos válidos, en orden de tiempo
     cand = []  # (indice_cuadro, t, x, y, conf, dict)
@@ -98,6 +164,9 @@ def recorrido(cuadros, largo, ancho):
             info['candidatos'] += 1
             if not (-MARGEN_M <= p['x'] <= largo + MARGEN_M and -MARGEN_M <= p['y'] <= ancho + MARGEN_M):
                 info['fuera_de_cancha'] += 1
+                continue
+            if en_punto_fijo(fijos, p['x'], p['y']):
+                info['descartados_puntos_fijos'] += 1
                 continue
             w = int((c['t'] - t0) // vent)
             if (w, int((p['x'] + MARGEN_M) / celda) + 1, int((p['y'] + MARGEN_M) / celda) + 1) in fuera:

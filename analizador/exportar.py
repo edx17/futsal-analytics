@@ -24,8 +24,8 @@ import sys
 FORMATO, VERSION = 'virtualclub-partido', 1
 # Sube cada vez que el analizador arma mejor el partido (aunque el formato no cambie): el
 # Analizador ofrece «Actualizar» a los partidos hechos con una versión anterior.
-# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia · 4: pelota parada, goles y distancias
-ANALISIS = 4
+# 1: fotos y clips · 2: seguimiento sin mezclar · 3: apariencia · 4: pelota parada, goles y distancias · 5: arreglos con el primer partido real · 6: dorsales
+ANALISIS = 6
 COLORES = {'A': '#338ced', 'B': '#e76624'}  # azul / naranja: se distinguen también con daltonismo
 
 
@@ -106,6 +106,28 @@ def guardar(ruta, datos):
     os.replace(tmp, ruta)
 
 
+def rearmar(d, largo, ancho):
+    """Vuelve a armar roles y eventos desde un datos.json con la versión actual del analizador
+    (sin volver a detectar ni a seguir). Devuelve (cuadros, roles, eventos, res_eventos)."""
+    import eventos as EV
+    import pelota as PE
+    import roles as RO
+    cuadros = d['cuadros']
+    roles = d.get('roles') or {k: {'rol': 'jugador', 'equipo': v} for k, v in d.get('equipos', {}).items()}
+    # el equipo por color de cada seguimiento (los arqueros, árbitros y "otros" vuelven a "otros"
+    # para que los roles se decidan de nuevo)
+    equipos = {int(k): ('otros' if r.get('rol') in ('arquero', 'arbitro', 'otro') else r.get('equipo', 'otros'))
+               for k, r in roles.items()}
+    for c in cuadros:
+        for j in c['jugadores']:
+            j['equipo'] = equipos.get(j['id'], j.get('equipo', 'otros'))
+    roles = RO.asignar_roles(cuadros, equipos, largo, ancho)
+    if not any(c.get('pelotas') for c in cuadros):
+        PE.limpiar_elegida(cuadros, largo, ancho)
+    eventos, res_ev = EV.analizar(cuadros, largo, ancho)
+    return cuadros, roles, eventos, res_ev
+
+
 def desde_datos_json(carpeta):
     """Arma partido.json a partir del datos.json de una corrida anterior."""
     import eventos as EV
@@ -114,14 +136,7 @@ def desde_datos_json(carpeta):
     res = d.get('resumen', {})
     cal = d.get('calibracion') or {}
     largo, ancho = cal.get('largo') or res.get('cancha_m', [40, 20])[0], cal.get('ancho') or res.get('cancha_m', [40, 20])[1]
-    cuadros = d['cuadros']
-    roles = d.get('roles') or {k: {'rol': 'jugador', 'equipo': v} for k, v in d.get('equipos', {}).items()}
-    roles = {int(k): v for k, v in roles.items()}
-    for c in cuadros:
-        for j in c['jugadores']:
-            j['equipo'] = roles.get(j['id'], {}).get('equipo', j.get('equipo', 'otros'))
-            j['rol'] = roles.get(j['id'], {}).get('rol', 'jugador')
-    eventos, res_ev = EV.analizar(cuadros, largo, ancho)
+    cuadros, roles, eventos, res_ev = rearmar(d, largo, ancho)
     filas = []
     ruta_csv = os.path.join(carpeta, 'jugadores.csv')
     if os.path.exists(ruta_csv):
@@ -169,6 +184,9 @@ if __name__ == '__main__':
             cuadros = json.load(fh)['cuadros']
         n_fotos, n_clips = FO.agregar(datos, video, cuadros)
         print(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
+        import dorsales as DO
+        n_dor = DO.agregar(datos, video, cuadros, datos.get('roles') or {}, carpeta)
+        print(f'Dorsales leídos: {n_dor} (mirá dorsales.html para ver qué se pudo leer)')
     else:
         print('Sin video: el partido.json queda sin fotos (pasale el video como segundo argumento).')
     guardar(os.path.join(carpeta, 'partido.json'), datos)

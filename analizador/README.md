@@ -168,6 +168,28 @@ la cancha). Para reusarla con otro tramo del mismo video: `--calib resultados/25
 | `--fps` | Cuadros por segundo que se analizan. 10 alcanza para jugadores; 25 ayuda con la pelota | 10 |
 | `--modelo` | `nano`, `small` o `medium` (más grande = más preciso y más lento) | medium |
 | `--pelota-fina` | Buscar la pelota también en recortes a tamaño real (`si`, `no`, `auto` = sí con GPU) | auto |
+| `--dorsales` | Intentar leer el número de la camiseta (`si`, `no`) | si |
+| `--pelota-futsal` | Usar el detector de pelota entrenado con futsal en los recortes, si existe (`auto`, `no`) | auto |
+
+### Detector de pelota entrenado con futsal (opcional)
+
+La IA de fábrica (RF-DETR entrenada con COCO) conoce "pelota de deporte" en general: en
+videos de futsal desde la tribuna ve la pelota menos de la mitad del tiempo, y sin pelota no
+hay remates. Se puede afinar una IA chica (RF-DETR Nano) sólo para la pelota de futsal:
+
+1. En **Roboflow Universe** (universe.roboflow.com, cuenta gratis) buscá `futsal ball`.
+   Elegí uno o más datasets con fotos parecidas a tus videos (cámara alta, cancha cerrada).
+2. **Download Dataset → formato COCO → Download zip to computer**. Varios zip se juntan.
+3. En el Analizador, tarjeta **Detector de pelota de futsal → Elegir los .zip… → Entrenar**.
+   O a mano: `python entrenar_pelota.py futsal1.zip futsal2.zip --epocas 40`.
+4. Arma recortes de 576×576 alrededor de cada pelota (más recortes sin pelota), entrena,
+   mide en las fotos de prueba cuántas pelotas encuentra y deja `modelos/pelota_futsal.pth`.
+   Con una placa tipo RTX 3060 son 1 a 3 horas; sin placa NVIDIA no conviene.
+5. Desde ahí el analizador lo usa solo en los recortes. Como cambia la detección, un partido
+   ya analizado hay que **analizarlo de nuevo** (no alcanza «Actualizar»).
+
+Las imágenes de Roboflow tienen la licencia que diga cada dataset (casi todas CC BY 4.0).
+Nada sale de tu compu: se descargan, se entrena local y el modelo queda en `modelos/`.
 
 ## 3. Qué mirar y qué mandarme
 
@@ -208,7 +230,10 @@ el segundo del video, para ir a verlos.
    candidatos de un tamaño imposible para una pelota de futsal en ese lugar de la cancha.
 2. **Separa los colores de camiseta en cada cuadro**, sin el color del piso. En futsal puede haber
    cinco colores en cancha (dos equipos, dos arqueros y los árbitros): los dos grupos más grandes
-   son los equipos y el resto queda como "otros".
+   son los equipos y el resto queda como "otros". Un grupo de "otros" que juega en el medio de la
+   cancha (no en la banda como los árbitros ni en el arco como los arqueros) y con un color
+   parecido al de un equipo es ese equipo con otra luz: en el primer partido real, las camisetas
+   de 25 de Mayo con sombra se leían grises y medio equipo quedaba afuera.
 3. **Sigue a los jugadores dentro de su color**: dos jugadores de distinto color que se cruzan
    no pueden intercambiar el número. Un jugador tapado se espera hasta 3 s.
 4. **Descarta** a quien no juega: quieto fuera de las líneas (banco, público) o fuera de las
@@ -218,7 +243,10 @@ el segundo del video, para ir a verlos.
 6. **Arqueros y árbitros.** De los "otros", el que camina por la banda es árbitro; el que pasa el
    tiempo cerca de un arco es arquero, y es del equipo que defiende ese arco en ese momento (se
    deduce de dónde están sus jugadores; sirve también después del cambio de lado).
-7. **La pelota**: elige, mirando todo el tramo, la secuencia de candidatos que suma más confianza
+7. **La pelota**: descarta los **puntos fijos**, lugares donde aparece una "pelota" casi todos
+   los minutos (la marca del doble penal, la mesa de control, una pelota de repuesto; en el
+   primer partido real eran 1 de cada 4 pelotas "vistas"). El punto central nunca se descarta.
+   Después elige, mirando todo el tramo, la secuencia de candidatos que suma más confianza
    y que se puede recorrer a una velocidad posible. Lo que se queda quieto 20 s o más en el mismo
    lugar (el punto penal, una pelota de repuesto) no es la pelota. Si no se la ve, la secuencia se
    corta: sólo se completan huecos de hasta 0,6 s, y se marcan (en el radar se ve hueca).
@@ -231,11 +259,15 @@ el segundo del video, para ir a verlos.
      equipo queda como **«¿Fue gol?»** para confirmar en la Revisión;
    - **lateral y corner**: la pelota quieta sobre la banda o en la esquina después de irse
      afuera o de no verse un rato (una pisada cerca de la línea no cuenta);
-   - **saque de arco**: la pelota se va por el fondo y la toma el arquero en su área.
+   - **saque de arco**: la pelota se va por el fondo y la toma el arquero en su área;
+   - **pelota adentro del arco**: vista detrás de la línea de fondo (más de 0,3 m), entre los
+     palos, tres veces en 1,5 s. Es la señal más directa de un gol y dice quién lo hizo (el
+     que ataca ese arco) aunque los colores de un equipo se lean mal.
 9. **El juego**: la tiene quien está a menos de 1 m (si un rival está casi igual de cerca, es una
    disputa). Entre dos controles seguidos: mismo equipo = pase; otro equipo = recuperación. Un
    rival que pasa pegado a la pelota un instante (menos de 0,25 s) entre dos del mismo equipo la
-   rozó: no son dos recuperaciones. Una pelota que sale a más de 43 km/h hacia el arco rival
+   rozó: no son dos recuperaciones. Un "pase" de menos de 2 m entre dos números del mismo equipo
+   es el mismo jugador al que se le cortó el seguimiento. Una pelota que sale a más de 43 km/h hacia el arco rival
    después de un control es un candidato a remate, **salvo** que la reciba un compañero lejos
    del arco (es un pase, como el saque largo del arquero al pivot) o que salga de la otra mitad
    sin que se la vea llegar al arco.
@@ -300,6 +332,18 @@ con el que no era. Para que cada número sea una sola persona:
   `partido.json` sólo van los 5 tramos más parecidos de cada uno (`parecidos`) y el umbral
   (`umbral_parecido`).
 
+- **Dorsales** (`dorsales.py`, experimental): de cada seguimiento se eligen hasta 24
+  momentos en que el jugador se ve grande (80 px o más de alto), solo y entero; se recortan
+  dos franjas del torso y un lector de texto (PARSeq, versión ONNX de OnnxTR, Apache 2.0,
+  34,5 MB, se baja solo la primera vez) intenta leer un número de 1 o 2 cifras. Vale sólo lo
+  que se repite: al menos 2 lecturas seguras (confianza ≥ 0,7) y el 60 % de los votos. Es la
+  idea de Koshkina y Elder (CVPR 2024), sin su modelo de legibilidad ni el ajuste con
+  camisetas: en una toma desde la tribuna lee a los que pasan cerca de la cámara y casi nunca
+  a los del otro lado. En el Visor sale un chip «¿Dorsal 10?» en la tarjeta y «Mismo dorsal»
+  en las sugerencias de unión (que suben o bajan según coincida). Deja `dorsales.html` en la
+  carpeta del partido con los recortes y lo que leyó, para ver si en ese video se puede.
+  Para no usarlo: `--dorsales no`.
+
 `tests/test_identidades.py` lo mide con el partido simulado (sabe quién es quién de verdad)
 y colores mal leídos a propósito.
 
@@ -338,6 +382,11 @@ encuentra todos los goles, casi todos los laterales, ~85 % de los pases (casi si
 remates sin pases disfrazados, y la distancia de los jugadores con ±3 % de error (el arquero,
 +4 a +13 %).
 
+`tests/test_partido_real.py` usa el `datos.json` del primer partido real (Libertadores vs
+25 de Mayo, 5 minutos; sin video ni fotos) y cuida lo que se sabe que pasó: el saque inicial de
+25 de Mayo, el gol de Libertadores a los 2:55 (con la pelota adentro del arco y el saque del medio
+de los 3:20), los dos equipos completos y que la mesa de control no sea un lateral.
+
 **El simulador sólo prueba lo que se le enseñó.** Lo que vale es comparar con un partido real
 revisado a mano: ver `docs/validacion.md`.
 
@@ -357,4 +406,5 @@ Esta versión toma lecciones de dos proyectos abiertos (licencia MIT), reescrita
 RF-DETR (Apache 2.0), trackers / ByteTrack (Apache 2.0), supervision (MIT), yt-dlp (Unlicense),
 onnxruntime (MIT), OSNet-AIN de Kaiyang Zhou (deep-person-reid, MIT; pesos MSMT17 convertidos a
 ONNX por mprib/osnet-ain-x1-0-msmt17-onnx).
+PARSeq (Bautista y Atienza, Apache 2.0) en la versión ONNX de OnnxTR (Felix Dittrich, Apache 2.0).
 No se usa YOLO de Ultralytics (AGPL).

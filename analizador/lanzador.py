@@ -232,6 +232,95 @@ def leer_linea(av, linea):
 
 
 # ── las tareas largas (instalar y analizar), de a una ───────────────────────
+def leer_linea_entrenar(av, linea):
+    """El avance de entrenar_pelota.py."""
+    s = linea.strip()
+    if s.startswith('Preparando'):
+        av.update(etapa='preparar', pct=None, detalle='Preparando las imágenes…')
+    elif s.startswith('Imágenes:') or s.startswith('Recortes:'):
+        av['detalle'] = s
+    elif s.startswith('Instalando'):
+        av.update(etapa='preparar', pct=None, detalle=s)
+    elif s.startswith('Entrenando'):
+        m = re.search(r'Entrenando (\d+)', s)
+        av.update(etapa='entrenar', pct=0, detalle='Entrenando… la primera época tarda más', epocas=int(m.group(1)) if m else None)
+    elif s.startswith('Época '):
+        m = re.match(r'Época (\d+)/(\d+)', s)
+        if m:
+            k, n = int(m.group(1)), int(m.group(2))
+            f = re.search(r'faltan ~([\d.]+) min', s)
+            av.update(etapa='entrenar', pct=round(100 * k / n, 1), detalle=s, falta_min=float(f.group(1)) if f else None)
+    elif s.startswith('GPU:'):
+        av['gpu'] = s[4:].strip()
+    elif s.startswith('Midiendo'):
+        av.update(etapa='medir', pct=None, falta_min=None, detalle='Midiendo con las imágenes de prueba…')
+    elif s.startswith('En la prueba'):
+        av['resultado'] = s
+    elif s.startswith('Listo: modelo'):
+        av.update(etapa='listo', pct=100, detalle='¡Listo! El analizador ya usa el detector nuevo.')
+    return av
+
+
+def detector_pelota():
+    """El detector de pelota entrenado, si hay."""
+    info = os.path.join(AQUI, 'modelos', 'pelota_futsal.json')
+    if not os.path.exists(os.path.join(AQUI, 'modelos', 'pelota_futsal.pth')):
+        return None
+    try:
+        with open(info, encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def buscar_datasets():
+    """La ventana de "Abrir archivo" para elegir uno o más .zip de Roboflow."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except ImportError:
+        return []
+    resultado = {}
+
+    def pedir():
+        try:
+            raiz = tk.Tk()
+            raiz.withdraw()
+            raiz.attributes('-topmost', True)
+            resultado['rutas'] = list(filedialog.askopenfilenames(
+                parent=raiz, title='Elegí el o los datasets (.zip en formato COCO)',
+                filetypes=[('Dataset COCO', '*.zip'), ('Todos', '*.*')]))
+            raiz.destroy()
+        except Exception:  # noqa: BLE001
+            resultado['rutas'] = []
+    h = threading.Thread(target=pedir)
+    h.start()
+    h.join()
+    return resultado.get('rutas') or []
+
+
+def entrenar(est, tarea, fuentes, epocas):
+    import importlib.util
+    if importlib.util.find_spec('pytorch_lightning') is None:
+        tarea.anotar('Instalando lo que hace falta para entrenar (una sola vez)…')
+        pip = ([est.uv, 'pip', 'install', '--python', sys.executable] if est.uv
+               else [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check'])
+        if tarea.correr(pip + ['rfdetr[train,loggers]']) != 0:
+            tarea.estado, tarea.mensaje, tarea.fin = 'error', 'No se pudo instalar lo de entrenamiento.', time.time()
+            return
+    codigo = tarea.correr([sys.executable, '-u', os.path.join(AQUI, 'entrenar_pelota.py'), *fuentes, '--epocas', str(epocas)])
+    if tarea.estado == 'detenido':
+        tarea.mensaje = 'Lo detuviste. Para entrenar hay que empezar de nuevo.'
+    elif codigo == 0 and tarea.avance.get('etapa') == 'listo':
+        tarea.estado = 'ok'
+        tarea.mensaje = tarea.avance.get('resultado') or 'Listo.'
+    else:
+        tarea.estado = 'error'
+        ultimas = [x for x in tarea.lineas[-12:] if x.strip()]
+        tarea.mensaje = ultimas[-1] if ultimas else 'El entrenamiento se cortó.'
+    tarea.fin = time.time()
+
+
 class Tarea:
     def __init__(self, tipo, pedido=None):
         self.tipo = tipo
@@ -251,6 +340,8 @@ class Tarea:
                 self.lineas.append(linea)
                 if self.tipo == 'analisis':
                     leer_linea(self.avance, linea)
+                elif self.tipo == 'entrenamiento':
+                    leer_linea_entrenar(self.avance, linea)
             del self.lineas[:-3000]
 
     def correr(self, cmd, cwd=AQUI):
@@ -487,6 +578,7 @@ def crear_manejador(est, token, pagina):
                     'sistema': platform.system(), 'nvidia': placa_nvidia(), 'torch_gpu': torch_usa_gpu(),
                     'paquetes': [{'nombre': n, 'para': para, 'version': version(n)} for n, para, _ in PAQUETES],
                     'calidades': CALIDADES, 'partidos': partidos(), 'visor': VISOR_URL,
+                    'detector_pelota': detector_pelota(),
                     'tarea': est.tarea.json(desde) if est.tarea else None,
                 })
             else:
@@ -524,6 +616,18 @@ def crear_manejador(est, token, pagina):
                 elif ruta == '/api/detener':
                     if est.tarea:
                         est.tarea.detener()
+                    self._json({'ok': True})
+                elif ruta == '/api/buscar-dataset':
+                    self._json({'rutas': buscar_datasets()})
+                elif ruta == '/api/entrenar':
+                    if est.ocupado():
+                        raise ValueError('Ya hay algo corriendo.')
+                    fuentes = [f for f in (p.get('fuentes') or []) if isinstance(f, str) and os.path.exists(f)]
+                    if not fuentes:
+                        raise ValueError('Elegí al menos un dataset (.zip).')
+                    epocas = max(5, min(200, int(p.get('epocas') or 40)))
+                    est.tarea = Tarea('entrenamiento', {'fuentes': [os.path.basename(f) for f in fuentes], 'epocas': epocas})
+                    threading.Thread(target=entrenar, args=(est, est.tarea, fuentes, epocas), daemon=True).start()
                     self._json({'ok': True})
                 elif ruta == '/api/buscar-video':
                     self._json({'ruta': buscar_video()})
