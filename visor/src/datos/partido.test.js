@@ -1,0 +1,116 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import {
+  buscarCuadro, candidatosUnion, crearModelo, mapaCalor, pendientes, posesion, redDePases, revisionVacia, validar,
+} from './partido.js'
+import { descartar, estadoEvento, ponerNombre, unir } from './revision.js'
+
+const datos = validar(JSON.parse(readFileSync(new URL('../../public/ejemplo/partido.json', import.meta.url))))
+
+describe('partido de ejemplo', () => {
+  const m = crearModelo(datos)
+
+  it('la posesión coincide con la del analizador', () => {
+    const r = datos.resumen.posesion
+    expect(m.posesion.A_pct).toBeCloseTo(r.A_pct, 0)
+    expect(m.posesion.cobertura_pct).toBeCloseTo(r.cobertura_pct, 0)
+    const suma = m.posesion.porMinuto.reduce((s, x) => s + x.A + x.B, 0)
+    expect(suma).toBeCloseTo(m.posesion.segundos.A + m.posesion.segundos.B, 3)
+  })
+
+  it('los pases y recuperaciones coinciden con el analizador', () => {
+    expect(m.porEquipo.A.pases).toBe(datos.resumen.pases.A)
+    expect(m.porEquipo.B.recuperaciones).toBe(datos.resumen.recuperaciones.B)
+  })
+
+  it('el mapa de calor suma los segundos jugados', () => {
+    const p = m.personas.find((x) => x.rol === 'jugador')
+    const g = mapaCalor(m, (id) => m.raiz(id) === p.raiz)
+    const total = g.valores.reduce((s, v) => s + v, 0)
+    expect(total).toBeGreaterThan(p.segundos * 0.9)
+    expect(total).toBeLessThan(p.segundos * 1.1)
+  })
+
+  it('buscar el cuadro de un tiempo', () => {
+    expect(buscarCuadro(m.cuadros, -5)).toBe(0)
+    expect(m.cuadros[buscarCuadro(m.cuadros, 61.04)][0]).toBeCloseTo(61.0, 5)
+    expect(buscarCuadro(m.cuadros, 1e9)).toBe(m.cuadros.length - 1)
+  })
+
+  it('red de pases: sólo compañeros, con la cantidad de pases', () => {
+    const red = redDePases(m, 'A')
+    const total = red.aristas.reduce((s, a) => s + a.n, 0)
+    expect(total).toBeLessThanOrEqual(m.porEquipo.A.pases)
+    expect(total).toBeGreaterThan(0)
+  })
+})
+
+describe('revisión', () => {
+  it('poner nombre baja los pendientes', () => {
+    let rev = revisionVacia()
+    const m0 = crearModelo(datos, rev)
+    const p = pendientes(m0).identidades[0]
+    rev = ponerNombre(rev, p.raiz, 'Juan')
+    const m1 = crearModelo(datos, rev)
+    expect(pendientes(m1).identidades.length).toBe(pendientes(m0).identidades.length - 1)
+    expect(m1.persona(p.raiz).etiqueta).toBe('Juan')
+    expect(rev.plantel).toContain('Juan')
+  })
+
+  it('unir dos seguimientos suma sus números y no deja pases a sí mismo', () => {
+    const m0 = crearModelo(datos)
+    // en el ejemplo, un arquero y un árbitro nunca se cruzan con nadie de su "equipo": buscamos un par posible
+    const corto = m0.personas.find((p) => candidatosUnion(m0, p).length > 0)
+    const otro = candidatosUnion(m0, corto)[0].persona
+    expect(otro).toBeTruthy()
+    const m1 = crearModelo(datos, unir(revisionVacia(), corto.raiz, otro.raiz))
+    const unido = m1.persona(otro.raiz)
+    expect(unido.ids.length).toBe(2)
+    expect(unido.segundos).toBeCloseTo(corto.segundos + otro.segundos, 3)
+    expect(m1.vigentes.every((e) => e.tipo === 'remate' || e.de !== e.a)).toBe(true)
+  })
+
+  it('no ofrece unir a dos que estuvieron juntos en cancha', () => {
+    const m0 = crearModelo(datos)
+    const titulares = m0.personas.filter((p) => p.rol === 'jugador' && p.segundos > 290)
+    for (const p of titulares) {
+      expect(candidatosUnion(m0, p).some((o) => titulares.includes(o.persona))).toBe(false)
+    }
+  })
+
+  it('un remate descartado no cuenta; un gol confirmado sí', () => {
+    const m0 = crearModelo(datos)
+    const rem = m0.eventos.filter((e) => e.tipo === 'remate')
+    let rev = estadoEvento(revisionVacia(), rem[0].id_evento, 'descartado')
+    rev = estadoEvento(rev, rem[1].id_evento, 'gol')
+    const m1 = crearModelo(datos, rev)
+    const eq0 = rem[0].equipo
+    const eq1 = rem[1].equipo
+    expect(m1.porEquipo[eq0].remates).toBe(m0.porEquipo[eq0].remates - 1)
+    expect(m1.porEquipo[eq1].goles).toBe(1)
+  })
+
+  it('la primera sugerencia para unir es la más cercana en tiempo y lugar', () => {
+    const m0 = crearModelo(datos)
+    for (const p of m0.personas.filter((x) => x.rol === 'jugador' && x.segundos < 120)) {
+      const c = candidatosUnion(m0, p)
+      if (c.length > 1) expect(c[0].puntaje).toBeLessThanOrEqual(c[1].puntaje)
+    }
+  })
+
+  it('descartar a alguien lo saca de los totales', () => {
+    const m0 = crearModelo(datos)
+    const p = m0.personas.find((x) => x.equipo === 'A' && x.rol === 'jugador')
+    const m1 = crearModelo(datos, descartar(revisionVacia(), p.raiz))
+    expect(m1.porEquipo.A.distancia_m).toBeCloseTo(m0.porEquipo.A.distancia_m - p.distancia_m, 1)
+  })
+})
+
+describe('validar', () => {
+  it('avisa si le pasan un datos.json', () => {
+    expect(() => validar({ cuadros: [], resumen: {} })).toThrow(/partido.json/)
+  })
+  it('posesión sin controles', () => {
+    expect(posesion([], 0, 100).A_pct).toBe(null)
+  })
+})

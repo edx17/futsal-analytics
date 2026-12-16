@@ -3,7 +3,7 @@
 Primera prueba del análisis de partidos por IA (ver `docs/ANALISIS_VIDEO_IA.md`).
 Toma un tramo de un partido y te devuelve:
 
-- **resultado.mp4**: el video con cada jugador marcado (verde = equipo A, rojo = equipo B,
+- **resultado.mp4**: el video con cada jugador marcado (azul = equipo A, naranja = equipo B, los mismos colores que el Visor;
   gris = árbitros y arqueros con otro color, amarillo = pelota) y, abajo, el **radar 2D** de la cancha;
 - **mapas de calor** de cada equipo y de la pelota;
 - **jugadores.csv**: distancia, metros por minuto, velocidad máxima y media, y sprints de cada seguimiento;
@@ -11,6 +11,30 @@ Toma un tramo de un partido y te devuelve:
 - **datos.json**: las posiciones en metros, cuadro por cuadro.
 
 Todavía no escribe nada en la app ni en la base: es para ver si con nuestras cámaras alcanza.
+
+---
+
+## 0. La forma fácil: «Abrir Analizador»
+
+Doble clic en **`Abrir Analizador.bat`** (Windows) o **`Abrir Analizador.command`** (Mac/Linux).
+Se abre una página en el navegador que lleva de la mano en 4 pasos:
+
+1. **Preparar**: la primera vez baja [uv](https://docs.astral.sh/uv/) y un Python 3.12 propio
+   (no hace falta tener Python instalado), y con «Instalar lo que falta» instala torch
+   (con CUDA si hay placa NVIDIA, si no la versión CPU) y `requirements.txt` en `.venv`.
+2. **El partido**: archivo (con «Buscar…») o link, nombre, tramo, medidas de la cancha,
+   calidad (Rápida 5 fps/small · Normal 10/medium · Máxima 25/medium) y calibración
+   (nueva o la de otro partido con la misma cámara).
+3. **Analizando**: corre `analizar.py --no-abrir`, muestra etapas, avance y cuánto falta;
+   «Detener» corta sin perder lo hecho y «Retomar» sigue donde quedó.
+4. **Verlo en el Visor**: abre `virtual-club.ar/video-analytics` y la carpeta con el `partido.json`.
+
+La página la sirve `lanzador.py` (sólo biblioteca estándar) en `127.0.0.1`, con una clave
+al azar en cada arranque: no se ve desde la red y no sube nada. La ventana negra es el
+servidor: hay que dejarla abierta. Cada partido queda en `resultados/<nombre>/`, con un
+`pedido.json` que guarda lo que se pidió (para Retomar).
+
+Si algo de eso falla, lo de abajo es el camino manual (el mismo que usa el lanzador por dentro).
 
 ---
 
@@ -24,7 +48,7 @@ Todavía no escribe nada en la app ni en la base: es para ver si con nuestras c�
    git checkout main
    git pull
    ```
-   (Si el PR todavía no está mergeado: `git checkout claude/awesome-bohr-0hnpkl` y `git pull`.)
+   (Si todavía no está en `main`: `git checkout claude/wonderful-thompson-2cj9um` y `git pull`.)
 4. **Crear el entorno de Python:**
    ```
    cd analizador
@@ -74,28 +98,56 @@ Sin placa NVIDIA va a tardar bastante: probá primero con menos cuadros y un mod
 python analizar.py --video "https://youtu.be/M0JUKcmyOWc" --desde 65 --duracion 120 --fps 5 --modelo small --salida resultados/25demayo_corto
 ```
 
+**Si se corta** (luz, la compu se apaga, cerrás la ventana): volvé a correr **el mismo comando**.
+La detección se guarda de a un minuto de video en `resultados/.../deteccion/` y sigue desde el
+último minuto terminado. Si cambiás algo que afecta la detección (cuadros por segundo, modelo,
+calibración, tramo), los minutos viejos se apartan en `deteccion_vieja_...` y se detecta de nuevo.
+
+### La medida de la cancha
+
+Por defecto se toma una cancha de **40 × 20 m**. Si la cancha es otra (el reglamento permite de
+25 a 42 m de largo y de 15 a 25 m de ancho), **medila y pasala**: 2 m de error en el largo son un
+5% de error en todas las distancias y velocidades.
+
+```
+python analizar.py --video partido.mp4 --largo 38 --ancho 19 --salida resultados/otra_cancha
+```
+
+Las marcas (círculo de 3 m, áreas de 6 m, penal a 6 m, doble penal a 10 m, arco de 3 m) son
+siempre las mismas: el programa las ubica solo a partir del largo y el ancho.
+
 ### La calibración (la ventana que se abre)
 
 Para pasar de píxeles a metros, el programa necesita saber dónde está la cancha en la imagen.
-Se abre un cuadro del video y arriba te dice qué punto marcar:
+Se abre un cuadro del video; arriba te dice qué punto marcar y abajo a la derecha te lo
+muestra en una cancha chica (el círculo amarillo), para no confundir izquierda y derecha.
 
 | Tecla | Qué hace |
 |---|---|
 | **Clic** | Marca el punto que te pide |
 | **S** | Ese punto no se ve: lo salteás |
+| **G** | Saltea todo el grupo (por ejemplo, "Zona de cambios banda lejana" si no tiene marcas) |
 | **Z** | Deshace el último |
-| **ENTER** | Terminar (mínimo 4 puntos, mejor 6 u 8) |
+| **ENTER** | Terminar (mínimo 4 puntos; con **8 o más** se mide el error y se corrige el lente) |
 | **ESC** | Salir |
+
+Los puntos vienen por grupos: bordes, centro, penales, cada área (bases de los palos, donde el
+área toca la línea de fondo y las puntas de la recta del área) y las marcas de la zona de cambios.
 
 - "Izquierda", "derecha", "lejana" y "cercana" son **como se ve en el video**.
 - Marcá donde se cruzan las líneas, lo más preciso que puedas: un error de unos pocos
   píxeles en la otra punta de la cancha es casi un metro.
-- Si las esquinas cercanas quedan fuera de cuadro, usá la mitad de cancha, el círculo central y los puntos penales.
-- Al terminar te muestra **la cancha dibujada en amarillo encima del video**. Si las líneas
-  caen sobre las de verdad, ENTER. Si no, R para rehacer.
+- Si las esquinas cercanas quedan fuera de cuadro, usá la mitad de cancha, el círculo central, los
+  puntos penales y las áreas.
+- Al terminar te muestra **la cancha dibujada en amarillo encima del video** y el **error estimado
+  en metros** (cada punto se predice calibrando sin él). Si pasa de 0,5 m, fijate cuál es el
+  "peor punto" que te indica: casi siempre es un clic mal puesto. ENTER si está bien, R para rehacer.
+- **Cámaras gran angular** (de acción, en una esquina): con 6 puntos o más el programa prueba
+  corregir la curva del lente y se queda con la corrección sólo si baja el error de verdad. Las
+  líneas amarillas tienen que seguir las curvas de las líneas del video.
 
-La calibración queda guardada en la carpeta de resultados (`calibracion.json`). Para reusarla
-con otro tramo del mismo video: `--calib resultados/25demayo/calibracion.json`.
+La calibración queda guardada en la carpeta de resultados (`calibracion.json`, con las medidas de
+la cancha). Para reusarla con otro tramo del mismo video: `--calib resultados/25demayo/calibracion.json`.
 
 ### Todas las opciones
 
@@ -106,50 +158,119 @@ con otro tramo del mismo video: `--calib resultados/25demayo/calibracion.json`.
 | `--duracion` | Cuántos segundos analizar (0 = hasta el final) | 300 |
 | `--salida` | Carpeta de resultados | resultados/prueba |
 | `--calib` | Reusar una calibración | — |
+| `--largo`, `--ancho` | Medidas de la cancha en metros | 40 × 20 (o las de la calibración) |
 | `--fps` | Cuadros por segundo que se analizan. 10 alcanza para jugadores; 25 ayuda con la pelota | 10 |
 | `--modelo` | `nano`, `small` o `medium` (más grande = más preciso y más lento) | medium |
+| `--pelota-fina` | Buscar la pelota también en recortes a tamaño real (`si`, `no`, `auto` = sí con GPU) | auto |
 
 ## 3. Qué mirar y qué mandarme
 
-Al terminar se abre `informe.html`. Arriba hay cinco números:
+Al terminar se abre `informe.html`. Tiene dos bloques de números.
+
+> Para ver el partido con gráficos, la repetición en 2D y corregir lo que la IA no sabe (quién es
+> quién, si un remate fue gol), abrí `partido.json` en el **Visor** (ver `../visor/README.md`).
+> Si tenés un `datos.json` de una corrida anterior: `python exportar.py resultados/25demayo`.
+
+**Calidad de la detección** (lo primero que hay que mirar):
 
 | Número | Qué significa | Lo ideal |
 |---|---|---|
-| Jugadores por cuadro A / B | Cuántos detecta de cada equipo, en promedio | cerca de 5 / 5 |
-| Otros por cuadro | Árbitros y arqueros con otro color | 2 a 4 |
-| Cuadros con la pelota | En qué % de los cuadros la encontró | cuanto más, mejor (en esta etapa todavía no está entrenado para futsal) |
-| Seguimientos de 3 s o más | En cuántos "pedazos" quedó cortado el seguimiento | cuanto más cerca de 12, mejor |
+| Jugadores de campo por cuadro A / B | Cuántos detecta de cada equipo, sin contar arqueros | cerca de 4 / 4 |
+| Arqueros · árbitros | Cuántos seguimientos reconoció como arquero y como árbitro | pocos de cada uno |
+| Cuadros con la pelota | En qué % de los cuadros la encontró (y cuánto completando huecos cortos) | cuanto más, mejor (todavía no está entrenado para futsal) |
+| Candidatos descartados por quietos | "Pelotas" que no se movían: el punto penal, una de repuesto al lado del banco | — |
+| Seguimientos de 3 s o más | En cuántos "pedazos" quedó cortado el seguimiento | cuanto más cerca de 14, mejor |
 | Tiempo de proceso | Cuánto tardó tu compu | para estimar un partido entero |
 
+**El juego (estimaciones):** posesión (con la parte del tiempo que se pudo asignar), pases,
+recuperaciones, candidatos a remate y toques en el área rival. Abajo hay una lista de eventos con
+el segundo del video, para ir a verlos.
+
 **Mandame:**
-1. Una captura del informe (los cinco números de arriba).
-2. Una captura de `calibracion.jpg` (la cancha amarilla sobre el video).
+1. Una captura del informe (los dos bloques de números).
+2. Una captura de `calibracion.jpg` (la cancha amarilla sobre el video) y el error que te dio.
 3. Si podés, subí `resultado.mp4` a Drive y pasame el link.
 4. Qué compu usaste y si tiene placa NVIDIA.
+5. Si tenés ganas: 3 o 4 pases y 1 o 2 remates de la lista de eventos, con un "estuvo bien" o "no
+   fue así". Es lo que nos dice qué tan confiables son.
 
-## Cómo trabaja (versión 2)
+## Cómo trabaja (versión 3: adaptada a futsal)
 
-1. **Detecta** personas y pelota en cada cuadro. La pelota se busca además en recortes a tamaño
-   real del video (el modelo achica la imagen a 576 px y del lado lejano la pelota desaparece).
-   Con GPU está prendido; se controla con `--pelota-fina si|no|auto`.
-2. **Separa equipos en cada cuadro** por el color de la camiseta, sin el color del piso.
-3. **Sigue a los jugadores dentro de su equipo**: dos jugadores de distinto color que se cruzan
-   no pueden intercambiar el número.
-4. **Descarta** a quien está casi siempre fuera de las líneas y quieto (banco, público).
+1. **Detecta** personas y **todos los candidatos a pelota** de cada cuadro, por bloques de un
+   minuto que se pueden retomar. La pelota se busca además en recortes a tamaño real del video
+   (el modelo achica la imagen a 576 px y del lado lejano la pelota desaparece). Se descartan los
+   candidatos de un tamaño imposible para una pelota de futsal en ese lugar de la cancha.
+2. **Separa los colores de camiseta en cada cuadro**, sin el color del piso. En futsal puede haber
+   cinco colores en cancha (dos equipos, dos arqueros y los árbitros): los dos grupos más grandes
+   son los equipos y el resto queda como "otros".
+3. **Sigue a los jugadores dentro de su color**: dos jugadores de distinto color que se cruzan
+   no pueden intercambiar el número. Un jugador tapado se espera hasta 3 s.
+4. **Descarta** a quien no juega: quieto fuera de las líneas (banco, público) o fuera de las
+   líneas con camiseta de equipo (suplentes entrando en calor).
 5. **Une los tramos** del mismo equipo: si uno termina y otro empieza dentro de 4 s, cerca y a una
    distancia que se puede correr, es el mismo jugador (nunca une dos que estuvieron a la vez).
-6. **Completa la pelota** en huecos de hasta 0,6 s (en el radar se ve hueca).
+6. **Arqueros y árbitros.** De los "otros", el que camina por la banda es árbitro; el que pasa el
+   tiempo cerca de un arco es arquero, y es del equipo que defiende ese arco en ese momento (se
+   deduce de dónde están sus jugadores; sirve también después del cambio de lado).
+7. **La pelota**: elige, mirando todo el tramo, la secuencia de candidatos que suma más confianza
+   y que se puede recorrer a una velocidad posible. Lo que se queda quieto 20 s o más en el mismo
+   lugar (el punto penal, una pelota de repuesto) no es la pelota. Si no se la ve, la secuencia se
+   corta: sólo se completan huecos de hasta 0,6 s, y se marcan (en el radar se ve hueca).
+8. **El juego**: la tiene quien está a menos de 1 m (si un rival está casi igual de cerca, es una
+   disputa). Entre dos controles seguidos: mismo equipo = pase; otro equipo = recuperación. Una
+   pelota que sale a más de 43 km/h hacia el arco rival después de un control es un candidato a remate.
+9. **Lo físico**, con las zonas de intensidad de futsal: caminar (< 6 km/h), trote (6-12),
+   media (12-18), alta (18-25) y sprint (> 25). Esfuerzos de alta intensidad y sprints de 1 s o
+   más. Las distancias nunca se suman a través de un hueco del seguimiento.
 
-El informe muestra cuántos seguimientos había antes y después de unir, y el % de pelota real y
-con los huecos completados.
+### Los archivos que deja
 
-## Lo que esta prueba todavía NO hace (y está previsto)
+| Archivo | Qué tiene |
+|---|---|
+| `informe.html` | Todo junto |
+| `resultado.mp4` | El video con cada uno marcado (ARQ = arquero, ARB = árbitro) y el radar 2D abajo |
+| `calor_A.png`, `calor_B.png`, `calor_pelota.png` | Mapas de calor |
+| `jugadores.csv` | Por seguimiento: rol, distancia total y por zona, velocidades, esfuerzos, sprints, toques |
+| `eventos.csv`, `eventos.json` | Pases, recuperaciones y candidatos a remate, con segundo del video y confianza |
+| `partido.json` | **Lo que abre el Visor** (`../visor`): todo el partido en un archivo para verlo y revisarlo |
+| `datos.json` | Las posiciones en metros cuadro por cuadro, los roles, la calibración y los eventos |
+| `calibracion.json`, `calibracion.jpg` | La calibración y cómo queda dibujada sobre el video |
+| `deteccion/` | Las detecciones por minuto (para retomar). Se puede borrar al terminar |
 
-- Saber **quién es quién**: cada número es un seguimiento, no un jugador. Se corta cuando dos
-  se cruzan. En la versión final se une con los cambios de la toma en vivo y una revisión corta.
-- Corregir la **deformación del lente** (la cámara de esquina gran angular).
-- **Pases, contactos y cadenas**: dependen de la pelota, que es la etapa 2.
+## Lo que esta versión todavía NO hace (y está previsto)
+
+- Saber **quién es quién** sola: cada número es un seguimiento, no un jugador. Se corta cuando dos
+  se cruzan. Por ahora se arregla en la Revisión del Visor (nombrar y unir tramos, con
+  sugerencias); más adelante se ayuda con los cambios de la toma en vivo.
+- El **arquero-jugador** (5 contra 4) con camiseta de arquero en campo rival queda como "otros".
+- **Goles**: salen de la toma en vivo. Acá sólo hay candidatos a remate para revisar.
+- La pelota **por el aire** se proyecta en el piso más lejos de lo que está: los pases largos
+  por arriba pueden salir corridos.
 - Escribir en la app.
+
+## Pruebas (para quien toque el código)
+
+No hace falta GPU ni video: usan partidos simulados (cámara con lente gran angular, el punto penal
+confundido con la pelota, arqueros, árbitros, pases y remates conocidos).
+
+```
+pip install pytest
+python -m pytest tests
+```
+
+`python simular.py` arma un partido simulado completo (5 contra 5, arqueros, árbitros, cambios,
+jugadores tapados) y lo pasa por el mismo análisis: es el partido de ejemplo del Visor.
+
+## De dónde salen algunas ideas
+
+Esta versión toma lecciones de dos proyectos abiertos (licencia MIT), reescritas para futsal:
+- [jotadcc/ia-futbol-analytics](https://github.com/jotadcc/ia-futbol-analytics): trabajar por
+  bloques que se retoman, el error del tiempo de espera de ByteTrack a pocos cuadros por segundo,
+  elegir la pelota mirando el recorrido con "no se ve" como opción válida, separar equipo de
+  identidad, y no confundir una pérdida con un pase errado.
+- [Sujar-Henry/pitch-replay](https://github.com/Sujar-Henry/pitch-replay): medir la calibración
+  dejando un punto afuera, descartar las "pelotas" quietas sobre las marcas del piso y no
+  suavizar ni sumar distancias a través de huecos.
 
 ## Licencias
 

@@ -85,6 +85,8 @@ const KioscoTorneo        = lazy(() => import('./pages/KioscoTorneo'));
 const KioscoMisDatos      = lazy(() => import('./pages/KioscoMisDatos'));
 const KioscoMisPagos      = lazy(() => import('./pages/KioscoMisPagos'));
 const OtrasCompetencias   = lazy(() => import('./pages/OtrasCompetencias'));
+// Sin link en ningún menú: sólo el superusuario, escribiendo la dirección.
+const VideoAnalytics      = lazy(() => import('./pages/VideoAnalytics'));
 
 import './App.css';
 import LimiteDeError from './components/LimiteDeError';
@@ -350,7 +352,7 @@ useEffect(() => {
      con la barra: login, kiosco, toma de datos y juegos con Gmail siguen
      como siempre. */
   const moderna = useInterfazModerna(permisos.esSuperUser);
-  const rutaSinBarra = ['/', '/login', '/registro', '/toma-datos', '/kiosco'].includes(location.pathname)
+  const rutaSinBarra = ['/', '/login', '/registro', '/toma-datos', '/kiosco', '/video-analytics'].includes(location.pathname)
     || location.pathname.startsWith('/kiosco/') || location.pathname.startsWith('/unirse/');
   const conBarra = !!perfil && !rutaSinBarra && String(perfil?.rol || '').toLowerCase() !== 'juego' && localStorage.getItem('kiosco_mode') !== 'true';
   // El registro también va con la interfaz nueva (colores de Virtual.Club: todavía no hay club).
@@ -363,6 +365,8 @@ useEffect(() => {
   const isRegistro = location.pathname === '/registro'; 
   // La única pantalla del staff sin la barra de la app: la toma de datos en vivo.
   const isTomaDatos = location.pathname === '/toma-datos';
+  // El Visor del análisis de video: pantalla completa, privada (ver pages/VideoAnalytics).
+  const isVideoAnalytics = location.pathname === '/video-analytics';
   const isKioscoAuth = location.pathname === '/kiosco';
   const isKioscoPath = location.pathname.startsWith('/kiosco/');
   const isSuscripcionPath = location.pathname === '/mi-suscripcion'; 
@@ -421,7 +425,7 @@ useEffect(() => {
     return <Navigate to="/aceptar-terminos" replace />;
   }
 
-  if (isLanding || isLogin || isRegistro || isTomaDatos || isKioscoAuth || isUnirse) {
+  if (isLanding || isLogin || isRegistro || isTomaDatos || isVideoAnalytics || isKioscoAuth || isUnirse) {
     return (
       <main className="app-content-fullscreen">
         <LimiteDeError>
@@ -434,6 +438,7 @@ useEffect(() => {
             <Route path="/kiosco" element={<LoginKiosco />} />
             <Route path="/unirse/:codigo" element={<EntrarAlJuego />} />
             <Route path="/toma-datos" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><TomaDatos /></ProtectedRoute>} />
+            <Route path="/video-analytics" element={<VideoAnalytics />} />
           </Routes>
         </Suspense>
         </LimiteDeError>

@@ -141,7 +141,27 @@ proponemos RF-DETR / RT-DETR.
 
 No encontramos ningún proyecto hecho **para futsal**: todos son de fútbol 11. Lo
 adaptamos: la cancha es otra (40×20), la pelota es distinta y hay mucho más
-contacto. Hace falta entrenar el detector con imágenes de futsal (hay datasets
+contacto.
+
+### Lo que tomamos de dos proyectos abiertos (diciembre 2026)
+
+- **[jotadcc/ia-futbol-analytics](https://github.com/jotadcc/ia-futbol-analytics)** (MIT): una
+  guía para analizar con IA un partido amateur filmado con una sola cámara fija. El partido que
+  analizaron fue en una cancha de ~43×20 m con rotación de arqueros: casi futsal. Sus lecciones
+  (bloques que se retoman, un error del tiempo de espera de ByteTrack a pocos cuadros por segundo
+  que también tenía nuestro analizador, elegir la pelota por recorrido, no confundir pérdida con
+  pase errado) están aplicadas en `analizador/`. Su advertencia más útil: revisando a mano
+  acertaron ~27 de 40 pases y ~13 de 20 cambios de posesión. Pases y posesión son estimaciones.
+- **[Sujar-Henry/pitch-replay](https://github.com/Sujar-Henry/pitch-replay)** (MIT): repetición
+  2D, estadísticas y herramienta de calibración para fútbol 11. No se puede usar tal cual (rechaza
+  canchas de menos de 40×41 m y sus umbrales son de fútbol 11), pero tomamos tres ideas: medir la
+  calibración dejando un punto afuera, descartar "pelotas" quietas sobre las marcas y no sumar
+  distancias a través de huecos del seguimiento.
+
+Lo que agregamos para futsal: todas las marcas reglamentarias para calibrar (áreas de cuartos de
+círculo, doble penal, zona de cambios), corrección del gran angular, arqueros y árbitros por dónde
+se mueven (y el arquero asignado al equipo que defiende ese arco, también después del cambio de
+lado), zonas de intensidad de futsal y radio de control de 1 m. Hace falta entrenar el detector con imágenes de futsal (hay datasets
 públicos y después sumamos cuadros de los partidos del club).
 
 ## La cámara (lo que más importa)
@@ -170,7 +190,7 @@ cuadro por cuadro (detectando las líneas de la cancha): queda para la fase 3.
 
 | Etapa | Qué se entrega | Para validar |
 |---|---|---|
-| **0. Prueba con un video real** (`analizador/`, se corre en la compu: ver su README) | 5 minutos de un partido del club: jugadores detectados y seguidos, radar 2D, velocidades. Un informe con lo que anda y lo que no. | Que con tu cámara la calidad alcance. |
+| **0. Prueba con un video real** (`analizador/`, se corre en la compu: ver su README) | 5 minutos de un partido del club: jugadores detectados y seguidos, radar 2D, velocidades. Un informe con lo que anda y lo que no. Desde la versión 3 también: arqueros y árbitros, zonas de intensidad, y una primera estimación de posesión, pases, recuperaciones y remates. Se puede correr un partido entero (se retoma si se corta). | Que con tu cámara la calidad alcance. |
 | **1. El circuito completo** | Subir/pegar link, calibrar en la app, cola, Analizador para la compu, aviso a la mañana. Datos: posicionamiento, mapa de calor, distancias, velocidades, sprints, foto de cada gol. Revisión de identidades. | Un partido entero procesado de noche. |
 | **2. La pelota** | Posesión, contactos, pases, cadenas, pérdidas y recuperaciones, toques del arquero, remates. Todo con confianza y revisión. | Comparar contra un partido cargado a mano en Análisis Offline. |
 | **3. Más automático** | Lectura de dorsales, cámara que se mueve, detector entrenado con las correcciones del club. | Menos revisión a la mañana. |

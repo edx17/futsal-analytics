@@ -1,0 +1,556 @@
+"""El Analizador con pantalla: instalar, elegir el partido, analizar y abrir el resultado.
+
+Se abre con doble clic en "Abrir Analizador.bat" (Windows). Levanta una página sólo en
+esta compu (127.0.0.1), la abre en el navegador y desde ahí se hace todo sin escribir
+comandos. El video no sale de la compu.
+
+Usa sólo la biblioteca estándar de Python: tiene que andar antes de instalar nada.
+"""
+import argparse
+import datetime as dt
+import importlib.metadata as md
+import json
+import os
+import platform
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RESULTADOS = os.path.join(AQUI, 'resultados')
+VISOR_URL = 'https://virtual-club.ar/video-analytics'
+# para probar la pantalla sin la IA: un script que imita al analizador
+SCRIPT = os.environ.get('LANZADOR_SCRIPT') or os.path.join(AQUI, 'analizar.py')
+
+PAQUETES = [  # (nombre del paquete, para qué, obligatorio)
+    ('torch', 'La IA (el "motor")', True),
+    ('rfdetr', 'Detector de jugadores y pelota', True),
+    ('trackers', 'Seguimiento de cada jugador', True),
+    ('supervision', 'Herramientas de video', True),
+    ('opencv-python', 'Leer el video y la ventana de calibración', True),
+    ('scikit-learn', 'Separar los equipos por color', True),
+    ('numpy', 'Cálculos', True),
+    ('yt-dlp', 'Bajar videos de YouTube', True),
+    ('imageio-ffmpeg', 'Cortar el video', True),
+]
+
+CALIDADES = {
+    'rapida': {'fps': 5, 'modelo': 'small', 'nombre': 'Rápida'},
+    'normal': {'fps': 10, 'modelo': 'medium', 'nombre': 'Normal'},
+    'pelota': {'fps': 25, 'modelo': 'medium', 'nombre': 'Máxima (pelota)'},
+}
+
+
+# ── lo que hay en la compu ──────────────────────────────────────────────────
+def version(paquete):
+    try:
+        return md.version(paquete)
+    except md.PackageNotFoundError:
+        if paquete == 'opencv-python':  # sirve cualquiera de las variantes
+            for alt in ('opencv-python-headless', 'opencv-contrib-python'):
+                try:
+                    return md.version(alt)
+                except md.PackageNotFoundError:
+                    pass
+        return None
+
+
+_gpu = {'listo': False, 'nombre': None}
+
+
+def placa_nvidia():
+    """El nombre de la placa NVIDIA, o None. Se pregunta una sola vez."""
+    if not _gpu['listo']:
+        _gpu['listo'] = True
+        smi = shutil.which('nvidia-smi')
+        if smi:
+            try:
+                r = subprocess.run([smi, '--query-gpu=name', '--format=csv,noheader'], capture_output=True,
+                                   text=True, timeout=10)
+                if r.returncode == 0 and r.stdout.strip():
+                    _gpu['nombre'] = r.stdout.strip().splitlines()[0]
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return _gpu['nombre']
+
+
+_cuda = {'version_torch': None, 'ok': None}
+
+
+def torch_usa_gpu():
+    """Si el torch instalado ve la placa. Se vuelve a preguntar si cambió la versión de torch."""
+    v = version('torch')
+    if v is None:
+        return None
+    if _cuda['version_torch'] != v:
+        try:
+            r = subprocess.run([sys.executable, '-c', 'import torch; print(torch.cuda.is_available())'],
+                               capture_output=True, text=True, timeout=120)
+            _cuda['ok'] = r.stdout.strip() == 'True'
+        except (OSError, subprocess.SubprocessError):
+            _cuda['ok'] = False
+        _cuda['version_torch'] = v
+    return _cuda['ok']
+
+
+def carpeta_segura(nombre):
+    """El nombre del partido como nombre de carpeta: sin barras ni caracteres raros."""
+    limpio = re.sub(r'[^\w\- .áéíóúñÁÉÍÓÚÑüÜ]', '', nombre or '').strip(' .')
+    return limpio[:80] or dt.date.today().isoformat()
+
+
+def partidos():
+    """Las carpetas de resultados, de la más nueva a la más vieja."""
+    if not os.path.isdir(RESULTADOS):
+        return []
+    lista = []
+    for n in os.listdir(RESULTADOS):
+        c = os.path.join(RESULTADOS, n)
+        if not os.path.isdir(c):
+            continue
+        pj = os.path.join(c, 'partido.json')
+        info = {'nombre': n, 'terminado': os.path.exists(pj), 'calibrado': os.path.exists(os.path.join(c, 'calibracion.json')),
+                'fecha': os.path.getmtime(c), 'error_m': None, 'duracion_s': None, 'pedido': None}
+        try:
+            with open(os.path.join(c, 'pedido.json'), encoding='utf-8') as fh:
+                info['pedido'] = json.load(fh)
+        except (OSError, ValueError):
+            pass
+        if info['terminado']:
+            try:
+                with open(pj, encoding='utf-8') as fh:
+                    d = json.load(fh)
+                info['error_m'] = d.get('meta', {}).get('calibracion_error_m')
+                cs = d.get('cuadros') or []
+                info['duracion_s'] = round(cs[-1][0] - cs[0][0]) if len(cs) > 1 else None
+            except (OSError, ValueError, KeyError, IndexError, TypeError):
+                pass
+        lista.append(info)
+    return sorted(lista, key=lambda x: -x['fecha'])
+
+
+# ── seguir el avance leyendo lo que escribe el analizador ───────────────────
+ETAPAS = ['video', 'calibracion', 'deteccion', 'calculos', 'armado', 'listo']
+
+
+def nuevo_avance():
+    return {'etapa': 'video', 'pct': None, 'detalle': '', 'error_calib_m': None, 'bloques': None,
+            'bloque': 0, 'falta_min': None, 'velocidad': None, 'gpu': None, 'partido_json': None}
+
+
+def leer_linea(av, linea):
+    """Actualiza el avance con una línea del analizador. Devuelve el avance."""
+    s = linea.strip()
+    if not s:
+        return av
+    m = re.search(r'\[download\]\s+([\d.]+)%', s)
+    if m:
+        av['etapa'] = 'video'
+        av['pct'] = float(m.group(1))
+        av['detalle'] = f'Bajando el video: {float(m.group(1)):.0f} %'
+        return av
+    if s.startswith('Bajando el tramo'):
+        av.update(etapa='video', pct=0, detalle='Bajando el video de internet…')
+    elif s.startswith('Uso el tramo ya bajado'):
+        av.update(etapa='video', pct=100, detalle='El video ya estaba bajado.')
+    elif s.startswith('Calibración ('):
+        av.update(etapa='calibracion', pct=None, detalle='Marcá los puntos de la cancha en la ventana que se abrió.')
+    elif s.startswith('Uso la calibración guardada'):
+        av.update(etapa='calibracion', detalle='Uso la calibración guardada.')
+    elif s.startswith('Error de la calibración'):
+        m = re.search(r'([\d.]+) m', s)
+        if m:
+            av['error_calib_m'] = float(m.group(1))
+    elif s.startswith('Video:'):
+        m = re.search(r'en (\d+) bloques(?: · (\d+) ya hechos)?', s)
+        av.update(etapa='deteccion', pct=0, detalle='Buscando jugadores y pelota…')
+        if m:
+            total, hechos = int(m.group(1)), int(m.group(2) or 0)
+            av['bloques'] = total - hechos
+            if hechos:
+                av['detalle'] = f'Retomo: {hechos} de {total} minutos ya estaban hechos.'
+            if total == hechos:
+                av['pct'] = 100
+    elif s.startswith('GPU:'):
+        av['gpu'] = s[4:].strip()
+    elif s.startswith('bloque '):
+        m = re.match(r'bloque (\d+)/(\d+) listo · ([\d.]+) cuadros/s · faltan ~([\d.]+) min', s)
+        if m:
+            k, n = int(m.group(1)), int(m.group(2))
+            av.update(etapa='deteccion', bloque=k, bloques=n, pct=round(100 * k / n, 1),
+                      velocidad=float(m.group(3)), falta_min=float(m.group(4)),
+                      detalle=f'Minuto {k} de {n} listo')
+    elif s.startswith('Separando equipos') or s.startswith('Arqueros, árbitros'):
+        av.update(etapa='calculos', pct=None, falta_min=None, detalle='Separando equipos, arqueros, árbitros y pelota…')
+    elif s.startswith('Armando el video'):
+        av.update(etapa='armado', pct=None, detalle='Armando el video marcado y los mapas…')
+    elif s.startswith('Para verlo en el Visor: abrí'):
+        av['partido_json'] = s.split('abrí', 1)[1].strip()
+    elif s.startswith('Listo:'):
+        av.update(etapa='listo', pct=100, detalle='¡Listo!')
+    return av
+
+
+# ── las tareas largas (instalar y analizar), de a una ───────────────────────
+class Tarea:
+    def __init__(self, tipo, pedido=None):
+        self.tipo = tipo
+        self.pedido = pedido or {}
+        self.lineas = []
+        self.estado = 'corriendo'  # corriendo | ok | error | detenido
+        self.avance = nuevo_avance()
+        self.proc = None
+        self.inicio = time.time()
+        self.fin = None
+        self.mensaje = ''
+        self._lock = threading.Lock()
+
+    def anotar(self, texto):
+        with self._lock:
+            for linea in texto.splitlines() or ['']:
+                self.lineas.append(linea)
+                if self.tipo == 'analisis':
+                    leer_linea(self.avance, linea)
+            del self.lineas[:-3000]
+
+    def correr(self, cmd, cwd=AQUI):
+        """Corre un comando y va guardando lo que escribe. Devuelve el código de salida."""
+        self.anotar('$ ' + ' '.join(cmd))
+        env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+        try:
+            self.proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        except OSError as e:
+            self.anotar(f'No se pudo ejecutar: {e}')
+            return 1
+        resto = b''
+        while True:
+            trozo = self.proc.stdout.read1(4096) if hasattr(self.proc.stdout, 'read1') else self.proc.stdout.read(4096)
+            if not trozo:
+                break
+            resto += trozo
+            # yt-dlp y pip escriben el porcentaje con \r: también es fin de línea
+            partes = re.split(rb'\r\n|\n|\r', resto)
+            resto = partes.pop()
+            for p in partes:
+                self.anotar(p.decode('utf-8', 'replace'))
+        if resto:
+            self.anotar(resto.decode('utf-8', 'replace'))
+        return self.proc.wait()
+
+    def detener(self):
+        if self.proc and self.proc.poll() is None:
+            self.estado = 'detenido'
+            self.proc.terminate()
+
+    def json(self, desde=0):
+        with self._lock:
+            return {'id': f'{self.tipo}-{self.inicio:.3f}', 'tipo': self.tipo, 'estado': self.estado, 'avance': self.avance, 'pedido': self.pedido,
+                    'mensaje': self.mensaje, 'segundos': round((self.fin or time.time()) - self.inicio),
+                    'lineas': self.lineas[desde:], 'total_lineas': len(self.lineas)}
+
+
+class Estado:
+    def __init__(self, uv):
+        self.uv = uv
+        self.tarea = None
+
+    def ocupado(self):
+        return self.tarea is not None and self.tarea.estado == 'corriendo'
+
+
+def instalar(est, tarea):
+    nvidia = placa_nvidia()
+    if est.uv:
+        pip = [est.uv, 'pip', 'install', '--python', sys.executable]
+    else:
+        pip = [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check']
+    pasos = []
+    if version('torch') is None or (nvidia and not torch_usa_gpu()):
+        if nvidia:
+            tarea.anotar(f'Placa NVIDIA: {nvidia}. Instalo la versión de la IA que la usa (es grande: unos 3 GB).')
+            pasos.append(pip + ['torch', 'torchvision', '--index-url', 'https://download.pytorch.org/whl/cu128']
+                         + (['--reinstall-package', 'torch', '--reinstall-package', 'torchvision'] if est.uv and version('torch') else []))
+        else:
+            tarea.anotar('Sin placa NVIDIA: instalo la versión de la IA para el procesador.')
+            pasos.append(pip + ['torch', 'torchvision'])
+    pasos.append(pip + ['-r', os.path.join(AQUI, 'requirements.txt')])
+    for cmd in pasos:
+        if tarea.correr(cmd) != 0:
+            tarea.estado = 'error'
+            tarea.mensaje = 'La instalación se cortó. Fijate la conexión a internet y probá de nuevo.'
+            break
+    else:
+        _cuda['version_torch'] = None
+        tarea.estado = 'ok'
+        tarea.mensaje = 'Todo instalado.'
+    tarea.fin = time.time()
+
+
+def segundos(texto, defecto=0.0):
+    """'1:05', '65' o '1:02:03' → segundos."""
+    texto = str(texto or '').strip()
+    if not texto:
+        return defecto
+    try:
+        partes = [float(p) for p in texto.split(':')]
+    except ValueError:
+        raise ValueError(f'No entiendo el tiempo "{texto}". Escribilo como minutos:segundos, por ejemplo 1:05.')
+    s = 0.0
+    for p in partes:
+        s = s * 60 + p
+    if s < 0:
+        raise ValueError('El tiempo no puede ser negativo.')
+    return s
+
+
+def armar_comando(p):
+    """El comando del analizador a partir de lo que se eligió en la pantalla. Valida todo."""
+    video = (p.get('video') or '').strip().strip('"')
+    if not video:
+        raise ValueError('Falta el video: elegí un archivo o pegá un link.')
+    if not re.match(r'https?://', video) and not os.path.isfile(video):
+        raise ValueError('No encuentro ese archivo de video. Usá el botón «Buscar…».')
+    calidad = CALIDADES.get(p.get('calidad') or 'normal')
+    if not calidad:
+        raise ValueError('Calidad desconocida.')
+    largo = float(p.get('largo') or 40)
+    ancho = float(p.get('ancho') or 20)
+    if not (25 <= largo <= 42 and 15 <= ancho <= 25):
+        raise ValueError('La cancha de futsal mide de 25 a 42 m de largo y de 15 a 25 m de ancho.')
+    desde = segundos(p.get('desde'), 0)
+    duracion = 0 if p.get('todo') else segundos(p.get('duracion'), 300)
+    if not p.get('todo') and duracion <= 0:
+        raise ValueError('La duración tiene que ser mayor a cero (o tildá «hasta el final»).')
+    carpeta = os.path.join(RESULTADOS, carpeta_segura(p.get('nombre')))
+    cmd = [sys.executable, SCRIPT, '--video', video, '--desde', f'{desde:g}', '--duracion', f'{duracion:g}',
+           '--salida', carpeta, '--fps', str(calidad['fps']), '--modelo', calidad['modelo'],
+           '--largo', f'{largo:g}', '--ancho', f'{ancho:g}', '--no-abrir']
+    otra = (p.get('calib_de') or '').strip()
+    if otra:
+        ruta = os.path.join(RESULTADOS, carpeta_segura(otra), 'calibracion.json')
+        if not os.path.isfile(ruta):
+            raise ValueError('Ese partido no tiene una calibración guardada.')
+        if os.path.abspath(os.path.dirname(ruta)) != os.path.abspath(carpeta):
+            cmd += ['--calib', ruta]
+    return cmd, carpeta
+
+
+def analizar(est, tarea, cmd, carpeta, recalibrar):
+    os.makedirs(carpeta, exist_ok=True)
+    if recalibrar:
+        vieja = os.path.join(carpeta, 'calibracion.json')
+        if os.path.exists(vieja):
+            os.replace(vieja, os.path.join(carpeta, f'calibracion_vieja_{int(time.time())}.json'))
+    with open(os.path.join(carpeta, 'pedido.json'), 'w', encoding='utf-8') as fh:
+        json.dump(tarea.pedido, fh, ensure_ascii=False, indent=1)
+    codigo = tarea.correr(cmd)
+    if tarea.estado == 'detenido':
+        tarea.mensaje = 'Lo detuviste. Lo que ya estaba hecho queda guardado: «Analizar» de nuevo y sigue desde ahí.'
+    elif codigo == 0 and tarea.avance['etapa'] == 'listo':
+        tarea.estado = 'ok'
+        tarea.mensaje = 'Listo.'
+    else:
+        tarea.estado = 'error'
+        ultimas = [x for x in tarea.lineas[-12:] if x.strip()]
+        tarea.mensaje = (ultimas[-1] if ultimas else 'El análisis se cortó.')
+    tarea.fin = time.time()
+
+
+# ── abrir cosas en la compu ─────────────────────────────────────────────────
+def abrir(ruta_o_url, seleccionar=False):
+    sistema = platform.system()
+    if ruta_o_url.startswith('http'):
+        webbrowser.open(ruta_o_url)
+    elif sistema == 'Windows':
+        if seleccionar:
+            subprocess.Popen(['explorer', '/select,', os.path.normpath(ruta_o_url)])
+        else:
+            os.startfile(ruta_o_url)  # noqa: S606 (sólo rutas de la carpeta de resultados)
+    elif sistema == 'Darwin':
+        subprocess.Popen(['open'] + (['-R'] if seleccionar else []) + [ruta_o_url])
+    else:
+        subprocess.Popen(['xdg-open', os.path.dirname(ruta_o_url) if seleccionar else ruta_o_url])
+
+
+def buscar_video():
+    """La ventana de "Abrir archivo" del sistema. None si no hay o se canceló."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except ImportError:
+        return None
+    resultado = {}
+
+    def pedir():
+        try:
+            raiz = tk.Tk()
+            raiz.withdraw()
+            raiz.attributes('-topmost', True)
+            resultado['ruta'] = filedialog.askopenfilename(
+                parent=raiz, title='Elegí el video del partido',
+                filetypes=[('Videos', '*.mp4 *.mov *.mkv *.avi *.m4v *.webm'), ('Todos', '*.*')])
+            raiz.destroy()
+        except Exception:  # noqa: BLE001 (sin pantalla, sin tk: se escribe la ruta a mano)
+            resultado['ruta'] = None
+
+    h = threading.Thread(target=pedir)
+    h.start()
+    h.join()
+    return resultado.get('ruta') or None
+
+
+# ── el servidor (sólo en esta compu) ────────────────────────────────────────
+def crear_manejador(est, token, pagina):
+    class Manejador(BaseHTTPRequestHandler):
+        def log_message(self, *a):  # sin ruido en la consola
+            pass
+
+        def _json(self, datos, codigo=200):
+            cuerpo = json.dumps(datos, ensure_ascii=False).encode('utf-8')
+            self.send_response(codigo)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def _autorizado(self):
+            # sólo la página que abrimos nosotros (otra página del navegador no conoce el token)
+            return secrets.compare_digest(self.headers.get('X-Token', ''), token)
+
+        def do_GET(self):
+            url = urlparse(self.path)
+            if url.path == '/':
+                q = parse_qs(url.query)
+                if q.get('t', [''])[0] != token:
+                    self.send_error(403, 'Abrí el Analizador desde "Abrir Analizador".')
+                    return
+                cuerpo = pagina.replace('__TOKEN__', token).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Security-Policy',
+                                 "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                                 "font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'")
+                self.send_header('Content-Length', str(len(cuerpo)))
+                self.end_headers()
+                self.wfile.write(cuerpo)
+                return
+            if not self._autorizado():
+                self._json({'error': 'no autorizado'}, 403)
+                return
+            if url.path == '/api/estado':
+                desde = int(parse_qs(url.query).get('desde', ['0'])[0] or 0)
+                v = sys.version_info
+                self._json({
+                    'python': f'{v.major}.{v.minor}.{v.micro}', 'python_ok': (3, 10) <= (v.major, v.minor) <= (3, 12),
+                    'sistema': platform.system(), 'nvidia': placa_nvidia(), 'torch_gpu': torch_usa_gpu(),
+                    'paquetes': [{'nombre': n, 'para': para, 'version': version(n)} for n, para, _ in PAQUETES],
+                    'calidades': CALIDADES, 'partidos': partidos(), 'visor': VISOR_URL,
+                    'tarea': est.tarea.json(desde) if est.tarea else None,
+                })
+            else:
+                self._json({'error': 'no existe'}, 404)
+
+        def do_POST(self):
+            if not self._autorizado():
+                self._json({'error': 'no autorizado'}, 403)
+                return
+            largo = int(self.headers.get('Content-Length') or 0)
+            try:
+                p = json.loads(self.rfile.read(largo) or b'{}') if largo else {}
+            except ValueError:
+                self._json({'error': 'pedido inválido'}, 400)
+                return
+            ruta = urlparse(self.path).path
+            try:
+                if ruta == '/api/instalar':
+                    if est.ocupado():
+                        raise ValueError('Ya hay algo corriendo.')
+                    est.tarea = Tarea('instalacion')
+                    threading.Thread(target=instalar, args=(est, est.tarea), daemon=True).start()
+                    self._json({'ok': True})
+                elif ruta == '/api/analizar':
+                    if est.ocupado():
+                        raise ValueError('Ya hay algo corriendo.')
+                    faltan = [n for n, _, oblig in PAQUETES if oblig and version(n) is None]
+                    if faltan and not os.environ.get('LANZADOR_SCRIPT'):
+                        raise ValueError('Primero instalá lo que falta (paso 1).')
+                    cmd, carpeta = armar_comando(p)
+                    est.tarea = Tarea('analisis', dict(p, carpeta=os.path.basename(carpeta)))
+                    threading.Thread(target=analizar, args=(est, est.tarea, cmd, carpeta, bool(p.get('recalibrar'))),
+                                     daemon=True).start()
+                    self._json({'ok': True, 'carpeta': os.path.basename(carpeta)})
+                elif ruta == '/api/detener':
+                    if est.tarea:
+                        est.tarea.detener()
+                    self._json({'ok': True})
+                elif ruta == '/api/buscar-video':
+                    self._json({'ruta': buscar_video()})
+                elif ruta == '/api/abrir':
+                    que = p.get('que')
+                    if que == 'visor':
+                        abrir(VISOR_URL)
+                    else:
+                        carpeta = os.path.join(RESULTADOS, carpeta_segura(p.get('partido')))
+                        archivo = {'carpeta': carpeta, 'json': os.path.join(carpeta, 'partido.json'),
+                                   'informe': os.path.join(carpeta, 'informe.html'),
+                                   'video': os.path.join(carpeta, 'resultado.mp4'),
+                                   'calibracion': os.path.join(carpeta, 'calibracion.jpg')}.get(que)
+                        if not archivo or not os.path.exists(archivo):
+                            raise ValueError('Ese archivo no está.')
+                        abrir(archivo, seleccionar=(que == 'json'))
+                    self._json({'ok': True})
+                else:
+                    self._json({'error': 'no existe'}, 404)
+            except ValueError as e:
+                self._json({'error': str(e)}, 400)
+
+    return Manejador
+
+
+def main():
+    ap = argparse.ArgumentParser(description='El Analizador de futsal con pantalla')
+    ap.add_argument('--uv', help='Ruta de uv (lo pasa "Abrir Analizador.bat"): instala mucho más rápido')
+    ap.add_argument('--puerto', type=int, default=0, help='0 = el primero libre desde 8765')
+    ap.add_argument('--no-navegador', action='store_true')
+    args = ap.parse_args()
+
+    with open(os.path.join(AQUI, 'lanzador.html'), encoding='utf-8') as fh:
+        pagina = fh.read()
+    token = secrets.token_urlsafe(24)
+    est = Estado(args.uv if args.uv and (shutil.which(args.uv) or os.path.isfile(args.uv)) else None)
+    servidor = None
+    for puerto in ([args.puerto] if args.puerto else range(8765, 8790)):
+        try:
+            servidor = ThreadingHTTPServer(('127.0.0.1', puerto), crear_manejador(est, token, pagina))
+            break
+        except OSError:
+            continue
+    if servidor is None:
+        sys.exit('No encontré un puerto libre.')
+    url = f'http://127.0.0.1:{servidor.server_address[1]}/?t={token}'
+    print('Analizador de futsal')
+    print('Se abrió en el navegador. Si no, copiá esta dirección:')
+    print('  ' + url)
+    print('Dejá esta ventana abierta mientras lo usás. Para salir, cerrala.')
+    if not args.no_navegador:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if est.tarea:
+            est.tarea.detener()
+
+
+if __name__ == '__main__':
+    main()
