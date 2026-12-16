@@ -5,6 +5,7 @@ import * as R from '../datos/revision.js'
 import Cancha from '../componentes/Cancha.jsx'
 import { fmt, textoEvento } from '../componentes/Graficos.jsx'
 import { Recorte } from '../componentes/Video.jsx'
+import Clip from '../componentes/Clip.jsx'
 
 const SECCIONES = [
   { id: 'jugadores', nombre: 'Quién es quién' },
@@ -27,6 +28,8 @@ export default function Revision({ modelo, rev, cambiarRev, fuente, pedirVideo, 
   }, [modelo])
   const hechos = totales.total - pend.total
   const cuenta = { jugadores: pend.identidades.length, remates: pend.remates.length, dudosas: pend.dudosos.length }
+  const conFotos = useMemo(() => Object.values(modelo.datos.muestras || {}).some((l) => l.some((m) => m.foto)), [modelo])
+  const conClips = useMemo(() => modelo.eventos.some((e) => e.clip), [modelo])
 
   return (
     <div className="pila">
@@ -64,10 +67,16 @@ export default function Revision({ modelo, rev, cambiarRev, fuente, pedirVideo, 
         )}
       </div>
 
-      {s === 'jugadores' && !fuente && (
+      {((s === 'jugadores' && !conFotos && fuente?.tipo !== 'archivo') || (s !== 'jugadores' && s !== 'equipos' && !conClips)) && (
         <div className="aviso-caja" style={{ alignItems: 'center' }}>
-          <span style={{ flex: 1 }}>Para ver la cara de cada uno, abrí el video del partido (el archivo de la compu).</span>
-          <button className="btn chico" onClick={pedirVideo}>Elegir video</button>
+          <span style={{ flex: 1 }}>
+            {s === 'jugadores'
+              ? 'Este partido.json no trae las fotos de los jugadores. '
+              : 'Este partido.json no trae los clips de las jugadas. '}
+            En el Analizador, tocá <b>«Sumar fotos»</b> en este partido y volvé a abrir el partido.json
+            {s === 'jugadores' ? <>, o elegí el <b>archivo</b> de video (si analizaste un link, es tramo.mp4).</> : '.'}
+          </span>
+          {s === 'jugadores' && <button className="btn chico" onClick={pedirVideo}>Elegir video</button>}
         </div>
       )}
 
@@ -86,6 +95,19 @@ function Vacio({ titulo, texto }) {
       {texto}
     </div>
   )
+}
+
+const hayFotos = (muestras, fuente) => fuente?.tipo === 'archivo' || muestras.some((m) => m.foto)
+
+// la foto de una persona más cercana a un momento (para comparar en el corte entre dos tramos)
+function muestraCerca(modelo, persona, t) {
+  let mejor = null
+  for (const id of persona.ids) {
+    for (const m of modelo.datos.muestras?.[id] || []) {
+      if (!mejor || Math.abs(m.t - t) < Math.abs(mejor.t - t)) mejor = m
+    }
+  }
+  return mejor
 }
 
 // ── quién es quién ──────────────────────────────────────────────────────────
@@ -140,7 +162,7 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
         </div>
         <span className="dim chico num" title="Tiempo en que se lo ve">{formatoTiempo(p.segundos)} visto · {formatoTiempo(ini)}–{formatoTiempo(fin)}</span>
       </div>
-      {fuente?.tipo === 'archivo' && <div className="recortes">
+      {hayFotos(muestras, fuente) && <div className="recortes">
         {muestras.map((m) => (
           <Recorte key={`${m.t}`} fuente={fuente} tamVideo={modelo.meta.tam_video} muestra={m} onClick={() => ver(m.t - 2)} />
         ))}
@@ -153,11 +175,19 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
       {sugerencias.length > 0 && !p.descartado && (
         <div className="pila" style={{ gap: 6 }}>
           <span className="chico dim">¿Es el mismo jugador que…?</span>
-          {sugerencias.map((c) => (
+          {sugerencias.map((c) => {
+            const foto = muestraCerca(modelo, c.persona, c.t)
+            return (
             <div key={c.persona.raiz} className="sugerencia">
-              <span className="chico" style={{ minWidth: 0 }}>
-                <b>{c.persona.etiqueta}</b>{' '}
-                <span className="dim">· {c.hueco_s < 60 ? `${fmt(c.hueco_s, 1)} s` : formatoTiempo(c.hueco_s)} {c.persona.intervalos[0][0] > (p.intervalos[0]?.[0] ?? 0) ? 'después' : 'antes'}, a {fmt(c.dist_m)} m</span>
+              <span className="quien">
+                {foto && hayFotos([foto], fuente) && (
+                  <Recorte className="mini" fuente={fuente} tamVideo={modelo.meta.tam_video} muestra={foto}
+                    onClick={() => ver(foto.t - 2)} titulo={`${c.persona.etiqueta}: ver este momento`} />
+                )}
+                <span className="chico" style={{ minWidth: 0 }}>
+                  <b>{c.persona.etiqueta}</b>{' '}
+                  <span className="dim">· {c.hueco_s < 60 ? `${fmt(c.hueco_s, 1)} s` : formatoTiempo(c.hueco_s)} {c.persona.intervalos[0][0] > (p.intervalos[0]?.[0] ?? 0) ? 'después' : 'antes'}, a {fmt(c.dist_m)} m</span>
+                </span>
               </span>
               <span className="fila" style={{ gap: 4, flexWrap: 'nowrap' }}>
                 <button className="btn chico fantasma" onClick={() => ver(c.t - 3)} title="Ver el momento del cambio">Ver</button>
@@ -169,7 +199,8 @@ function Identidad({ p, modelo, cambiarRev, fuente, mostrar }) {
                 }}>Unir</button>
               </span>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
       <div className="fila" style={{ justifyContent: 'space-between' }}>
@@ -213,8 +244,10 @@ function Remates({ modelo, cambiarRev, todo }) {
               <span className="dim chico num">{formatoTiempo(e.t)}</span>
             </div>
             <span>{textoEvento(e, modelo)}</span>
-            <MiniRemate modelo={modelo} e={e} />
-            <button className="btn" onClick={() => ver(e.t - 4)}>▶ Ver la jugada</button>
+            {e.clip
+              ? <Clip clip={e.clip} t={e.t} leyenda="Recuadro: quién remata · amarillo: la pelota" />
+              : <MiniRemate modelo={modelo} e={e} />}
+            <button className={`btn ${e.clip ? 'chico fantasma' : ''}`} onClick={() => ver(e.t - 4)}>▶ Ver en el video completo</button>
             <div className="filtros" style={{ margin: 0 }} role="group" aria-label="¿Qué pasó?">
               {ESTADOS_REMATE.map((x) => (
                 <button key={x.id} className={`btn chico ${x.id === 'descartado' ? 'peligro' : ''}`} aria-pressed={e.estado === x.id}
@@ -266,7 +299,8 @@ function Dudosas({ modelo, cambiarRev, todo }) {
               <span className="dim chico num">{formatoTiempo(e.t)} · pelota vista {e.pelota_vista_pct}%</span>
             </div>
             <span>{textoEvento(e, modelo)}</span>
-            <button className="btn" onClick={() => ver(e.t - 3)}>▶ Ver la jugada</button>
+            {e.clip && <Clip clip={e.clip} t={e.t} leyenda={e.tipo === 'pase' ? 'Recuadros: quién da y quién recibe · amarillo: la pelota' : 'Recuadros: quién pierde y quién recupera · amarillo: la pelota'} />}
+            <button className={`btn ${e.clip ? 'chico fantasma' : ''}`} onClick={() => ver(e.t - 3)}>▶ Ver en el video completo</button>
             <div className="filtros" style={{ margin: 0 }} role="group" aria-label="¿Estuvo bien?">
               <button className="btn chico" aria-pressed={e.estado === 'confirmado'}
                 onClick={() => cambiarRev((r) => R.estadoEvento(r, e.id_evento, e.estado === 'confirmado' ? 'sin revisar' : 'confirmado'))}>Estuvo bien</button>

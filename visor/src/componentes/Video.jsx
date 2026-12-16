@@ -172,16 +172,20 @@ export function pedirRecorte(fuente, tamVideo, t, caja) {
   return p
 }
 
-export function Recorte({ fuente, tamVideo, muestra, onClick }) {
+// La foto viene adentro de partido.json (el analizador la saca del video) o, si es un
+// partido.json viejo, se recorta acá del archivo de video.
+export function Recorte({ fuente, tamVideo, muestra, onClick, className = '', titulo = 'Ver este momento' }) {
   const [src, setSrc] = useState(null)
   useEffect(() => {
+    if (muestra.foto) return
     let vivo = true
     pedirRecorte(fuente, tamVideo, muestra.t, muestra.caja).then((s) => vivo && setSrc(s))
     return () => { vivo = false }
   }, [fuente, tamVideo, muestra])
+  const img = muestra.foto || src
   return (
-    <button className="recorte" onClick={onClick} title="Ver este momento">
-      {src ? <img src={src} alt="" /> : <span>{fuente?.tipo === 'archivo' ? '…' : 'sin video'}</span>}
+    <button className={`recorte ${className}`} onClick={onClick} title={titulo} type="button">
+      {img ? <img src={img} alt="" /> : <span>{fuente?.tipo === 'archivo' ? '…' : 'sin video'}</span>}
     </button>
   )
 }

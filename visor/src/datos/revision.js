@@ -16,6 +16,30 @@ export function cargar(meta) {
   return revisionVacia()
 }
 
+// Si el mismo partido se volvió a exportar (por ejemplo, para sumarle las fotos), su
+// partido.json es otro y la revisión hecha quedó guardada con la clave vieja: se trae
+// la más reciente del mismo partido. Los números de seguimiento no cambian porque el
+// analizador reusa lo ya detectado.
+export function anterior(meta) {
+  try {
+    const prefijo = `visor:revision:${meta?.titulo || 'partido'}|`
+    let mejor = null
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (!k?.startsWith(prefijo) || k === clave(meta)) continue
+      const generado = k.slice(prefijo.length)
+      if (!mejor || generado > mejor.generado) mejor = { k, generado }
+    }
+    if (!mejor) return null
+    const rev = normalizar(JSON.parse(localStorage.getItem(mejor.k)))
+    const vacia = ['nombres', 'uniones', 'descartados', 'eventos'].every((x) => !Object.keys(rev[x] || {}).length) &&
+      !rev.plantel?.length
+    return vacia ? null : rev
+  } catch {
+    return null
+  }
+}
+
 export function guardar(meta, rev) {
   try {
     localStorage.setItem(clave(meta), JSON.stringify(rev))

@@ -29,6 +29,12 @@ Se abre una página en el navegador que lleva de la mano en 4 pasos:
    «Detener» corta sin perder lo hecho y «Retomar» sigue donde quedó.
 4. **Verlo en el Visor**: abre `virtual-club.ar/video-analytics` y la carpeta con el `partido.json`.
 
+Al terminar, el analizador saca del video las **fotos de cada jugador** y unos **clips de las
+jugadas para revisar** (`fotos.py`) y las mete en `partido.json`, para que la Revisión del Visor
+las muestre aunque se vea con YouTube. Para un partido analizado antes de esto: en «Partidos
+analizados», **Sumar fotos** y «Analizar» (reusa lo detectado y la calibración), o
+`python exportar.py resultados/<partido> [video.mp4]`.
+
 La página la sirve `lanzador.py` (sólo biblioteca estándar) en `127.0.0.1`, con una clave
 al azar en cada arranque: no se ve desde la red y no sube nada. La ventana negra es el
 servidor: hay que dejarla abierta. Cada partido queda en `resultados/<nombre>/`, con un
@@ -232,7 +238,7 @@ el segundo del video, para ir a verlos.
 | `calor_A.png`, `calor_B.png`, `calor_pelota.png` | Mapas de calor |
 | `jugadores.csv` | Por seguimiento: rol, distancia total y por zona, velocidades, esfuerzos, sprints, toques |
 | `eventos.csv`, `eventos.json` | Pases, recuperaciones y candidatos a remate, con segundo del video y confianza |
-| `partido.json` | **Lo que abre el Visor** (`../visor`): todo el partido en un archivo para verlo y revisarlo |
+| `partido.json` | **Lo que abre el Visor** (`../visor`): todo el partido en un archivo para verlo y revisarlo, con las fotos y los clips para la Revisión |
 | `datos.json` | Las posiciones en metros cuadro por cuadro, los roles, la calibración y los eventos |
 | `calibracion.json`, `calibracion.jpg` | La calibración y cómo queda dibujada sobre el video |
 | `deteccion/` | Las detecciones por minuto (para retomar). Se puede borrar al terminar |

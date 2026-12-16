@@ -106,6 +106,31 @@ def carpeta_segura(nombre):
     return limpio[:80] or dt.date.today().isoformat()
 
 
+_resumenes = {}
+
+
+def _resumen_partido(pj):
+    """Lo que la lista necesita de un partido.json (que puede pesar varios MB): se lee una
+    vez y se recuerda mientras el archivo no cambie."""
+    try:
+        clave = (pj, os.path.getmtime(pj))
+    except OSError:
+        return {}
+    if clave not in _resumenes:
+        r = {}
+        try:
+            with open(pj, encoding='utf-8') as fh:
+                d = json.load(fh)
+            r['error_m'] = d.get('meta', {}).get('calibracion_error_m')
+            cs = d.get('cuadros') or []
+            r['duracion_s'] = round(cs[-1][0] - cs[0][0]) if len(cs) > 1 else None
+            r['fotos'] = any(m.get('foto') for lista in (d.get('muestras') or {}).values() for m in lista)
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            pass
+        _resumenes[clave] = r
+    return _resumenes[clave]
+
+
 def partidos():
     """Las carpetas de resultados, de la más nueva a la más vieja."""
     if not os.path.isdir(RESULTADOS):
@@ -124,14 +149,7 @@ def partidos():
         except (OSError, ValueError):
             pass
         if info['terminado']:
-            try:
-                with open(pj, encoding='utf-8') as fh:
-                    d = json.load(fh)
-                info['error_m'] = d.get('meta', {}).get('calibracion_error_m')
-                cs = d.get('cuadros') or []
-                info['duracion_s'] = round(cs[-1][0] - cs[0][0]) if len(cs) > 1 else None
-            except (OSError, ValueError, KeyError, IndexError, TypeError):
-                pass
+            info.update(_resumen_partido(pj))
         lista.append(info)
     return sorted(lista, key=lambda x: -x['fecha'])
 
