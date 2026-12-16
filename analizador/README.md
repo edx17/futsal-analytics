@@ -334,7 +334,7 @@ jugadores tapados, goles con su saque del medio, laterales, corners, saques de a
 primera y cajas con el ruido de un detector real: bamboleo del pie y piernas tapadas) y lo pasa
 por el mismo análisis: es el partido de ejemplo del Visor. `simular(..., verdad={})` deja lo que
 pasó de verdad, y `tests/test_reanudaciones.py` compara contra eso: en 5 minutos simulados
-encuentra todos los goles, casi todos los laterales, ~87 % de los pases (casi sin falsos), los
+encuentra todos los goles, casi todos los laterales, ~85 % de los pases (casi sin falsos), los
 remates sin pases disfrazados, y la distancia de los jugadores con ±3 % de error (el arquero,
 +4 a +13 %).
 
