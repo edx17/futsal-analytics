@@ -168,6 +168,27 @@ la cancha). Para reusarla con otro tramo del mismo video: `--calib resultados/25
 | `--fps` | Cuadros por segundo que se analizan. 10 alcanza para jugadores; 25 ayuda con la pelota | 10 |
 | `--modelo` | `nano`, `small` o `medium` (más grande = más preciso y más lento) | medium |
 | `--pelota-fina` | Buscar la pelota también en recortes a tamaño real (`si`, `no`, `auto` = sí con GPU) | auto |
+| `--pelota-futsal` | Usar el detector de pelota entrenado con futsal en los recortes, si existe (`auto`, `no`) | auto |
+
+### Detector de pelota entrenado con futsal (opcional)
+
+La IA de fábrica (RF-DETR entrenada con COCO) conoce "pelota de deporte" en general: en
+videos de futsal desde la tribuna ve la pelota menos de la mitad del tiempo, y sin pelota no
+hay remates. Se puede afinar una IA chica (RF-DETR Nano) sólo para la pelota de futsal:
+
+1. En **Roboflow Universe** (universe.roboflow.com, cuenta gratis) buscá `futsal ball`.
+   Elegí uno o más datasets con fotos parecidas a tus videos (cámara alta, cancha cerrada).
+2. **Download Dataset → formato COCO → Download zip to computer**. Varios zip se juntan.
+3. En el Analizador, tarjeta **Detector de pelota de futsal → Elegir los .zip… → Entrenar**.
+   O a mano: `python entrenar_pelota.py futsal1.zip futsal2.zip --epocas 40`.
+4. Arma recortes de 576×576 alrededor de cada pelota (más recortes sin pelota), entrena,
+   mide en las fotos de prueba cuántas pelotas encuentra y deja `modelos/pelota_futsal.pth`.
+   Con una placa tipo RTX 3060 son 1 a 3 horas; sin placa NVIDIA no conviene.
+5. Desde ahí el analizador lo usa solo en los recortes. Como cambia la detección, un partido
+   ya analizado hay que **analizarlo de nuevo** (no alcanza «Actualizar»).
+
+Las imágenes de Roboflow tienen la licencia que diga cada dataset (casi todas CC BY 4.0).
+Nada sale de tu compu: se descargan, se entrena local y el modelo queda en `modelos/`.
 
 ## 3. Qué mirar y qué mandarme
 

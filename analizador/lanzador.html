@@ -231,6 +231,26 @@
     </div>
   </section>
 
+  <!-- PELOTA DE FUTSAL -->
+  <section class="paso" id="paso-pelota" aria-labelledby="t6">
+    <div class="paso-cabeza"><h2 id="t6">Detector de pelota de futsal</h2><span class="estado" id="estado-pelota"></span></div>
+    <p class="dim" style="margin-top:0">Opcional. La IA de fábrica conoce pelotas de fútbol en general y en tu video ve la pelota menos de la mitad del tiempo: por eso faltan remates. Con imágenes de futsal etiquetadas (de <b>Roboflow Universe</b>, en formato <b>COCO</b>, descargadas como .zip) la entrenás para tu cancha. Tarda horas: dejala corriendo de noche. Hace falta placa NVIDIA.</p>
+    <p id="pelota-info" class="chico"></p>
+    <div class="fila">
+      <button id="btn-datasets">Elegir los .zip…</button>
+      <label class="chico">Épocas <input id="epocas" type="number" min="5" max="200" value="40" style="width:70px"></label>
+      <button class="primario" id="btn-entrenar" disabled>Entrenar</button>
+    </div>
+    <p class="chico dim" id="datasets-elegidos"></p>
+    <div id="entrenando" class="oculto">
+      <div class="barra" id="barra-pelota"><i></i></div>
+      <p class="chico"><span id="detalle-pelota"></span> <span class="dim" id="falta-pelota"></span></p>
+      <div class="fila"><button id="btn-detener-pelota">Detener</button></div>
+    </div>
+    <div id="resultado-pelota" class="caja oculto"></div>
+    <details><summary>Ver el detalle técnico</summary><pre class="log" id="log-entrenar"></pre></details>
+  </section>
+
   <!-- PARTIDOS -->
   <section class="paso" aria-labelledby="t5">
     <div class="paso-cabeza"><h2 id="t5">Partidos analizados</h2></div>
@@ -365,7 +385,7 @@ function pintarAnalisis() {
 function pintarLog() {
   const t = est.tarea
   if (!t) return
-  const pre = $(t.tipo === 'instalacion' ? 'log-instalacion' : 'log-analisis')
+  const pre = $(logDe(t.tipo))
   if (t.lineas.length) {
     const abajo = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20
     pre.textContent += t.lineas.join('\n') + '\n'
@@ -374,6 +394,51 @@ function pintarLog() {
   }
   lineasVistas = t.total_lineas
 }
+
+// ── detector de pelota ─────────────────────────────────────────────
+const logDe = (tipo) => tipo === 'instalacion' ? 'log-instalacion' : tipo === 'entrenamiento' ? 'log-entrenar' : 'log-analisis'
+let datasets = []
+function pintarPelota() {
+  const d = est.detector_pelota
+  $('estado-pelota').textContent = d ? 'Entrenado' : ''
+  $('paso-pelota').classList.toggle('hecho', !!d)
+  $('pelota-info').innerHTML = d
+    ? `Ya tenés uno${d.entrenado ? ' (' + esc(d.entrenado) + ')' : ''}${d.prueba?.encontradas_pct != null ? ` · en las imágenes de prueba encontró el ${dec(d.prueba.encontradas_pct, 0)}% de las pelotas` : ''}. El analizador lo usa solo; para aprovecharlo en un partido ya analizado, analizalo de nuevo con otro nombre (vuelve a detectar).`
+    : ''
+  const t = est.tarea
+  const activo = t?.tipo === 'entrenamiento'
+  const corriendo = activo && t.estado === 'corriendo'
+  $('btn-entrenar').disabled = ocupado() || !datasets.length
+  $('btn-datasets').disabled = ocupado()
+  $('entrenando').classList.toggle('oculto', !corriendo)
+  const res = $('resultado-pelota')
+  if (!activo || corriendo) { res.classList.add('oculto') } else {
+    res.className = 'caja ' + (t.estado === 'ok' ? 'ok' : t.estado === 'error' ? 'error' : 'aviso')
+    res.innerHTML = t.estado === 'ok' ? `<b>¡Listo!</b> Tardó ${mmss(t.segundos)}. ${esc(t.mensaje)}` : t.estado === 'error' ? `<b>Se cortó.</b> ${esc(t.mensaje)}` : esc(t.mensaje)
+  }
+  if (!corriendo) return
+  const a = t.avance
+  const barra = $('barra-pelota')
+  barra.classList.toggle('indef', a.pct == null)
+  barra.querySelector('i').style.width = (a.pct ?? 0) + '%'
+  $('detalle-pelota').textContent = a.detalle || 'Arrancando…'
+  $('falta-pelota').textContent = a.falta_min != null ? `faltan ~${a.falta_min < 1 ? '1' : Math.round(a.falta_min)} min` : ''
+}
+$('btn-datasets').onclick = async () => {
+  try {
+    const r = await api('/api/buscar-dataset', {})
+    if (r.rutas.length) datasets = r.rutas
+    $('datasets-elegidos').textContent = datasets.map((x) => x.split(/[\\/]/).pop()).join(' · ')
+    pintarPelota()
+  } catch (e) { mostrarGlobal(e.message) }
+}
+$('btn-entrenar').onclick = async () => {
+  try {
+    await api('/api/entrenar', { fuentes: datasets, epocas: Number($('epocas').value) || 40 })
+    refrescar()
+  } catch (e) { mostrarGlobal(e.message) }
+}
+$('btn-detener-pelota').onclick = () => api('/api/detener', {}).catch((e) => mostrarGlobal(e.message))
 
 // ── partidos ───────────────────────────────────────────────────────
 function pintarPartidos() {
@@ -404,10 +469,10 @@ async function refrescar() {
         lineasVistas = 0
         nuevo = await api('/api/estado?desde=0')
       }
-      $(nuevo.tarea.tipo === 'instalacion' ? 'log-instalacion' : 'log-analisis').textContent = ''
+      $(logDe(nuevo.tarea.tipo)).textContent = ''
     }
     est = nuevo
-    pintarChequeos(); pintarFormulario(); pintarAnalisis(); pintarLog(); pintarPartidos()
+    pintarChequeos(); pintarFormulario(); pintarAnalisis(); pintarLog(); pintarPartidos(); pintarPelota()
     if (est.tarea?.estado !== 'error' || est.tarea?.tipo !== 'instalacion') mostrarGlobal('')
   } catch (e) {
     mostrarGlobal('Se perdió la conexión con el Analizador. ¿Cerraste la ventana negra? Abrilo de nuevo con «Abrir Analizador».')

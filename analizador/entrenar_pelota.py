@@ -1,0 +1,297 @@
+"""Entrena un detector de PELOTA DE FUTSAL a partir de imágenes etiquetadas (formato COCO).
+
+El detector que trae el analizador (RF-DETR entrenado con COCO) ve "sports ball": cualquier
+pelota en cualquier foto. En un video de futsal desde la tribuna la pelota mide pocos píxeles,
+se confunde con marcas del piso y casi no se la ve cuando va rápido (en el primer partido real
+se veía el 48 % del tiempo). Un modelo afinado con imágenes de futsal la ve mucho mejor.
+
+1. Bajar un dataset de futsal con la pelota etiquetada, por ejemplo de Roboflow Universe
+   (https://universe.roboflow.com, buscar "futsal ball"): Download Dataset → formato
+   "COCO" → zip. Se pueden juntar varios.
+2. python entrenar_pelota.py dataset1.zip [dataset2.zip ...] [--epocas 40]
+3. El modelo queda en analizador/modelos/pelota_futsal.pth y el analizador lo usa solo.
+   (Para no usarlo: --pelota-futsal no al analizar, o borrar el archivo.)
+
+Qué hace:
+- Se queda sólo con la pelota (las otras clases del dataset se ignoran: las personas las
+  sigue viendo el modelo general).
+- Arma recortes de 576×576 alrededor de cada pelota (y algunos sin pelota): es el mismo
+  tamaño con el que el analizador busca la pelota, así no se achica y no desaparece.
+- Entrena RF-DETR Nano (el más chico: entra en una GTX 1660 de 6 GB) y al final mide qué
+  parte de las pelotas de prueba encuentra.
+
+Necesita la GPU (en el procesador tarda días) y los paquetes de entrenamiento:
+  pip install "rfdetr[train,loggers]"   (lo hace el Analizador con «Instalar lo que falta»)
+"""
+import argparse
+import csv
+import glob
+import json
+import os
+import random
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+
+import numpy as np
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+MODELOS = os.path.join(AQUI, 'modelos')
+MODELO = os.path.join(MODELOS, 'pelota_futsal.pth')
+INFO = os.path.join(MODELOS, 'pelota_futsal.json')
+LADO = 576                        # recortes de entrenamiento = recortes del analizador
+ES_PELOTA = re.compile(r'ball|pelota|bal[oó]n|bola', re.I)
+NEGATIVOS = 0.35                  # recortes sin pelota por cada imagen (para que aprenda qué NO es)
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+# ── 1. los datos ────────────────────────────────────────────────────────────
+def abrir(fuentes, tmp):
+    """Cada fuente (zip o carpeta) → lista de (carpeta_imagenes, coco_json)."""
+    out = []
+    for i, f in enumerate(fuentes):
+        if f.lower().endswith('.zip'):
+            dst = os.path.join(tmp, f'fuente{i}')
+            with zipfile.ZipFile(f) as z:
+                z.extractall(dst)
+            f = dst
+        for js in glob.glob(os.path.join(f, '**', '*.json'), recursive=True):
+            try:
+                with open(js, encoding='utf-8') as fh:
+                    d = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if isinstance(d, dict) and 'images' in d and 'annotations' in d and 'categories' in d:
+                out.append((os.path.dirname(js), d, js))
+    return out
+
+
+def separar(coco_list, semilla=0):
+    """Imágenes con sus pelotas: {'train': [...], 'valid': [...], 'test': [...]}.
+    Cada una: (ruta, ancho, alto, [cajas xywh]). Si el dataset no trae valid/test, se separa."""
+    rng = random.Random(semilla)
+    partes = {'train': [], 'valid': [], 'test': []}
+    sin_parte = []
+    clases_vistas = set()
+    for carpeta, d, ruta_js in coco_list:
+        cats = {c['id']: c['name'] for c in d['categories']}
+        clases_vistas.update(cats.values())
+        pelotas = {k for k, n in cats.items() if ES_PELOTA.search(n or '')}
+        por_img = {}
+        for a in d['annotations']:
+            if a.get('category_id') in pelotas and a.get('bbox'):
+                por_img.setdefault(a['image_id'], []).append([float(v) for v in a['bbox']])
+        nombre = os.path.basename(carpeta).lower()
+        parte = 'train' if 'train' in nombre else 'valid' if 'valid' in nombre or 'val' == nombre else \
+                'test' if 'test' in nombre else None
+        for im in d['images']:
+            ruta = os.path.join(carpeta, im['file_name'])
+            if not os.path.exists(ruta):
+                continue
+            item = (ruta, im.get('width'), im.get('height'), por_img.get(im['id'], []))
+            (partes[parte] if parte else sin_parte).append(item)
+    if not any(i[3] for p in partes.values() for i in p) and not any(i[3] for i in sin_parte):
+        raise SystemExit('No encontré ninguna pelota etiquetada. Clases del dataset: '
+                         + ', '.join(sorted(clases_vistas)) + '. La clase tiene que llamarse "ball", "pelota" o parecido.')
+    rng.shuffle(sin_parte)
+    for item in sin_parte:
+        r = rng.random()
+        partes['valid' if r < 0.12 else 'test' if r < 0.2 else 'train'].append(item)
+    # sin valid o test: se sacan del train
+    for falta, frac in (('valid', 0.12), ('test', 0.08)):
+        if not partes[falta] and partes['train']:
+            rng.shuffle(partes['train'])
+            n = max(1, int(len(partes['train']) * frac))
+            partes[falta], partes['train'] = partes['train'][:n], partes['train'][n:]
+    return partes
+
+
+def _ventana(ancho, alto, cx, cy, rng):
+    """Un recorte LADO×LADO que contiene (cx, cy), en un lugar al azar."""
+    def eje(c, total):
+        if total <= LADO:
+            return 0
+        lo, hi = max(0, int(c) - LADO + 24), min(total - LADO, int(c) - 24)
+        return rng.randint(lo, max(lo, hi))
+    return eje(cx, ancho), eje(cy, alto)
+
+
+def armar_recortes(partes, salida, semilla=0):
+    """Escribe el dataset de recortes (formato COCO de Roboflow, que entiende RF-DETR).
+    Devuelve {parte: (imagenes, pelotas)}."""
+    import cv2
+    rng = random.Random(semilla)
+    resumen = {}
+    for parte, items in partes.items():
+        dst = os.path.join(salida, parte)
+        os.makedirs(dst, exist_ok=True)
+        imgs, anns = [], []
+        for ruta, _, _, cajas in items:
+            img = cv2.imread(ruta)
+            if img is None:
+                continue
+            alto, ancho = img.shape[:2]
+            ventanas = [_ventana(ancho, alto, x + w / 2, y + h / 2, rng) for x, y, w, h in cajas]
+            if rng.random() < NEGATIVOS or not cajas:
+                ventanas.append((rng.randint(0, max(0, ancho - LADO)), rng.randint(0, max(0, alto - LADO))))
+            for x0, y0 in ventanas:
+                rec = np.zeros((LADO, LADO, 3), np.uint8)
+                trozo = img[y0:y0 + LADO, x0:x0 + LADO]
+                rec[:trozo.shape[0], :trozo.shape[1]] = trozo
+                nombre = f'{len(imgs):06d}.jpg'
+                cv2.imwrite(os.path.join(dst, nombre), rec, [cv2.IMWRITE_JPEG_QUALITY, 92])
+                id_img = len(imgs)
+                imgs.append({'id': id_img, 'file_name': nombre, 'width': LADO, 'height': LADO})
+                for x, y, w, h in cajas:
+                    # la parte de la pelota que cae en el recorte (si queda casi entera)
+                    a0, b0 = max(x, x0), max(y, y0)
+                    a1, b1 = min(x + w, x0 + trozo.shape[1]), min(y + h, y0 + trozo.shape[0])
+                    if a1 - a0 < 0.6 * w or b1 - b0 < 0.6 * h:
+                        continue
+                    anns.append({'id': len(anns), 'image_id': id_img, 'category_id': 1,
+                                 'bbox': [a0 - x0, b0 - y0, a1 - a0, b1 - b0], 'area': (a1 - a0) * (b1 - b0), 'iscrowd': 0})
+        coco = {'images': imgs, 'annotations': anns,
+                'categories': [{'id': 0, 'name': 'pelotas', 'supercategory': 'none'},
+                               {'id': 1, 'name': 'pelota', 'supercategory': 'pelotas'}]}
+        with open(os.path.join(dst, '_annotations.coco.json'), 'w', encoding='utf-8') as fh:
+            json.dump(coco, fh)
+        resumen[parte] = (len(imgs), len(anns))
+    return resumen
+
+
+# ── 2. entrenar ─────────────────────────────────────────────────────────────
+def _seguir_avance(carpeta, epocas, parar):
+    """Lee metrics.csv mientras entrena y avisa cada época terminada."""
+    vista = -1
+    t0 = time.time()
+    while not parar.is_set():
+        for ruta in glob.glob(os.path.join(carpeta, '**', 'metrics.csv'), recursive=True):
+            try:
+                with open(ruta, encoding='utf-8') as fh:
+                    filas = list(csv.DictReader(fh))
+            except OSError:
+                continue
+            ep = [int(float(f['epoch'])) for f in filas if f.get('epoch') not in (None, '')]
+            if ep and max(ep) > vista:
+                vista = max(ep)
+                mapa = [f for f in filas if any(k.startswith('val/') and 'map' in k.lower() and f.get(k) for k in f)]
+                txt = ''
+                if mapa:
+                    k = next(k for k in mapa[-1] if k.startswith('val/') and 'map' in k.lower() and mapa[-1].get(k))
+                    txt = f' · precisión en validación {float(mapa[-1][k]):.2f}'
+                hechas = vista + 1
+                resta = (time.time() - t0) / hechas * (epocas - hechas)
+                log(f'Época {hechas}/{epocas} lista{txt} · faltan ~{resta / 60:.0f} min')
+        parar.wait(10)
+
+
+def entrenar(carpeta_datos, epocas, lote, salida):
+    try:
+        import torch
+        from rfdetr import RFDETRNano
+    except ImportError:
+        raise SystemExit('Falta rfdetr o torch. En el Analizador: «Instalar lo que falta».')
+    gpu = torch.cuda.is_available()
+    log('GPU:', torch.cuda.get_device_name(0) if gpu else 'no (en el procesador tarda muchísimo: conviene una placa NVIDIA)')
+    modelo = RFDETRNano()
+    parar = threading.Event()
+    hilo = threading.Thread(target=_seguir_avance, args=(salida, epocas, parar), daemon=True)
+    hilo.start()
+    try:
+        modelo.train(dataset_dir=carpeta_datos, epochs=epocas, batch_size=lote, grad_accum_steps=max(1, 16 // lote),
+                     lr=1e-4, output_dir=salida, resolution=LADO, early_stopping=True, early_stopping_patience=8,
+                     num_workers=0 if os.name == 'nt' else 2, tensorboard=False, progress_bar=None)
+    finally:
+        parar.set()
+    mejor = os.path.join(salida, 'checkpoint_best_total.pth')
+    if not os.path.exists(mejor):
+        cands = sorted(glob.glob(os.path.join(salida, '**', '*.pth'), recursive=True), key=os.path.getmtime)
+        if not cands:
+            raise SystemExit('El entrenamiento no dejó ningún modelo.')
+        mejor = cands[-1]
+    return mejor
+
+
+# ── 3. medir ────────────────────────────────────────────────────────────────
+def medir(ruta_modelo, carpeta_test, umbral=0.3):
+    """Qué parte de las pelotas de prueba encuentra (centro a menos de 1,5 veces su tamaño) y
+    cuántas pelotas falsas marca por recorte."""
+    import cv2
+    from rfdetr import RFDETR
+    modelo = RFDETR.from_checkpoint(ruta_modelo, trust_checkpoint=True)
+    with open(os.path.join(carpeta_test, '_annotations.coco.json'), encoding='utf-8') as fh:
+        d = json.load(fh)
+    reales = {}
+    for a in d['annotations']:
+        reales.setdefault(a['image_id'], []).append(a['bbox'])
+    encontradas = total = falsas = 0
+    for im in d['images']:
+        img = cv2.imread(os.path.join(carpeta_test, im['file_name']))
+        if img is None:
+            continue
+        det = modelo.predict(img[:, :, ::-1].copy(), threshold=umbral)
+        centros = [((x1 + x2) / 2, (y1 + y2) / 2) for x1, y1, x2, y2 in det.xyxy]
+        usadas = set()
+        for x, y, w, h in reales.get(im['id'], []):
+            total += 1
+            cx, cy = x + w / 2, y + h / 2
+            cerca = [i for i, (a, b) in enumerate(centros) if i not in usadas and np.hypot(a - cx, b - cy) <= 1.5 * max(w, h, 6)]
+            if cerca:
+                usadas.add(cerca[0])
+                encontradas += 1
+        falsas += len(centros) - len(usadas)
+    return {'pelotas_prueba': total, 'encontradas_pct': round(100 * encontradas / max(total, 1), 1),
+            'falsas_por_recorte': round(falsas / max(len(d['images']), 1), 2), 'umbral': umbral}
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Entrena el detector de pelota de futsal')
+    ap.add_argument('fuentes', nargs='+', help='Uno o más datasets en formato COCO (zip o carpeta)')
+    ap.add_argument('--epocas', type=int, default=40)
+    ap.add_argument('--lote', type=int, default=4, help='Imágenes por paso (4 entra en 6 GB de placa)')
+    ap.add_argument('--sin-entrenar', action='store_true', help='Sólo armar los recortes (para revisar)')
+    args = ap.parse_args()
+    base = os.path.join(AQUI, 'entrenamiento')
+    datos = os.path.join(base, 'recortes')
+    salida = os.path.join(base, 'corrida')
+    for c in (datos, salida):
+        shutil.rmtree(c, ignore_errors=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        log('Preparando las imágenes …')
+        cocos = abrir(args.fuentes, tmp)
+        if not cocos:
+            raise SystemExit('No encontré archivos COCO (_annotations.coco.json) en lo que me pasaste.')
+        partes = separar(cocos)
+        n = {p: (len(v), sum(len(i[3]) for i in v)) for p, v in partes.items()}
+        log('Imágenes: ' + ' · '.join(f'{p} {a} ({b} pelotas)' for p, (a, b) in n.items()))
+        res = armar_recortes(partes, datos)
+    log('Recortes: ' + ' · '.join(f'{p} {a} ({b} pelotas)' for p, (a, b) in res.items()))
+    if args.sin_entrenar:
+        log(f'Listo: recortes en {datos}')
+        return
+    t0 = time.time()
+    log(f'Entrenando {args.epocas} épocas (se corta antes si deja de mejorar) …')
+    mejor = entrenar(datos, args.epocas, args.lote, salida)
+    log('Midiendo con las imágenes de prueba …')
+    m = medir(mejor, os.path.join(datos, 'test'))
+    os.makedirs(MODELOS, exist_ok=True)
+    shutil.copy(mejor, MODELO)
+    info = {'entrenado': time.strftime('%Y-%m-%d %H:%M'), 'minutos': round((time.time() - t0) / 60),
+            'resolucion': LADO, 'base': 'rf-detr-nano', 'fuentes': [os.path.basename(f) for f in args.fuentes],
+            'imagenes': n, 'recortes': res, 'prueba': m}
+    with open(INFO, 'w', encoding='utf-8') as fh:
+        json.dump(info, fh, ensure_ascii=False, indent=1)
+    log(f"En la prueba encontró el {m['encontradas_pct']}% de {m['pelotas_prueba']} pelotas, "
+        f"con {m['falsas_por_recorte']} falsas por recorte.")
+    log(f'Listo: modelo guardado en {MODELO}')
+
+
+if __name__ == '__main__':
+    sys.exit(main())
