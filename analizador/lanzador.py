@@ -125,6 +125,7 @@ def _resumen_partido(pj):
             cs = d.get('cuadros') or []
             r['duracion_s'] = round(cs[-1][0] - cs[0][0]) if len(cs) > 1 else None
             r['fotos'] = any(m.get('foto') for lista in (d.get('muestras') or {}).values() for m in lista)
+            r['actual'] = r['fotos'] and bool(d.get('meta', {}).get('firma_seguimientos'))
         except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             pass
         _resumenes[clave] = r

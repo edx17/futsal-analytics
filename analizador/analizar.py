@@ -66,6 +66,17 @@ PERSONA, PELOTA = 1, 37            # clases COCO del modelo preentrenado
 UMBRAL_PERSONA, UMBRAL_PELOTA = 0.35, 0.20
 MARGEN_CANCHA = 1.0                # metros fuera de las líneas que todavía cuentan como "en cancha"
 TRACK_MIN_S = 3.0                  # seguimientos más cortos no van a la tabla por jugador
+# seguimiento: cortar cuando pasa a ser otra persona y unir sólo cuando no hay dudas
+ESCALA_COLOR = np.array([0.5, 1, 1], np.float32)  # la luz cambia el brillo más que el tono
+COLOR_LEJOS = 22.0        # una detección más lejos que esto de todos los colores es dudosa
+COLOR_AMBIGUO = 5.0       # o si está casi igual de cerca de dos
+CAMBIO_COLOR = 20.0       # la camiseta del seguimiento cambió (en la misma escala)
+CAMBIO_COLOR_S = 0.4      # ... y se mantiene distinta al menos este tiempo
+SALTO_MAX_MS = 10.0       # nadie corre más rápido: si la caja "salta" más, es otra persona
+UNIR_HUECO_S = 2.5        # hueco máximo entre dos tramos para unirlos solos
+UNIR_VEL_MS = 4.5         # radio de búsqueda: lo que se corre en promedio en ese hueco
+UNIR_COLOR = 18.0         # camiseta distinta al final de uno y al principio del otro: no se unen
+UNIR_MARGEN = 1.5         # si el segundo candidato está así de cerca del primero, no se une
 PERDIDO_S = 3.0                    # cuánto se espera a un jugador tapado antes de darlo por perdido
 # BGR. Los mismos del Visor: azul #338ced y naranja #e76624 (se distinguen también con daltonismo)
 COLORES_EQUIPO = {'A': (237, 140, 51), 'B': (36, 102, 231), 'otros': (200, 200, 200)}
@@ -313,13 +324,22 @@ def asignar_equipos(cuadros, grupos=5, misma_camiseta=12.0):
             nombre[g] = eq
         else:
             nombre[g] = 'otros'
+    nombres = sorted(set(nombre.values()))
     for c in cuadros:
         cols = [p for p in c['personas'] if p['color'] is not None]
-        etiquetas = km.predict(np.array([p['color'] for p in cols], np.float32) * escala) if cols else []
-        for p, g in zip(cols, etiquetas):
-            p['equipo'] = nombre[int(g)]
+        if cols:
+            dist = km.transform(np.array([p['color'] for p in cols], np.float32) * escala)
+            for p, fila in zip(cols, dist):
+                # la distancia a cada "nombre" (A, B, otros): la del grupo más cercano con ese nombre
+                por_nombre = sorted((min(fila[g] for g in nombre if nombre[g] == n), n) for n in nombres)
+                p['equipo'] = por_nombre[0][1]
+                # dudosa: lejos de todos los colores (dos personas superpuestas, sombra, reflejo) o a
+                # mitad de camino entre dos. Se decide después por con quién viene en el cuadro anterior.
+                p['dudoso'] = bool(por_nombre[0][0] > COLOR_LEJOS or
+                                   (len(por_nombre) > 1 and por_nombre[1][0] - por_nombre[0][0] < COLOR_AMBIGUO))
         for p in c['personas']:
             p.setdefault('equipo', 'otros')
+            p.setdefault('dudoso', True)
 
 
 # ── 4. SEGUIMIENTO ──────────────────────────────────────────────────────────
@@ -333,7 +353,13 @@ def seguir(cuadros, fps_real):
                                      track_activation_threshold=0.45, high_conf_det_threshold=0.5)
                 for eq in ('A', 'B', 'otros')}
     base = {'A': 1000, 'B': 2000, 'otros': 3000}
+    previos = []
     for c in cuadros:
+        for p in c['personas']:
+            if p.get('dudoso') and previos:
+                iou, eq = max((_iou(p['caja'], j['caja']), j['equipo']) for j in previos)
+                if iou >= 0.3:
+                    p['equipo'] = eq
         jugadores = []
         for eq, trk in trackers.items():
             ps = [p for p in c['personas'] if p.get('equipo') == eq]
@@ -351,19 +377,89 @@ def seguir(cuadros, fps_real):
                     continue
                 # la posición en metros de la detección original más parecida a la caja seguida
                 d = min(ps, key=lambda p: sum(abs(a - b) for a, b in zip(p['caja'], caja)))
-                jugadores.append({'id': base[eq] + int(tid), 'equipo': eq, 'x': round(d['x'], 2), 'y': round(d['y'], 2),
-                                  'caja': [int(v) for v in caja]})
+                j = {'id': base[eq] + int(tid), 'equipo': eq, 'x': round(d['x'], 2), 'y': round(d['y'], 2),
+                     'caja': [int(v) for v in caja], 'color': d.get('color')}
+                if '_verdad' in d:  # sólo en el partido simulado: quién es de verdad, para medir errores
+                    j['_verdad'] = d['_verdad']
+                jugadores.append(j)
         c['jugadores'] = jugadores
+        previos = jugadores
 
 
-def unir_seguimientos(cuadros, vel_max=7.0, hueco_max=4.0):
+def _iou(a, b):
+    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, x2 - x1) * max(0, y2 - y1)
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def _dist_color(a, b):
+    return float(np.linalg.norm((np.asarray(a, np.float32) - np.asarray(b, np.float32)) * ESCALA_COLOR))
+
+
+def cortar_tramos(cuadros, fps_real):
+    """Corta un seguimiento donde claramente pasa a ser otra persona: el seguidor sólo mira cajas,
+    y cuando dos jugadores se cruzan o uno queda tapado puede seguir con el que no era.
+    Se corta si la caja salta más de lo que alguien puede correr, o si la camiseta cambia de color
+    y se mantiene distinta (no un cuadro suelto con sombra)."""
+    obs = {}
+    for i, c in enumerate(cuadros):
+        for j in c['jugadores']:
+            obs.setdefault(j['id'], []).append((i, j))
+    nuevo_id = max([0] + list(obs)) + 1
+    cortes = 0
+    seguidos = max(3, int(round(fps_real * CAMBIO_COLOR_S)))
+    for k, lista in obs.items():
+        segmento, ref = [], []
+        for n, (i, j) in enumerate(lista):
+            corta = False
+            if segmento:
+                i0, j0 = segmento[-1]
+                dt = (cuadros[i]['t'] - cuadros[i0]['t']) or 1e-3
+                d = float(np.hypot(j['x'] - j0['x'], j['y'] - j0['y']))
+                if d > 1.5 and d / dt > SALTO_MAX_MS:
+                    corta = True
+                elif j.get('color') is not None and len(ref) >= seguidos:
+                    centro = np.median(np.array(ref[-30:]), axis=0)
+                    sig = [x.get('color') for _, x in lista[n:n + seguidos]]
+                    if len(sig) == seguidos and all(x is not None for x in sig):
+                        lejos = all(_dist_color(x, centro) > CAMBIO_COLOR for x in sig)
+                        juntos = all(_dist_color(x, np.median(np.array(sig), axis=0)) < CAMBIO_COLOR * 0.7 for x in sig)
+                        corta = lejos and juntos
+            if corta:
+                cortes += 1
+                for _, x in lista[n:]:
+                    x['id'] = nuevo_id
+                nuevo_id += 1
+                segmento, ref = [], []
+            segmento.append((i, j))
+            if j.get('color') is not None:
+                ref.append(j['color'])
+    return cortes
+
+
+def unir_seguimientos(cuadros, vel_media=UNIR_VEL_MS, hueco_max=UNIR_HUECO_S):
     """Une los pedazos: si un seguimiento termina y otro del MISMO equipo empieza poco después,
-    cerca y a una distancia que se puede correr en ese tiempo, son el mismo jugador."""
+    cerca de donde se lo esperaba (siguiendo su carrera) y con la misma camiseta, son el mismo
+    jugador. Si hay dos candidatos parecidos no se une: un tramo cortado se une en la revisión
+    con un toque; uno mal unido mezcla a dos jugadores y no se ve."""
     tramos = {}
     for c in cuadros:
         for j in c['jugadores']:
-            tr = tramos.setdefault(j['id'], {'eq': j['equipo'], 'ini': c['t'], 'fin': c['t'], 'p_ini': (j['x'], j['y'])})
+            tr = tramos.setdefault(j['id'], {'eq': j['equipo'], 'ini': c['t'], 'fin': c['t'], 'p_ini': (j['x'], j['y']),
+                                             'pos': [], 'col': []})
             tr['fin'], tr['p_fin'] = c['t'], (j['x'], j['y'])
+            tr['pos'].append((c['t'], j['x'], j['y']))
+            if j.get('color') is not None:
+                tr['col'].append(j['color'])
+    for tr in tramos.values():
+        # velocidad al final (último medio segundo) para estimar dónde reaparece
+        ult = [p for p in tr['pos'] if p[0] >= tr['fin'] - 0.5]
+        dt = ult[-1][0] - ult[0][0] if len(ult) > 1 else 0
+        tr['v_fin'] = ((ult[-1][1] - ult[0][1]) / dt, (ult[-1][2] - ult[0][2]) / dt) if dt > 0.2 else (0.0, 0.0)
+        tr['col_ini'] = np.median(np.array(tr['col'][:10]), axis=0) if tr['col'] else None
+        tr['col_fin'] = np.median(np.array(tr['col'][-10:]), axis=0) if tr['col'] else None
+        del tr['pos'], tr['col']
     antes = len(tramos)
     padre = {k: k for k in tramos}
 
@@ -374,7 +470,7 @@ def unir_seguimientos(cuadros, vel_max=7.0, hueco_max=4.0):
         return k
 
     intervalos = {k: [(tramos[k]['ini'], tramos[k]['fin'])] for k in tramos}  # por raíz
-    pares = []
+    candidatos = {}
     ids = sorted(tramos, key=lambda k: tramos[k]['ini'])
     for b in ids:
         tb = tramos[b]
@@ -383,14 +479,31 @@ def unir_seguimientos(cuadros, vel_max=7.0, hueco_max=4.0):
             if a == b or ta['eq'] != tb['eq']:
                 continue
             hueco = tb['ini'] - ta['fin']
-            if 0 < hueco <= hueco_max:
-                d = float(np.hypot(tb['p_ini'][0] - ta['p_fin'][0], tb['p_ini'][1] - ta['p_fin'][1]))
-                if d <= vel_max * hueco + 1.5:
-                    pares.append((d + 2 * hueco, a, b))
+            if not 0 < hueco <= hueco_max:
+                continue
+            h = min(hueco, 1.0)  # la carrera se proyecta como mucho un segundo
+            esperado = (ta['p_fin'][0] + ta['v_fin'][0] * h, ta['p_fin'][1] + ta['v_fin'][1] * h)
+            d = float(np.hypot(tb['p_ini'][0] - esperado[0], tb['p_ini'][1] - esperado[1]))
+            if d > 1.0 + vel_media * hueco:
+                continue
+            if ta['col_fin'] is not None and tb['col_ini'] is not None and _dist_color(ta['col_fin'], tb['col_ini']) > UNIR_COLOR:
+                continue
+            candidatos.setdefault(b, []).append((d + 2 * hueco, a))
+    # para cada tramo que empieza, el mejor que terminó; si hay dos casi iguales, no se arriesga
+    pares, por_a = [], {}
+    for b, lista in candidatos.items():
+        lista.sort()
+        if len(lista) > 1 and lista[1][0] - lista[0][0] < UNIR_MARGEN:
+            continue
+        pares.append((lista[0][0], lista[0][1], b))
+        por_a.setdefault(lista[0][1], []).append(lista[0][0])
     usados_a, usados_b = set(), set()
-    for _, a, b in sorted(pares):
+    for puntaje, a, b in sorted(pares):
         if a in usados_a or b in usados_b:
             continue
+        otros = sorted(por_a[a])
+        if len(otros) > 1 and otros[1] - otros[0] < UNIR_MARGEN:
+            continue  # dos tramos nuevos que podrían ser la continuación de este
         ra, rb = raiz(a), raiz(b)
         if ra == rb:
             continue
@@ -661,6 +774,7 @@ def procesar(cuadros, fps_real):
     log('Separando equipos, siguiendo jugadores y uniendo tramos …')
     asignar_equipos(cuadros)
     seguir(cuadros, fps_real)
+    cortar_tramos(cuadros, fps_real)
     sacados = sacar_quietos_afuera(cuadros, fps_real)
     antes, _ = unir_seguimientos(cuadros)
     # el equipo de cada seguimiento final: el que más veces tuvo
@@ -669,11 +783,18 @@ def procesar(cuadros, fps_real):
         for j in c['jugadores']:
             votos.setdefault(j['id'], []).append(j['equipo'])
     equipos = {k: max(set(v), key=v.count) for k, v in votos.items()}
+    # el equipo que más se le vio, sin contar "otros": sirve si al final no es arquero ni árbitro
+    de_equipo = {}
+    for k, v in votos.items():
+        n = {e: v.count(e) for e in ('A', 'B')}
+        e = max(n, key=n.get)
+        if n[e] >= 0.25 * len(v):
+            de_equipo[k] = e
     for c in cuadros:
         for j in c['jugadores']:
             j['equipo'] = equipos[j['id']]
     log('Arqueros, árbitros y pelota …')
-    roles = RO.asignar_roles(cuadros, equipos, C.LARGO, C.ANCHO)
+    roles = RO.asignar_roles(cuadros, equipos, C.LARGO, C.ANCHO, de_equipo)
     info_pelota = PE.recorrido(cuadros, C.LARGO, C.ANCHO)
     eventos, res_ev = EV.analizar(cuadros, C.LARGO, C.ANCHO)
     filas = M.metricas(cuadros, roles, fps_real)

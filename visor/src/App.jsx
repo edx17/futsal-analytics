@@ -47,11 +47,16 @@ export default function App({ ejemplo = './ejemplo/partido.json' }) {
     const ok = validar(d)
     setDatos(ok)
     const previa = R.cargar(ok.meta)
-    const heredada = JSON.stringify(previa) === JSON.stringify(revisionVacia()) ? R.anterior(ok.meta) : null
-    setRev(heredada || previa)
+    const vacia = JSON.stringify(previa) === JSON.stringify(revisionVacia())
+    const heredada = vacia ? R.anterior(ok.meta) : null
+    const plantel = vacia && !heredada ? R.plantelAnterior(ok.meta) : null
+    setRev(heredada || plantel || previa)
     if (heredada) {
       R.guardar(ok.meta, heredada)
       mostrar('Traje la revisión que ya tenías de este partido.')
+    } else if (plantel) {
+      R.guardar(ok.meta, plantel)
+      mostrar('Este análisis tiene otros seguimientos: traje el plantel y los equipos, los nombres hay que ponerlos de nuevo.')
     }
     setFuente(null)
     // si el análisis se hizo desde un link de YouTube, se ofrece directo

@@ -176,7 +176,8 @@ def simular(segundos=300, semilla=7):
                 continue
             x, y = j.p + rng.normal(0, 0.06, 2)
             personas.append({'caja': [float(v) for v in caja(x, y)], 'conf': 0.8, 'x': float(x), 'y': float(y),
-                             'color': [float(v) for v in np.array(LAB[j.cam]) + rng.normal(0, 5, 3)]})
+                             'color': [float(v) for v in np.array(LAB[j.cam]) + rng.normal(0, 5, 3)],
+                             '_verdad': f'{j.cam}-{j.dorsal}-{id(j) % 1000}'})
         pelotas = []
         alto_vuelo = vuelo is not None and vuelo[5] == 'pase' and np.linalg.norm(vuelo[1] - vuelo[0]) > 12
         if rng.random() < (0.55 if alto_vuelo else 0.78):

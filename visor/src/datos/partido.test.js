@@ -114,3 +114,39 @@ describe('validar', () => {
     expect(posesion([], 0, 100).A_pct).toBe(null)
   })
 })
+
+describe('mismo nombre, mismo jugador', () => {
+  const base = crearModelo(datos)
+  const [a, b] = base.personas
+    .filter((p) => p.rol === 'jugador' && p.equipo === 'A')
+    .flatMap((p, i, l) => l.slice(i + 1).map((q) => [p, q]))
+    .find(([p, q]) => !p.intervalos.some(([i1, f1]) => q.intervalos.some(([i2, f2]) => i1 < f2 && i2 < f1)))
+
+  it('dos tramos con el mismo nombre se cuentan como uno', () => {
+    let rev = ponerNombre(revisionVacia(), a.raiz, 'Matoff')
+    rev = ponerNombre(rev, b.raiz, ' matoff ')
+    const m = crearModelo(datos, rev)
+    const juntos = m.personas.filter((p) => p.nombre.trim().toLowerCase() === 'matoff')
+    expect(juntos).toHaveLength(1)
+    expect(juntos[0].segundos).toBeCloseTo(a.segundos + b.segundos, 3)
+    expect(juntos[0].raices.sort()).toEqual([a.raiz, b.raiz].sort())
+    expect(juntos[0].conflicto).toBe(false)
+    expect(m.persona(Number(b.ids[0])).raiz).toBe(juntos[0].raiz)
+  })
+
+  it('el rol es el de la mayor parte del tiempo', () => {
+    const arq = base.personas.find((p) => p.rol === 'arquero' && p.equipo === 'A')
+    let rev = ponerNombre(revisionVacia(), a.raiz, 'Perviu')
+    rev = ponerNombre(rev, arq.raiz, 'Perviu')
+    const p = crearModelo(datos, rev).personas.find((x) => x.nombre === 'Perviu')
+    expect(p.rol).toBe(arq.segundos > a.segundos ? 'arquero' : 'jugador')
+  })
+
+  it('mismo nombre en dos tramos a la vez: se avisa', () => {
+    const otro = base.personas.find((p) => p.raiz !== a.raiz && p.equipo === 'A' && p.rol === 'jugador' &&
+      p.intervalos.some(([i1, f1]) => a.intervalos.some(([i2, f2]) => i1 < f2 - 1 && i2 < f1 - 1)))
+    let rev = ponerNombre(revisionVacia(), a.raiz, 'Mack')
+    rev = ponerNombre(rev, otro.raiz, 'Mack')
+    expect(crearModelo(datos, rev).personas.find((x) => x.nombre === 'Mack').conflicto).toBe(true)
+  })
+})

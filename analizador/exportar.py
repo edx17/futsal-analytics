@@ -15,6 +15,7 @@ Uso suelto, para convertir resultados de una corrida anterior:
   python exportar.py resultados/25demayo
 """
 import datetime
+import hashlib
 import json
 import os
 import sys
@@ -63,10 +64,18 @@ def partido(meta, cuadros, roles, filas, eventos, resumen, controles, tam_video=
         p = c.get('pelota')
         pel = None if not p else [round(p['x'], 2), round(p['y'], 2), 1 if p.get('interpolada') else 0]
         comp.append([round(c['t'], 2), js, pel])
+    # firma de los seguimientos: si se vuelve a exportar con los mismos (por ejemplo para sumar
+    # fotos), el Visor reconoce la revisión ya hecha; si cambiaron, empieza una nueva
+    tramos = {}
+    for t, js, _ in comp:
+        for id_, _, _ in js:
+            tramos.setdefault(id_, [t, t])[1] = t
+    firma = hashlib.sha1(json.dumps(sorted(tramos.items())).encode()).hexdigest()[:12]
     return {
         'formato': FORMATO, 'version': VERSION,
         'meta': {
             'generado': datetime.datetime.now().isoformat(timespec='seconds'),
+            'firma_seguimientos': firma,
             'equipos': {e: {'nombre': f'Equipo {e}', 'color': COLORES[e]} for e in ('A', 'B')},
             'tam_video': list(tam_video) if tam_video else None,
             **meta,
