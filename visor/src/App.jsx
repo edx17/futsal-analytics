@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { crearModelo, pendientes, validar } from './datos/partido.js'
+import { crearModelo, pendientes, revisionVacia, validar } from './datos/partido.js'
 import * as R from './datos/revision.js'
 import { idYoutube } from './componentes/Video.jsx'
 import { ir, leerRuta } from './navegacion.js'
@@ -46,13 +46,19 @@ export default function App({ ejemplo = './ejemplo/partido.json' }) {
   const abrir = useCallback((d) => {
     const ok = validar(d)
     setDatos(ok)
-    setRev(R.cargar(ok.meta))
+    const previa = R.cargar(ok.meta)
+    const heredada = JSON.stringify(previa) === JSON.stringify(revisionVacia()) ? R.anterior(ok.meta) : null
+    setRev(heredada || previa)
+    if (heredada) {
+      R.guardar(ok.meta, heredada)
+      mostrar('Traje la revisión que ya tenías de este partido.')
+    }
     setFuente(null)
     // si el análisis se hizo desde un link de YouTube, se ofrece directo
     const yt = idYoutube(ok.meta?.video_fuente)
     if (yt) setFuente({ tipo: 'youtube', ytId: yt, inicio: ok.meta.desde || 0, nombre: 'YouTube' })
     if (!window.location.hash || window.location.hash === '#/' || window.location.hash === '#') ir('panel')
-  }, [])
+  }, [mostrar])
 
   const cambiarRev = useCallback(
     (f) => {

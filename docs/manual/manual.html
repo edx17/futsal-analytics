@@ -160,7 +160,7 @@
   <b class="t">Lo que hay que saber por ser todo local</b>
   <ul>
     <li>La revisión vive en <b>ese navegador, en esa compu</b>. Si borrás los datos de navegación, se pierde. Al terminar de revisar un partido: menú ⋮ → <b>Descargar la revisión</b>, y guardala junto al partido.json.</li>
-    <li>Para ver un partido en otra compu (o en el celular) tenés que llevar el <code>partido.json</code> (y la revisión, si la querés). Las caras de los jugadores en la Revisión sólo aparecen con el <b>archivo</b> de video, no con YouTube.</li>
+    <li>Para ver un partido en otra compu (o en el celular) tenés que llevar el <code>partido.json</code> (y la revisión, si la querés). Las fotos de los jugadores y los clips de las jugadas viajan adentro del <code>partido.json</code>: se ven igual con YouTube.</li>
     <li>El análisis usa la potencia de tu compu: con placa de video NVIDIA tarda mucho menos.</li>
   </ul>
 </div>
@@ -351,7 +351,7 @@ pip install -r requirements.txt</pre>
     <tr><td>jugadores.csv, eventos.csv</td><td>Las mismas tablas para abrir en Excel.</td></tr>
     <tr><td>calor_A.png, calor_B.png, calor_pelota.png</td><td>Mapas de calor en imagen.</td></tr>
     <tr><td>datos.json</td><td>Las posiciones crudas. Si tenés uno de una corrida vieja, sin partido.json, lo generás con <code>python exportar.py resultados/25demayo</code>.</td></tr>
-    <tr><td>tramo.mp4</td><td>Sólo si analizaste un link: el pedazo de video que se bajó. Es el que elegís en el Visor para ver las caras.</td></tr>
+    <tr><td>tramo.mp4</td><td>Sólo si analizaste un link: el pedazo de video que se bajó. Podés elegirlo en el Visor en vez del link.</td></tr>
     <tr><td>deteccion/</td><td>El trabajo guardado de a un minuto, para retomar si se corta. Se puede borrar cuando terminó.</td></tr>
   </tbody>
 </table>
@@ -369,7 +369,7 @@ pip install -r requirements.txt</pre>
   <li><b>Arrastrá el partido.json</b> al recuadro (o «Elegir archivo»). Para probar sin un partido propio: <b>«Ver un partido de ejemplo»</b> (es simulado y lo dice arriba).</li>
   <li><b>Elegí el video</b> (botón arriba a la derecha). No es obligatorio, pero con el video al lado se ve enseguida si la IA acertó.
     <ul>
-      <li><b>Archivo de la compu</b>: el mismo que analizaste. Es la mejor opción: además te muestra la cara de cada jugador en la Revisión. <b>Si analizaste desde un link de YouTube</b>, el Analizador bajó el tramo a la carpeta de resultados: elegí <code>tramo.mp4</code>.</li>
+      <li><b>Archivo de la compu</b>: el mismo que analizaste. Anda sin internet y salta más rápido a cada momento. <b>Si analizaste desde un link de YouTube</b>, el Analizador bajó el tramo a la carpeta de resultados: elegí <code>tramo.mp4</code>.</li>
       <li><b>Link de YouTube</b>: si el partido está ahí. Se sincroniza solo con el segundo desde el que analizaste.</li>
     </ul>
   </li>
@@ -444,25 +444,29 @@ pip install -r requirements.txt</pre>
 
 <p>Cada <b>#número</b> es un tramo en que la IA siguió a alguien sin perderlo. Un mismo jugador suele quedar partido en varios tramos. En cada tarjeta:</p>
 <ul>
-  <li><b>Las caras</b>: cuatro recortes del video de distintos momentos (sólo con el archivo de la compu). Tocá uno para ver ese momento.</li>
+  <li><b>Las fotos</b>: cuatro recortes del video, con el jugador marcado: al empezar el tramo, dos del medio y al terminar. Tocá una para ver ese momento. Si en las fotos aparecen dos personas distintas, la IA se confundió a mitad del tramo: ponele el nombre del que más aparece.</li>
   <li><b>¿Quién es?</b>: escribí el nombre y <b>Guardar</b>. Si cargaste el plantel, te lo sugiere.</li>
-  <li><b>¿Es el mismo jugador que…?</b>: hasta 3 sugerencias de tramos que pueden ser la misma persona, ordenadas por lo cerca que termina uno y empieza el otro (por ejemplo, «6,0 s antes, a 5 m»). <b>Ver</b> te lleva al momento del cambio; <b>Unir</b> los junta en un solo jugador y suma sus metros, toques y pases.</li>
+  <li><b>¿Es el mismo jugador que…?</b>: hasta 3 sugerencias de tramos que pueden ser la misma persona, ordenadas por lo cerca que termina uno y empieza el otro (por ejemplo, «6,0 s antes, a 5 m»), cada una con la <b>foto</b> de ese tramo más cercana al cambio: si es la misma persona, se ve a simple vista. <b>Ver</b> te lleva al momento del cambio; <b>Unir</b> los junta en un solo jugador y suma sus metros, toques y pases.</li>
   <li><b>No es un jugador</b>: para un suplente que calentaba, un DT, alguien del público. Deja de contar.</li>
   <li><b>Deshacer uniones</b>: si uniste mal.</li>
 </ul>
 
 <div class="caja">
   <b class="t">Truco para ir rápido</b>
-  Poné nombre primero a los tramos largos (los de arriba). Después, en los cortos, casi siempre la primera sugerencia de «¿Es el mismo…?» es la correcta: mirala con <b>Ver</b> y <b>Unir</b>. Sólo se sugieren tramos del mismo equipo que nunca estuvieron en cancha al mismo tiempo.
+  Poné nombre primero a los tramos largos (los de arriba). Después, en los cortos, casi siempre la primera sugerencia de «¿Es el mismo…?» es la correcta: compará la foto y <b>Unir</b>. Sólo se sugieren tramos del mismo equipo que nunca estuvieron en cancha al mismo tiempo.
 </div>
 
 <h2>Remates</h2>
-<figure><img src="img/08-remates.png"><figcaption>Cada candidato a remate con su dibujo: desde dónde salió y hacia qué arco.</figcaption></figure>
-<p>La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo. Mirá la jugada con <b>▶ Ver la jugada</b> y elegí: <b>Gol</b>, <b>Al arco</b>, <b>Afuera</b> o <b>No fue remate</b>. Los goles que marques aparecen en el marcador.</p>
+<figure><img src="img/08-remates.png"><figcaption>Cada candidato a remate con su clip: el que remata, marcado, y la pelota en amarillo.</figcaption></figure>
+<p>La IA marca un remate cuando la pelota sale rápido hacia el arco rival después de que alguien la tuvo. Cada tarjeta trae un <b>clip</b> de la jugada (ver abajo). Si con eso no alcanza, <b>▶ Ver en el video completo</b>. Elegí: <b>Gol</b>, <b>Al arco</b>, <b>Afuera</b> o <b>No fue remate</b>. Los goles que marques aparecen en el marcador.</p>
 
 <h2>Jugadas dudosas</h2>
 <figure><img src="img/09-dudosas.png"><figcaption>Pases y recuperaciones donde la pelota casi no se vio entre un jugador y otro.</figcaption></figure>
-<p><b>Estuvo bien</b> o <b>No fue así</b>. Las descartadas dejan de contar en todos los números.</p>
+<p>El clip marca a los dos jugadores (<b>da</b> y <b>recibe</b>, o <b>pierde</b> y <b>recupera</b>). <b>Estuvo bien</b> o <b>No fue así</b>. Las descartadas dejan de contar en todos los números.</p>
+<div class="caja">
+  <b class="t">Los clips de las jugadas</b>
+  Unos 7 cuadros alrededor del momento, en cámara lenta y en loop, recortados donde está la jugada. <b>❚❚ Congelar</b> lo deja quieto en el <b>momento clave</b> (marcado en verde); los puntitos de abajo pasan cuadro por cuadro. Los saca el Analizador del video, así que andan también con YouTube y en el celular.
+</div>
 
 <h2>Equipos y plantel</h2>
 <figure><img src="img/10-equipos.png"><figcaption>El equipo A es el color de camiseta que más apareció en el video; mirá la Repetición para saber cuál es cuál.</figcaption></figure>
@@ -563,7 +567,7 @@ pip install -r requirements.txt</pre>
     <tr><td>Distancias raras (muy altas o bajas)</td><td>Revisá la medida de la cancha (paso 2) y la calibración.</td></tr>
     <tr><td>Los equipos están cruzados</td><td>A es el color que más aparece. Poné los nombres al revés en «Equipos y plantel».</td></tr>
     <tr><td>El Visor dice que el archivo no es válido</td><td>Tiene que ser el <code>partido.json</code> (no <code>datos.json</code>). Si sólo tenés datos.json: <code>python exportar.py &lt;carpeta&gt;</code>.</td></tr>
-    <tr><td>No aparecen las caras en la Revisión</td><td>Hace falta el <b>archivo</b> de video (no YouTube), el mismo que se analizó. Si analizaste un link, es <code>tramo.mp4</code> de la carpeta de resultados.</td></tr>
+    <tr><td>No aparecen las fotos ni los clips en la Revisión</td><td>El partido se analizó con una versión anterior. En el Analizador, en «Partidos analizados», tocá <b>Sumar fotos</b> y después «Analizar»: no vuelve a detectar ni a calibrar. Volvé a abrir el nuevo <code>partido.json</code> en el Visor (la revisión que ya hiciste se conserva).</td></tr>
     <tr><td>El video de YouTube no coincide con la cancha 2D</td><td>En «Elegir video», ajustá el segundo de inicio (tiene que ser el mismo <code>--desde</code> del análisis).</td></tr>
     <tr><td>Perdí la revisión</td><td>Si la descargaste: ⋮ → Cargar una revisión. Si no, se borró con los datos del navegador: descargala siempre al terminar.</td></tr>
     <tr><td>/video-analytics me manda al inicio</td><td>Tenés que entrar con el usuario superusuario. Si no anda con ese, los cambios todavía no están publicados (capítulo 3).</td></tr>

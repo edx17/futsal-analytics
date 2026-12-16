@@ -17,8 +17,8 @@ y la revisión se guarda sola en el navegador (y se puede bajar como archivo).
 1. El analizador termina y deja `partido.json` en su carpeta de resultados.
 2. Abrís el Visor y arrastrás ese archivo (o "Elegir archivo").
 3. **Elegir video** (arriba a la derecha): el `.mp4` de la compu o el link de YouTube. No es
-   obligatorio, pero con el video al lado se ve si la IA acertó, y en la Revisión aparecen las
-   caras de cada jugador (sólo con el archivo de la compu).
+   obligatorio, pero con el video al lado se ve si la IA acertó. Las fotos de cada jugador y
+   los clips de las jugadas para revisar vienen dentro de `partido.json`: andan también con YouTube.
 
 ### Las tres pantallas
 
@@ -82,4 +82,11 @@ Lo escribe `analizador/exportar.py` (`formato: "virtualclub-partido"`, `version:
   se guarda por ese id).
 - `controles`: quién tuvo la pelota y cuándo: `[id, equipo, ini, fin, x0, y0, x1, y1]`.
 - `cuadros`: `[t, [[id, x, y], …], [x, y, interpolada] | null]` en metros.
-- `muestras`: para cada seguimiento, hasta 4 momentos con la caja en el video (para las caras).
+- `muestras`: para cada seguimiento, hasta 4 momentos (al empezar, dos del medio, al terminar) con
+  la caja en el video y `foto` (JPEG 96×160 en base64, con el jugador marcado). Sin `foto`
+  (partido.json viejo), el Visor la recorta del archivo de video si se eligió uno.
+- `eventos[].clip` (sólo remates y jugadas de confianza baja): `{t: [...], clave, cuadros: [JPEG 400×225]}`,
+  unos 7 cuadros alrededor del momento con los jugadores de la jugada marcados; `clave` es el
+  índice del cuadro más cercano a `t`. El Visor los pasa en loop o los congela en la clave.
+- Si un mismo partido se vuelve a exportar (cambia `meta.generado`), el Visor trae la revisión
+  guardada más reciente con el mismo `meta.titulo`.

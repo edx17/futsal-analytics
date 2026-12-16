@@ -65,6 +65,7 @@ class Jugador:
         self.p = np.array(base, float) + rng.normal(0, 1, 2)
         self.v = np.zeros(2)
         self.en_cancha = True
+        self.dorsal = None
 
 
 def simular(segundos=300, semilla=7):
@@ -80,6 +81,10 @@ def simular(segundos=300, semilla=7):
     for s in suplentes.values():
         s.en_cancha = False
     arbitros = [Jugador('-', 'arb', (12, -0.7), rng), Jugador('-', 'arb', (28, A + 0.7), rng)]
+    for e, dorsales in (('A', (4, 7, 10, 9)), ('B', (3, 8, 11, 6))):
+        for j, d in zip(equipo[e], dorsales):
+            j.dorsal = d
+        arqueros[e].dorsal, suplentes[e].dorsal = 1, 14 if e == 'A' else 15
 
     todos_campo = lambda e: [j for j in equipo[e] if j.en_cancha]  # noqa: E731
     dueño = equipo['A'][0]
@@ -180,8 +185,50 @@ def simular(segundos=300, semilla=7):
         pelotas.append({'x': C.PENAL, 'y': A / 2, 'conf': 0.85})        # el punto penal
         if rng.random() < 0.12:                                          # cabezas, luces
             pelotas.append({'x': float(rng.uniform(0, L)), 'y': float(rng.uniform(0, A)), 'conf': float(rng.uniform(.2, .5))})
-        cuadros.append({'t': round(t, 2), 'frame': k, 'personas': personas, 'pelotas': pelotas})
+        # lo que hay "de verdad" (sólo para dibujar el video simulado; el análisis no lo usa)
+        real = [(float(j.p[0]), float(j.p[1]), j.cam, j.dorsal) for j in visibles]
+        cuadros.append({'t': round(t, 2), 'frame': k, 'personas': personas, 'pelotas': pelotas,
+                        '_real': real, '_pelota': [float(pelota[0]), float(pelota[1])]})
     return cuadros
+
+
+def color_bgr(cam):
+    import cv2
+    return tuple(int(v) for v in cv2.cvtColor(np.uint8([[LAB[cam]]]), cv2.COLOR_LAB2BGR)[0, 0])  # LAB está en la escala de OpenCV
+
+
+def video_simulado(cuadros, ruta):
+    """Un video de mentira con lo que pasó "de verdad": cancha, jugadores con dorsal y pelota.
+    Sirve para probar las fotos y los clips de la Revisión sin un partido filmado."""
+    import cv2
+    a_px, caja, cancha, img_pts = camara()
+    fondo = np.full((TAM[1], TAM[0], 3), (40, 70, 45), np.uint8)
+    cv2.fillPoly(fondo, [img_pts.astype(np.int32)], (60, 120, 70))
+    cv2.polylines(fondo, [img_pts.astype(np.int32)], True, (235, 235, 235), 3, cv2.LINE_AA)
+    medio = np.array([a_px(L / 2, 0), a_px(L / 2, A)], np.int32)
+    cv2.line(fondo, tuple(medio[0]), tuple(medio[1]), (235, 235, 235), 3, cv2.LINE_AA)
+    colores = {c: color_bgr(c) for c in LAB}
+    vw = cv2.VideoWriter(ruta, cv2.VideoWriter_fourcc(*'mp4v'), FPS, TAM)
+    for c in cuadros:
+        img = fondo.copy()
+        for x, y, cam, dorsal in sorted(c.get('_real', []), key=lambda r: r[1]):
+            x1, y1, x2, y2 = (int(v) for v in caja(x, y))
+            h = y2 - y1
+            col = colores[cam]
+            cv2.rectangle(img, (x1 + h // 10, y1 + int(h * .55)), (x2 - h // 10, y2), (30, 30, 30), -1)    # piernas
+            cv2.rectangle(img, (x1, y1 + int(h * .18)), (x2, y1 + int(h * .58)), col, -1)               # camiseta
+            cv2.circle(img, ((x1 + x2) // 2, y1 + int(h * .1)), max(4, int(h * .1)), (140, 170, 210), -1)  # cabeza
+            if dorsal is not None:
+                txt = str(dorsal)
+                esc = h / 110
+                (tw, th), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, esc, 2)
+                cv2.putText(img, txt, ((x1 + x2 - tw) // 2, y1 + int(h * .38) + th // 2), cv2.FONT_HERSHEY_SIMPLEX,
+                            esc, (255, 255, 255), 2, cv2.LINE_AA)
+        if c.get('_pelota'):
+            u, v = a_px(*c['_pelota'])
+            cv2.circle(img, (int(u), int(v) - 6), 7, (250, 250, 250), -1, cv2.LINE_AA)
+        vw.write(img)
+    vw.release()
 
 
 def main():
@@ -189,6 +236,7 @@ def main():
     ap.add_argument('--segundos', type=int, default=300)
     ap.add_argument('--semilla', type=int, default=7)
     ap.add_argument('--salida', default=os.path.join('..', 'visor', 'public', 'ejemplo', 'partido.json'))
+    ap.add_argument('--video', help='Además, dibujar un video simulado acá y sacar de él las fotos de la Revisión')
     args = ap.parse_args()
     C.configurar(L, A)
     cuadros = simular(args.segundos, args.semilla)
@@ -200,6 +248,11 @@ def main():
     meta = {'titulo': 'Partido de ejemplo (simulado)', 'simulado': True, 'video_fuente': None, 'desde': 0,
             'video_descargado': False, 'fps': FPS, 'largo': L, 'ancho': A, 'calibracion_error_m': cal.error_m}
     datos = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles(cuadros), TAM)
+    if args.video:
+        import fotos as FO
+        video_simulado(cuadros, args.video)
+        n_fotos, n_clips = FO.agregar(datos, args.video, cuadros)
+        print(f'Fotos: {n_fotos} de jugadores, {n_clips} jugadas en clip')
     os.makedirs(os.path.dirname(os.path.abspath(args.salida)), exist_ok=True)
     EX.guardar(args.salida, datos)
     print(f"Listo: {args.salida} · {len(filas)} seguimientos · {len(eventos)} eventos · "

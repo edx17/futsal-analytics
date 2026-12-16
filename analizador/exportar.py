@@ -28,9 +28,10 @@ def _id_evento(e):
     return f"{e['tipo']}-{e['t']:.2f}-{quien}"
 
 
-def muestras_por_id(cuadros, n=4):
-    """Para cada seguimiento, hasta n momentos repartidos en su intervalo, eligiendo
-    dentro de cada parte el cuadro donde la caja es más alta (se lo ve más grande)."""
+def muestras_por_id(cuadros, borde_s=2.0):
+    """Para cada seguimiento, hasta 4 momentos donde se lo ve bien: uno al empezar, dos
+    en el medio y uno al terminar (los de las puntas sirven para compararlo con el tramo
+    que termina o empieza ahí). En cada parte, el cuadro donde la caja es más alta."""
     por_id = {}
     for c in cuadros:
         for j in c.get('jugadores', []):
@@ -38,13 +39,19 @@ def muestras_por_id(cuadros, n=4):
                 por_id.setdefault(j['id'], []).append((c['t'], j['caja']))
     out = {}
     for k, lista in por_id.items():
-        partes = [lista[i * len(lista) // n:(i + 1) * len(lista) // n] for i in range(n)]
+        t_ini, t_fin = lista[0][0], lista[-1][0]
+        inicio = [x for x in lista if x[0] <= t_ini + borde_s]
+        final = [x for x in lista if x[0] >= t_fin - borde_s]
+        medio = [x for x in lista if t_ini + borde_s < x[0] < t_fin - borde_s]
+        partes = [inicio, medio[:len(medio) // 2], medio[len(medio) // 2:], final]
         elegidos = []
         for p in partes:
             if p:
                 t, caja = max(p, key=lambda tc: tc[1][3] - tc[1][1])
-                elegidos.append({'t': round(t, 2), 'caja': [int(v) for v in caja]})
-        out[str(k)] = elegidos
+                m = {'t': round(t, 2), 'caja': [int(v) for v in caja]}
+                if m not in elegidos:
+                    elegidos.append(m)
+        out[str(k)] = sorted(elegidos, key=lambda m: m['t'])
     return out
 
 
@@ -119,10 +126,33 @@ def desde_datos_json(carpeta):
                    EV.controles(cuadros), cal.get('tam_video'))
 
 
+def buscar_video(carpeta):
+    """El video con el que se analizó: el tramo bajado o el archivo que se eligió en el lanzador."""
+    tramo = os.path.join(carpeta, 'tramo.mp4')
+    if os.path.exists(tramo):
+        return tramo
+    try:
+        with open(os.path.join(carpeta, 'pedido.json'), encoding='utf-8') as fh:
+            v = json.load(fh).get('video')
+        return v if v and os.path.isfile(v) else None
+    except (OSError, ValueError):
+        return None
+
+
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        sys.exit('Uso: python exportar.py <carpeta de resultados>')
+    if len(sys.argv) not in (2, 3):
+        sys.exit('Uso: python exportar.py <carpeta de resultados> [video.mp4 con el que se analizó]')
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    datos = desde_datos_json(sys.argv[1])
-    guardar(os.path.join(sys.argv[1], 'partido.json'), datos)
-    print('Listo:', os.path.join(sys.argv[1], 'partido.json'))
+    carpeta = sys.argv[1]
+    datos = desde_datos_json(carpeta)
+    video = sys.argv[2] if len(sys.argv) == 3 else buscar_video(carpeta)
+    if video:
+        import fotos as FO
+        with open(os.path.join(carpeta, 'datos.json'), encoding='utf-8') as fh:
+            cuadros = json.load(fh)['cuadros']
+        n_fotos, n_clips = FO.agregar(datos, video, cuadros)
+        print(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
+    else:
+        print('Sin video: el partido.json queda sin fotos (pasale el video como segundo argumento).')
+    guardar(os.path.join(carpeta, 'partido.json'), datos)
+    print('Listo:', os.path.join(carpeta, 'partido.json'))

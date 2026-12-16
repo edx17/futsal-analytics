@@ -57,6 +57,7 @@ import bloques as BL  # noqa: E402
 import cancha as C  # noqa: E402
 import eventos as EV  # noqa: E402
 import exportar as EX  # noqa: E402
+import fotos as FO  # noqa: E402
 import metricas as M  # noqa: E402
 import pelota as PE  # noqa: E402
 import roles as RO  # noqa: E402
@@ -761,8 +762,10 @@ def main():
     meta = {'titulo': os.path.basename(os.path.normpath(args.salida)), 'video_fuente': args.video, 'desde': args.desde,
             'video_descargado': not os.path.exists(args.video), 'fps': round(fps_real, 3), 'largo': C.LARGO,
             'ancho': C.ANCHO, 'calibracion_error_m': cal.error_m, 'modelo': args.modelo}
-    EX.guardar(os.path.join(args.salida, 'partido.json'),
-               EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles(cuadros), calib.get('tam_video')))
+    datos_visor = EX.partido(meta, cuadros, roles, filas, eventos, res, EV.controles(cuadros), calib.get('tam_video'))
+    n_fotos, n_clips = FO.agregar(datos_visor, ruta, cuadros, log)
+    log(f'Fotos para la revisión: {n_fotos} de jugadores, {n_clips} jugadas en clip')
+    EX.guardar(os.path.join(args.salida, 'partido.json'), datos_visor)
     log('Para verlo en el Visor: abrí', os.path.abspath(os.path.join(args.salida, 'partido.json')))
     ruta_inf = os.path.abspath(os.path.join(args.salida, 'informe.html'))
     log('Listo:', ruta_inf)
