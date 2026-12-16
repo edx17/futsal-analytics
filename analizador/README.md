@@ -179,7 +179,7 @@ hay remates. Se puede afinar una IA chica (RF-DETR Nano) sólo para la pelota de
 
 1. En **Roboflow Universe** (universe.roboflow.com, cuenta gratis) buscá `futsal ball`.
    Elegí uno o más datasets con fotos parecidas a tus videos (cámara alta, cancha cerrada).
-2. **Download Dataset → formato COCO → Download zip to computer**. Varios zip se juntan.
+2. **Download Dataset → formato COCO (o YOLO) → Download zip to computer**. Varios zip se juntan.
 3. En el Analizador, tarjeta **Detector de pelota de futsal → Elegir los .zip… → Entrenar**.
    O a mano: `python entrenar_pelota.py futsal1.zip futsal2.zip --epocas 40`.
 4. Arma recortes de 576×576 alrededor de cada pelota (más recortes sin pelota), entrena,

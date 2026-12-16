@@ -37,6 +37,7 @@ import threading
 import time
 import zipfile
 
+import cv2
 import numpy as np
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +58,7 @@ def abrir(fuentes, tmp):
     """Cada fuente (zip o carpeta) → lista de (carpeta_imagenes, coco_json)."""
     out = []
     for i, f in enumerate(fuentes):
+        antes = len(out)
         if f.lower().endswith('.zip'):
             dst = os.path.join(tmp, f'fuente{i}')
             with zipfile.ZipFile(f) as z:
@@ -70,6 +72,68 @@ def abrir(fuentes, tmp):
                 continue
             if isinstance(d, dict) and 'images' in d and 'annotations' in d and 'categories' in d:
                 out.append((os.path.dirname(js), d, js))
+        if len(out) == antes:            # no era COCO: ¿lo exportaron en formato YOLO?
+            out += desde_yolo(f)
+    return out
+
+
+def _nombres_yolo(ruta):
+    """Los nombres de clase de un data.yaml (sin depender de PyYAML)."""
+    with open(ruta, encoding='utf-8') as fh:
+        texto = fh.read()
+    try:
+        import yaml
+        n = (yaml.safe_load(texto) or {}).get('names')
+        if isinstance(n, dict):
+            return [str(n[k]) for k in sorted(n, key=int)]
+        if isinstance(n, list):
+            return [str(x) for x in n]
+    except ImportError:
+        pass
+    m = re.search(r'^names:\s*\[(.*?)\]', texto, re.M | re.S)
+    if m:
+        return [x.strip().strip('\'"') for x in m.group(1).split(',') if x.strip()]
+    m = re.search(r'^names:\s*\n((?:[ \t]+.*\n?)+)', texto, re.M)
+    if m:
+        return [re.sub(r'^\s*(-|\d+:)\s*', '', x).strip().strip('\'"') for x in m.group(1).splitlines() if x.strip()]
+    return []
+
+
+def desde_yolo(carpeta):
+    """Un dataset exportado en formato YOLO (data.yaml + */images + */labels) → como COCO."""
+    yamls = glob.glob(os.path.join(carpeta, '**', 'data.yaml'), recursive=True)
+    if not yamls:
+        return []
+    nombres = _nombres_yolo(yamls[0])
+    out = []
+    for imgs in glob.glob(os.path.join(carpeta, '**', 'images'), recursive=True):
+        parte = os.path.dirname(imgs)
+        labels = os.path.join(parte, 'labels')
+        if not os.path.isdir(labels):
+            continue
+        d = {'images': [], 'annotations': [], 'categories': [{'id': i, 'name': n} for i, n in enumerate(nombres)]}
+        for ruta in sorted(glob.glob(os.path.join(imgs, '*'))):
+            if os.path.splitext(ruta)[1].lower() not in ('.jpg', '.jpeg', '.png', '.bmp', '.webp'):
+                continue
+            img = cv2.imread(ruta)
+            if img is None:
+                continue
+            h, w = img.shape[:2]
+            iid = len(d['images'])
+            d['images'].append({'id': iid, 'file_name': os.path.join('images', os.path.basename(ruta)), 'width': w, 'height': h})
+            txt = os.path.join(labels, os.path.splitext(os.path.basename(ruta))[0] + '.txt')
+            if not os.path.exists(txt):
+                continue
+            with open(txt, encoding='utf-8') as fh:
+                for linea in fh:
+                    v = linea.split()
+                    if len(v) != 5:          # polígonos (segmentación): no sirven acá
+                        continue
+                    c, cx, cy, bw, bh = int(float(v[0])), *map(float, v[1:])
+                    d['annotations'].append({'id': len(d['annotations']), 'image_id': iid, 'category_id': c,
+                                             'bbox': [(cx - bw / 2) * w, (cy - bh / 2) * h, bw * w, bh * h]})
+        if d['images']:
+            out.append((parte, d, os.path.join(parte, 'labels')))
     return out
 
 
@@ -267,7 +331,7 @@ def main():
         log('Preparando las imágenes …')
         cocos = abrir(args.fuentes, tmp)
         if not cocos:
-            raise SystemExit('No encontré archivos COCO (_annotations.coco.json) en lo que me pasaste.')
+            raise SystemExit('No encontré etiquetas en lo que me pasaste: hace falta un .zip de Roboflow en formato COCO o YOLO.')
         partes = separar(cocos)
         n = {p: (len(v), sum(len(i[3]) for i in v)) for p, v in partes.items()}
         log('Imágenes: ' + ' · '.join(f'{p} {a} ({b} pelotas)' for p, (a, b) in n.items()))
