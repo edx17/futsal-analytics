@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icono } from '../../iconos';
+import { esSesionArqueros } from '../../arqueros/modelo';
 
 /* MICROCICLO · interfaz moderna (parte 1: la semana y el mes)
  *
@@ -24,7 +25,35 @@ function Partido({ p, chico }) {
   );
 }
 
+/* La sesión de arqueros se abre en su propia pantalla (/arqueros). */
+function SesionArqueros({ s, v }) {
+  const { tareasBanco, eliminarSesion, irArqueros } = v;
+  const a = s.arqueros || {};
+  const minutos = (a.bloques || []).reduce((t, b) => t + (b.minutos != null ? Number(b.minutos) || 0 : Number(tareasBanco.find((x) => x.id === b.tarea_id)?.duracion_estimada) || 0), 0);
+  const abrir = () => irArqueros({ sesionId: s.id });
+  return (
+    <div role="button" tabIndex={0} className={`mc-sesion mc-arq ${claseCarga(s.nivel_carga)}`} draggable
+      onClick={abrir} onKeyDown={(e) => { if (e.key === 'Enter') abrir(); }}
+      onDragStart={(e) => { e.dataTransfer.setData('sesionId', s.id); }}>
+      <div className="mc-sesion-cab">
+        <span className="mc-sesion-tipo"><Icono nombre="arquero" size={13} /> Arqueros</span>
+        <button type="button" className="mc-x" aria-label="Eliminar sesión" onClick={(e) => eliminarSesion(s.id, e)}><Icono nombre="cerrar" size={14} /></button>
+      </div>
+      <div className="mc-sesion-datos">
+        {a.hora && <span className="mc-dato">{a.hora}</span>}
+        {minutos > 0 && <span className="mc-dato"><Icono nombre="reloj" size={12} />{minutos}'</span>}
+        <span className="mc-dato">{(a.arqueros || []).length} arq.</span>
+        {(a.bloques || []).length > 0 && <span className="mc-dato">{a.bloques.length} {a.bloques.length === 1 ? 'tarea' : 'tareas'}</span>}
+        {s.categoria_equipo && v.filtroCategoria === 'Todas' && <span className="mc-dato">{s.categoria_equipo}</span>}
+      </div>
+      {a.paralelo && <span className="mc-paralelo">Bloque paralelo al equipo</span>}
+      {s.objetivo && <p className="mc-objetivo">{s.objetivo}</p>}
+    </div>
+  );
+}
+
 function Sesion({ s, v, dia }) {
+  if (esSesionArqueros(s)) return <SesionArqueros s={s} v={v} />;
   const { tareasBanco, abrirModal, eliminarSesion, getIconoTarea, esMovil } = v;
   const tareas = (s.tareas_ids || []).map((id) => tareasBanco.find((t) => t.id === id)).filter(Boolean);
   const minutos = tareas.reduce((a, t) => a + (Number(t.duracion_estimada) || 0), 0) + (s.bloque_fisico ? Number(s.duracion_fisico) || 0 : 0);
@@ -85,7 +114,18 @@ function OndaSemana({ dias, sesiones, partidos }) {
   );
 }
 
-export default function MicrocicloModerno({ v }) {
+const LS_ARQ = 'mc_ver_arqueros';
+const leerVerArq = () => { try { return localStorage.getItem(LS_ARQ) !== '0'; } catch { return true; } };
+
+export default function MicrocicloModerno({ v: vBase }) {
+  /* El turno de arqueros se puede esconder; va primero en cada día y no
+     suma a los números del equipo. */
+  const [verArq, setVerArq] = useState(leerVerArq);
+  const alternarArq = () => setVerArq((x) => { try { localStorage.setItem(LS_ARQ, x ? '0' : '1'); } catch { /* sin storage */ } return !x; });
+  const todas = vBase.sesiones;
+  const arqSemana = todas.filter(esSesionArqueros);
+  const sesionesVisibles = [...todas.filter(esSesionArqueros), ...todas.filter((s) => !esSesionArqueros(s))].filter((s) => verArq || !esSesionArqueros(s));
+  const v = { ...vBase, sesiones: sesionesVisibles };
   const {
     modoVista, setModoVista, filtroCategoria, setFiltroCategoria, misCategorias, categoriasMostrar, diasCalendario, navegarTiempo, irAHoy,
     abrirModalCopiar, lunesVisible, temaDeLaSemana, temasDeLaSemana, abrirModalTema, cargando, sesiones, partidosOficiales, noDisponiblesDe,
@@ -98,7 +138,8 @@ export default function MicrocicloModerno({ v }) {
     : `${MESES[fechaReferencia.getMonth()]} ${fechaReferencia.getFullYear()}`;
 
   /* Resumen de lo que se ve (sólo la semana). */
-  const enSemana = semanal ? sesiones.filter((s) => diasCalendario.some((d) => d.fechaStr === s.fecha)) : [];
+  const enSemana = semanal ? sesiones.filter((s) => !esSesionArqueros(s) && diasCalendario.some((d) => d.fechaStr === s.fecha)) : [];
+  const arqEnSemana = semanal ? arqSemana.filter((s) => diasCalendario.some((d) => d.fechaStr === s.fecha)).length : arqSemana.length;
   const partidosSemana = semanal ? partidosOficiales.filter((p) => diasCalendario.some((d) => d.fechaStr === p.fecha)) : [];
   const minutosSemana = enSemana.reduce((a, s) => a + (s.tareas_ids || []).reduce((b, id) => b + (Number(tareasBanco.find((t) => t.id === id)?.duracion_estimada) || 0), 0) + (s.bloque_fisico ? Number(s.duracion_fisico) || 0 : 0), 0);
   const tareasSemana = enSemana.reduce((a, s) => a + (s.tareas_ids || []).length, 0);
@@ -127,6 +168,9 @@ export default function MicrocicloModerno({ v }) {
           <button type="button" className="tn-ico" aria-label="Siguiente" onClick={() => navegarTiempo(1)}><Icono nombre="avanzar" size={18} /></button>
           <button type="button" className="m-btn m-btn-s mc-hoy" onClick={irAHoy}>Hoy</button>
         </div>
+        <button type="button" className="mc-chip mc-chip-arq" aria-pressed={verArq} onClick={alternarArq} title="Mostrar u ocultar las sesiones de arqueros">
+          <Icono nombre="arquero" size={13} />Arqueros{arqEnSemana > 0 && <small>{arqEnSemana}</small>}
+        </button>
       </div>
 
       {semanal && lunesVisible && !cargando && (
@@ -160,7 +204,7 @@ export default function MicrocicloModerno({ v }) {
               <div><span className="m-numero">{minutosSemana}'</span><small>planificados</small></div>
               <div><span className="m-numero">{partidosSemana.length}</span><small>{partidosSemana.length === 1 ? 'partido' : 'partidos'}</small></div>
             </div>
-            <OndaSemana dias={diasCalendario} sesiones={sesiones} partidos={partidosOficiales} />
+            <OndaSemana dias={diasCalendario} sesiones={sesiones.filter((s) => !esSesionArqueros(s))} partidos={partidosOficiales} />
           </div>
         </div>
       )}
@@ -182,7 +226,10 @@ export default function MicrocicloModerno({ v }) {
                   {par.map((p) => <Partido key={`p-${p.id}`} p={p} />)}
                   {(ses.length > 0 || par.length > 0) && <Bajas bajas={bajas} />}
                   {ses.map((s) => <Sesion key={s.id} s={s} v={v} dia={dia} />)}
-                  <button type="button" className="mc-agregar" onClick={() => abrirModal(dia)}><Icono nombre="agregar" size={14} />{ses.length || par.length ? 'Agregar' : 'Agregar sesión'}</button>
+                  <div className="mc-agregar-fila">
+                    <button type="button" className="mc-agregar" onClick={() => abrirModal(dia)}><Icono nombre="agregar" size={14} />{ses.length || par.length ? 'Agregar' : 'Agregar sesión'}</button>
+                    <button type="button" className="mc-agregar mc-agregar-arq" title="Agregar una sesión de arqueros" onClick={() => v.irArqueros({ fecha: dia.fechaStr })}><Icono nombre="arquero" size={14} />{esMovil ? 'Arqueros' : ''}</button>
+                  </div>
                 </div>
               </section>
             );
@@ -204,8 +251,8 @@ export default function MicrocicloModerno({ v }) {
                   <div className="mc-celda-items">
                     {par.map((p) => (esMovil ? <i key={`p-${p.id}`} className="mc-punto partido" /> : <Partido key={`p-${p.id}`} p={p} chico />))}
                     {ses.map((s) => (esMovil ? <i key={s.id} className={`mc-punto ${claseCarga(s.nivel_carga)}`} /> : (
-                      <button key={s.id} type="button" draggable className={`mc-mini ${claseCarga(s.nivel_carga)}`} title={s.objetivo || 'Ver sesión'}
-                        onClick={(e) => { e.stopPropagation(); abrirModal(dia, s); }} onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('sesionId', s.id); }}>
+                      <button key={s.id} type="button" draggable className={`mc-mini ${claseCarga(s.nivel_carga)}${esSesionArqueros(s) ? ' mc-arq' : ''}`} title={s.objetivo || 'Ver sesión'}
+                        onClick={(e) => { e.stopPropagation(); if (esSesionArqueros(s)) v.irArqueros({ sesionId: s.id }); else abrirModal(dia, s); }} onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('sesionId', s.id); }}>
                         <i /><span>{s.objetivo || s.tipo_sesion}</span>{s.bloque_fisico && <Icono nombre="fisico" size={11} />}
                       </button>
                     )))}

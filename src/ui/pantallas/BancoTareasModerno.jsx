@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Icono } from '../../iconos';
 import FiltrosTareas from '../../components/FiltrosTareas';
 import PortadaVideo from '../../components/PortadaVideo';
+import { ArcoArquero, MiniArco } from '../../arqueros/Graficos';
+import '../../arqueros/arqueros.css';
+import { esTareaArquero, etiquetaZona, textoPecheras, rematesTarea, MATERIALES, MOMENTOS } from '../../arqueros/modelo';
 import { NATURALEZAS, FASES, FORMATOS, subfasesDe, etiquetaFase, etiquetaFormato, colorFase, leerFase } from '../../utils/taxonomiaTareas';
 
 /* BANCO DE TAREAS · interfaz moderna
@@ -24,6 +27,7 @@ const Campo = ({ rotulo, children, clase = '' }) => <label className={`np-campo 
 
 function Media({ t, getIconoTarea, grande, rutina, animacion }) {
   const RenderRutinaFisica = rutina; const ReproductorLoop = animacion;
+  if (esTareaArquero(t) && t.arquero) return grande ? <ArcoArquero zonas={t.arquero.zonas || []} pecheras={t.arquero.pecheras || []} /> : <MiniArco arquero={t.arquero} ancho="100%" />;
   if (grande) {
     if (t.categoria_ejercicio === 'Físico' && t.editor_data?.tipo === 'rutina_fisica') return <RenderRutinaFisica data={t.editor_data} />;
     if (t.video_mp4_url) return <video src={t.video_mp4_url} autoPlay loop muted playsInline controls />;
@@ -56,11 +60,30 @@ function Carta({ t, abrir, getIconoTarea }) {
   );
 }
 
+/* Lo propio de una tarea de arqueros: a qué zonas, con qué y cuánto. */
+function FichaArquero({ a }) {
+  const mat = MATERIALES.filter((m) => a.materiales?.[m.id]).map((m) => `${m.label}: ${a.materiales[m.id]}${m.id === 'vallas' ? ` (${a.valla_cm} cm)` : ''}`);
+  const filas = [
+    ['Temas', (a.temas || []).join(' · ')], ['Situación', (a.situaciones || []).join(' · ')],
+    ['Momento', MOMENTOS.find((m) => m.id === a.momento)?.label], ['Quiénes', `${a.arqueros} arq.${a.alternados ? ' alternados' : ''} · patea ${String(a.lanzador || '').toLowerCase()}`],
+    ['Zonas del arco', (a.zonas || []).map(etiquetaZona).join(' · ')], ['Tipo de pelota', (a.tipos_pelota || []).join(' · ')],
+    ['Volumen', a.series && a.reps ? `${a.series} × ${a.reps} = ${rematesTarea(a)} remates · ${a.trabajo_s}″ de trabajo, ${a.pausa_s}″ de pausa` : ''],
+    ['Materiales', mat.join(' · ')], ['Parada buena', a.criterio], ['Progresión', a.progresion],
+  ].filter(([, x]) => x);
+  return (
+    <>
+      <dl className="bt-ficha">{filas.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
+      {a.pecheras?.length > 0 && <p className="mcm-texto mcm-caja">{textoPecheras(a.pecheras)}</p>}
+    </>
+  );
+}
+
 function Detalle({ v }) {
   const { tareaSeleccionada: t, setTareaSeleccionada, eliminarTarea, editarTarea, getIconoTarea, RenderRutinaFisica, ReproductorLoop } = v;
   const cerrar = () => setTareaSeleccionada(null);
   const fisica = t.categoria_ejercicio === 'Físico';
-  const ficha = [
+  const arq = esTareaArquero(t) ? t.arquero : null;
+  const ficha = arq ? [] : [
     ['Situación', t.subfase_juego], ['Formato', t.formato_tarea && etiquetaFormato(t.formato_tarea)],
     ['Espacio', t.espacio && String(t.espacio).replace('_', ' ')], ['Recomendada para', t.categoria_recomendada && t.categoria_recomendada !== 'Todas' ? t.categoria_recomendada : 'Todas las categorías'],
   ].filter(([, x]) => x);
@@ -85,6 +108,7 @@ function Detalle({ v }) {
                 <div><small>Carga (UC)</small><b>{carga(t)}</b></div>
                 <div><small>Jugadores</small><b>{t.jugadores_involucrados || '–'}</b></div>
               </div>
+              {arq && <FichaArquero a={arq} />}
               {ficha.length > 0 && <dl className="bt-ficha">{ficha.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>}
               <span className="m-rotulo">Reglas y desarrollo</span>
               <p className="mcm-texto mcm-caja">{t.descripcion || 'Sin descripción detallada.'}</p>
@@ -93,7 +117,7 @@ function Detalle({ v }) {
         </div>
         <div className="tn-modal-pie">
           <button type="button" className="m-btn m-btn-s mcm-borrar" onClick={() => eliminarTarea(t.id)}><Icono nombre="borrar" size={15} />Borrar</button>
-          <button type="button" className="m-btn m-btn-p" onClick={() => editarTarea(t)}><Icono nombre="editar" size={15} />{fisica ? 'Editar la rutina' : 'Editar en la pizarra'}</button>
+          <button type="button" className="m-btn m-btn-p" onClick={() => editarTarea(t)}><Icono nombre="editar" size={15} />{fisica ? 'Editar la rutina' : arq ? 'Editar la ficha' : 'Editar en la pizarra'}</button>
         </div>
       </div>
     </div>
@@ -117,6 +141,9 @@ function Crear({ v }) {
             </button>
             <button type="button" className="bt-camino" onClick={() => irA('/creador-fisico')}>
               <Icono nombre="fisico" size={22} /><b>Rutina física</b><small>Gimnasio o bloques de carrera en cancha.</small>
+            </button>
+            <button type="button" className="bt-camino" onClick={() => irA('/creador-arquero')}>
+              <Icono nombre="arquero" size={22} /><b>Tarea de arqueros</b><small>Área, zonas del arco, pecheras y materiales.</small>
             </button>
             <label className={videoFile ? 'bt-camino sel' : 'bt-camino'}>
               <Icono nombre="video" size={22} /><b>{videoFile ? 'Cambiar el video' : 'Subir un video'}</b><small>{videoFile ? videoFile.name : 'MP4 o WebM corto, hasta 20 MB.'}</small>
@@ -161,7 +188,7 @@ export default function BancoTareasModerno({ v }) {
   const lista = [...tareasFiltradas].sort(ORDENES.find(([id]) => id === orden)[2]);
   const nat = filtros.naturaleza || 'Todas';
   const cuenta = (id) => tareas.filter((t) => t.categoria_ejercicio === id).length;
-  const naturalezas = NATURALEZAS.filter((x) => cuenta(x.id) > 0 || nat === x.id);
+  const naturalezas = NATURALEZAS.filter((x) => cuenta(x.id) > 0 || nat === x.id || x.id === 'Arqueros');
 
   return (
     <div className="bt">

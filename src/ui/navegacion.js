@@ -50,6 +50,7 @@ export const GRUPOS = [
       { id: 'microciclo', ruta: '/microciclo', icono: 'microciclo', nombre: 'Microciclo', ver: (p) => p.puedeEscribirDeportivo },
       { id: 'creador-tareas', ruta: '/creador-tareas', icono: 'creadorTactico', nombre: 'Creador táctico', ver: (p) => p.puedeEscribirDeportivo },
       { id: 'creador-fisico', ruta: '/creador-fisico', icono: 'creadorFisico', nombre: 'Creador físico', ver: (p) => p.puedeEscribirDeportivo },
+      { id: 'arqueros', ruta: '/arqueros', icono: 'arquero', nombre: 'Sesión de arqueros', ver: (p) => p.puedeEscribirDeportivo },
       { id: 'banco-tareas', ruta: '/banco-tareas', icono: 'bancoTareas', nombre: 'Banco de tareas' },
       { id: 'libro-tactico', ruta: '/libro-tactico', icono: 'libroTactico', nombre: 'Libro táctico' },
       { id: 'videoanalisis', ruta: '/videoanalisis', icono: 'videoanalisis', nombre: 'Videoanálisis' },

@@ -619,6 +619,21 @@
 .mc-tareas li svg { color: var(--mut); flex: 0 0 auto; margin-top: 1px; }
 .mc-agregar { margin-top: auto; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--line); border-radius: 12px; background: transparent; color: var(--mut); font: 600 13px var(--m-fuente); cursor: pointer; }
 .mc-agregar:hover { border-color: var(--pt); color: var(--pt); }
+.mc-agregar-fila { margin-top: auto; display: flex; gap: 6px; }
+.mc-agregar-fila .mc-agregar { flex: 1; margin-top: 0; min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-agregar-fila .mc-agregar-arq { flex: 0 0 40px; padding: 0; }
+.mc-agregar-arq:hover { border-color: #eab308; color: #ca8a04; }
+/* Arqueros: el amarillo de las fichas de arquero de la pizarra. */
+.mc-sesion.mc-arq { box-shadow: inset 3px 0 0 #eab308; background: color-mix(in srgb, #eab308 10%, var(--s2)); border-color: color-mix(in srgb, #eab308 35%, var(--line)); cursor: pointer; }
+.mc-sesion.mc-arq .mc-sesion-tipo { display: inline-flex; align-items: center; gap: 5px; }
+.mc-paralelo { align-self: flex-start; font: 700 10.5px var(--m-fuente); letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; color: #a16207; background: color-mix(in srgb, #eab308 16%, transparent); border: 1px solid color-mix(in srgb, #eab308 45%, transparent); }
+html:not([data-fondo="claro"]) .mc-paralelo { color: #fde047; }
+.mc-mini.mc-arq { background: color-mix(in srgb, #eab308 18%, var(--s1)); }
+.mc-mini.mc-arq i { background: #eab308; }
+.mc-chip-arq { --tema: #eab308; }
+.mc-chip-arq[aria-pressed="true"] { border-color: #eab308; background: color-mix(in srgb, #eab308 14%, var(--s2)); }
+.mc-chip-arq[aria-pressed="false"] { color: var(--mut); }
+.mc-chip-arq small { font-weight: 700; color: var(--mut); }
 
 /* Mes */
 .mc-mes { display: flex; flex-direction: column; gap: 8px; }

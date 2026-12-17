@@ -44,6 +44,8 @@ const Torneos             = lazy(() => import('./pages/Torneos'));
 const ScoutingRivales     = lazy(() => import('./pages/ScoutingRivales'));
 const OrigenGoles         = lazy(() => import('./pages/OrigenGoles'));
 const CreadorTareas       = lazy(() => import('./pages/CreadorTareas'));
+const CreadorArquero      = lazy(() => import('./pages/CreadorArquero'));
+const SesionArqueros      = lazy(() => import('./pages/SesionArqueros'));
 const CreadorFisico       = lazy(() => import('./pages/CreadorFisico'));
 const BancoTareas         = lazy(() => import('./pages/BancoTareas'));
 const CargaWellness       = lazy(() => import('./pages/CargaWellness'));
@@ -177,6 +179,8 @@ function AppRoutes() {
       <Route path="/microciclo" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><PlanificadorSemanal /></ProtectedRoute>} />
       <Route path="/citacion" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><Citacion /></ProtectedRoute>} />
       <Route path="/creador-tareas" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><CreadorTareas /></ProtectedRoute>} />
+      <Route path="/creador-arquero" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><CreadorArquero /></ProtectedRoute>} />
+      <Route path="/arqueros" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><SesionArqueros /></ProtectedRoute>} />
       <Route path="/creador-fisico" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'ct']}><CreadorFisico /></ProtectedRoute>} />
       <Route path="/novedades" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'admin', 'ct']}><Novedades /></ProtectedRoute>} />
       <Route path="/videoanalisis" element={<ProtectedRoute allowedRoles={['superuser', 'manager', 'admin', 'ct']}><Videoanalisis /></ProtectedRoute>} />
