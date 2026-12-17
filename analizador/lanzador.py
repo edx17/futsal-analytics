@@ -256,6 +256,12 @@ def leer_linea_entrenar(av, linea):
         if m:
             av.update(etapa='entrenar', pct=float(m.group(1)), detalle='Entrenando: ' + m.group(2),
                       falta_min=float(m.group(3)) if m.group(3) else av.get('falta_min'))
+    elif s.startswith('Diagnóstico:'):
+        av.update(etapa='entrenar', pct=0, detalle='Midiendo la velocidad (unos minutos)…')
+    elif s.startswith('Placa'):
+        av['placa'] = ' · '.join(x for x in (av.get('placa'), s) if x)
+    elif s.startswith('Tiempos por lote'):
+        av['resultado'] = s
     elif s.startswith('Lento:'):
         av['aviso'] = s[6:].strip()
     elif s.startswith('GPU:'):
@@ -307,7 +313,7 @@ def buscar_datasets():
     return resultado.get('rutas') or []
 
 
-def entrenar(est, tarea, fuentes, epocas):
+def entrenar(est, tarea, fuentes, epocas, diagnostico=False):
     import importlib.util
     if importlib.util.find_spec('pytorch_lightning') is None:
         tarea.anotar('Instalando lo que hace falta para entrenar (una sola vez)…')
@@ -316,9 +322,13 @@ def entrenar(est, tarea, fuentes, epocas):
         if tarea.correr(pip + ['rfdetr[train,loggers]']) != 0:
             tarea.estado, tarea.mensaje, tarea.fin = 'error', 'No se pudo instalar lo de entrenamiento.', time.time()
             return
-    codigo = tarea.correr([sys.executable, '-u', os.path.join(AQUI, 'entrenar_pelota.py'), *fuentes, '--epocas', str(epocas)])
+    cmd = [sys.executable, '-u', os.path.join(AQUI, 'entrenar_pelota.py'), *fuentes, '--epocas', str(epocas)]
+    codigo = tarea.correr(cmd + (['--diagnostico'] if diagnostico else []))
     if tarea.estado == 'detenido':
         tarea.mensaje = 'Lo detuviste. Para entrenar hay que empezar de nuevo.'
+    elif diagnostico and codigo == 0:
+        tarea.estado = 'ok'
+        tarea.mensaje = ' · '.join(x for x in (tarea.avance.get('placa'), tarea.avance.get('resultado')) if x) or 'Listo.'
     elif codigo == 0 and tarea.avance.get('etapa') == 'listo':
         tarea.estado = 'ok'
         tarea.mensaje = tarea.avance.get('resultado') or 'Listo.'
@@ -587,6 +597,7 @@ def crear_manejador(est, token, pagina):
                     'paquetes': [{'nombre': n, 'para': para, 'version': version(n)} for n, para, _ in PAQUETES],
                     'calidades': CALIDADES, 'partidos': partidos(), 'visor': VISOR_URL,
                     'detector_pelota': detector_pelota(),
+                    'hay_recortes': os.path.exists(os.path.join(AQUI, 'entrenamiento', 'recortes', 'train', '_annotations.coco.json')),
                     'tarea': est.tarea.json(desde) if est.tarea else None,
                 })
             else:
@@ -631,11 +642,13 @@ def crear_manejador(est, token, pagina):
                     if est.ocupado():
                         raise ValueError('Ya hay algo corriendo.')
                     fuentes = [f for f in (p.get('fuentes') or []) if isinstance(f, str) and os.path.exists(f)]
-                    if not fuentes:
+                    diag = bool(p.get('diagnostico'))
+                    hay_recortes = os.path.exists(os.path.join(AQUI, 'entrenamiento', 'recortes', 'train', '_annotations.coco.json'))
+                    if not fuentes and not (diag and hay_recortes):
                         raise ValueError('Elegí al menos un dataset (.zip).')
                     epocas = max(5, min(200, int(p.get('epocas') or 40)))
-                    est.tarea = Tarea('entrenamiento', {'fuentes': [os.path.basename(f) for f in fuentes], 'epocas': epocas})
-                    threading.Thread(target=entrenar, args=(est, est.tarea, fuentes, epocas), daemon=True).start()
+                    est.tarea = Tarea('entrenamiento', {'fuentes': [os.path.basename(f) for f in fuentes], 'epocas': epocas, 'diagnostico': diag})
+                    threading.Thread(target=entrenar, args=(est, est.tarea, fuentes, epocas, diag), daemon=True).start()
                     self._json({'ok': True})
                 elif ruta == '/api/buscar-video':
                     self._json({'ruta': buscar_video()})

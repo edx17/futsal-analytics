@@ -44,6 +44,7 @@ MODELO = os.path.join(MODELOS, 'pelota_futsal.pth')
 INFO = os.path.join(MODELOS, 'pelota_futsal.json')
 LADO = 576                        # recortes de entrenamiento = recortes del analizador
 ES_PELOTA = re.compile(r'ball|pelota|bal[oó]n|bola', re.I)
+MAXIMO = {'train': 6000, 'valid': 800, 'test': 800}   # imágenes por parte: más no mejora y tarda horas
 NEGATIVOS = 0.35                  # recortes sin pelota por cada imagen (para que aprenda qué NO es)
 
 
@@ -185,6 +186,13 @@ def _ventana(ancho, alto, cx, cy, rng):
     return eje(cx, ancho), eje(cy, alto)
 
 
+def achicar(partes, semilla=0):
+    """Si hay más imágenes que MAXIMO, se queda con una muestra al azar (repartida entre datasets)."""
+    rng = random.Random(semilla)
+    return {p: (rng.sample(items, MAXIMO[p]) if len(items) > MAXIMO.get(p, len(items)) else items)
+            for p, items in partes.items()}
+
+
 def armar_recortes(partes, salida, semilla=0):
     """Escribe el dataset de recortes (formato COCO de Roboflow, que entiende RF-DETR).
     Devuelve {parte: (imagenes, pelotas)}."""
@@ -233,7 +241,7 @@ AVISO_CADA_S = 30                 # cada cuánto se informa el avance dentro de 
 LENTO_IMG_S = 3.0                 # menos imágenes por segundo que esto en la placa: algo anda mal
 
 
-def _callback_avance(lote):
+def _callback_avance(lote, tiempos=False):
     """Un callback de Lightning que informa el avance real: lotes hechos, imágenes por segundo,
     memoria de la placa, y cada época terminada con su precisión en validación."""
     import pytorch_lightning as pl
@@ -245,8 +253,42 @@ def _callback_avance(lote):
             self.ultimo = 0.0
             self.imgs = 0
             self.lento_avisado = False
+            self.medidas = {}
+
+        # tiempos por lote (sólo en el diagnóstico: sincronizar la placa frena un poco)
+        def _ahora(self):
+            if tiempos and torch.cuda.is_available():
+                torch.cuda.synchronize()
+            return time.perf_counter()
+
+        def on_train_batch_start(self, trainer, module, batch, batch_idx):
+            if tiempos:
+                t = self._ahora()
+                if getattr(self, 'fin_lote', None) is not None and batch_idx > 0:
+                    self.medidas.setdefault('cargar las fotos', []).append(t - self.fin_lote)
+                self.inicio_lote = t
+
+        def on_before_backward(self, trainer, module, loss):
+            if tiempos:
+                self.t_atras = self._ahora()
+                self.medidas.setdefault('cálculo hacia adelante', []).append(self.t_atras - self.inicio_lote)
+
+        def on_after_backward(self, trainer, module):
+            if tiempos:
+                self.t_fin_atras = self._ahora()
+                self.medidas.setdefault('cálculo hacia atrás', []).append(self.t_fin_atras - self.t_atras)
+
+        def on_train_end(self, trainer, module):
+            if tiempos and self.medidas:
+                partes = [f'{k} {1000 * float(np.median(v[3:] or v)):.0f} ms' for k, v in self.medidas.items()]
+                log('Tiempos por lote (mediana): ' + ' · '.join(partes))
 
         def on_train_batch_end(self, trainer, module, outputs, batch, batch_idx):
+            if tiempos:
+                t = self._ahora()
+                if getattr(self, 't_fin_atras', None) is not None:
+                    self.medidas.setdefault('corregir el modelo', []).append(t - self.t_fin_atras)
+                self.fin_lote = t
             self.imgs += lote
             ahora = time.time()
             if ahora - self.ultimo < AVISO_CADA_S:
@@ -284,13 +326,15 @@ def _callback_avance(lote):
     return Avance()
 
 
-def _con_avance(callback):
-    """RF-DETR arma el Trainer de Lightning adentro de train(): se le agrega el callback."""
+def _con_avance(callback, **extra_trainer):
+    """RF-DETR arma el Trainer de Lightning adentro de train(): se le agrega el callback (y, para
+    el diagnóstico, opciones del Trainer como el medidor de tiempos)."""
     import rfdetr.training as T
     original = T.build_trainer
 
     def build_trainer(*a, **k):
         k['extra_callbacks'] = list(k.get('extra_callbacks') or ()) + [callback]
+        k.update(extra_trainer)
         return original(*a, **k)
     T.build_trainer = build_trainer
     return lambda: setattr(T, 'build_trainer', original)
@@ -324,6 +368,41 @@ def entrenar(carpeta_datos, epocas, lote, salida):
             raise SystemExit('El entrenamiento no dejó ningún modelo.')
         mejor = cands[-1]
     return mejor
+
+
+def diagnostico(carpeta_datos, lote, salida, lotes=60):
+    """Entrena unos pocos lotes midiendo cuánto tarda cada parte, para saber qué frena."""
+    import torch
+    from rfdetr import RFDETRNano
+    log('Diagnóstico: entreno', lotes, 'lotes midiendo los tiempos …')
+    if torch.cuda.is_available():
+        p = torch.cuda.get_device_properties(0)
+        log(f'Placa: {p.name} · {p.total_memory / 2 ** 30:.1f} GB · torch {torch.__version__} · CUDA {torch.version.cuda}')
+        a = torch.randn(4096, 4096, device='cuda')
+        for tipo in (torch.float32, torch.float16):
+            x = a.to(tipo)
+            torch.cuda.synchronize()
+            t = time.time()
+            for _ in range(20):
+                x @ x
+            torch.cuda.synchronize()
+            log(f'Placa, cuentas en {str(tipo)[6:]}: {20 * 2 * 4096 ** 3 / (time.time() - t) / 1e12:.1f} TFLOPS')
+    else:
+        log('Placa: no la ve torch (entrenaría en el procesador)')
+    t = time.time()
+    rutas = sorted(glob.glob(os.path.join(carpeta_datos, 'train', '*.jpg')))[:100]
+    for r in rutas:
+        cv2.imread(r)
+    log(f'Disco: leer una foto tarda {1000 * (time.time() - t) / max(1, len(rutas)):.0f} ms')
+    lote = lote or 2
+    restaurar = _con_avance(_callback_avance(lote, tiempos=True), limit_train_batches=lotes,
+                            limit_val_batches=0, max_epochs=1)
+    try:
+        RFDETRNano().train(dataset_dir=carpeta_datos, epochs=1, batch_size=lote, grad_accum_steps=max(1, 16 // lote),
+                           lr=1e-4, output_dir=salida, resolution=LADO, num_workers=0, tensorboard=False,
+                           progress_bar=None)
+    finally:
+        restaurar()
 
 
 # ── 3. medir ────────────────────────────────────────────────────────────────
@@ -360,14 +439,18 @@ def medir(ruta_modelo, carpeta_test, umbral=0.3):
 
 def main():
     ap = argparse.ArgumentParser(description='Entrena el detector de pelota de futsal')
-    ap.add_argument('fuentes', nargs='+', help='Uno o más datasets en formato COCO (zip o carpeta)')
+    ap.add_argument('fuentes', nargs='*', help='Uno o más datasets en formato COCO (zip o carpeta)')
     ap.add_argument('--epocas', type=int, default=40)
     ap.add_argument('--lote', type=int, default=0, help='Imágenes por paso (0 = según la memoria de la placa)')
     ap.add_argument('--sin-entrenar', action='store_true', help='Sólo armar los recortes (para revisar)')
+    ap.add_argument('--diagnostico', action='store_true', help='Entrenar unos minutos midiendo qué parte tarda')
     args = ap.parse_args()
     base = os.path.join(AQUI, 'entrenamiento')
     datos = os.path.join(base, 'recortes')
     salida = os.path.join(base, 'corrida')
+    if args.diagnostico and os.path.exists(os.path.join(datos, 'train', '_annotations.coco.json')):
+        shutil.rmtree(salida, ignore_errors=True)
+        return diagnostico(datos, args.lote, salida)       # usa los recortes que ya están
     for c in (datos, salida):
         shutil.rmtree(c, ignore_errors=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -378,11 +461,16 @@ def main():
         partes = separar(cocos)
         n = {p: (len(v), sum(len(i[3]) for i in v)) for p, v in partes.items()}
         log('Imágenes: ' + ' · '.join(f'{p} {a} ({b} pelotas)' for p, (a, b) in n.items()))
+        partes = achicar(partes)
+        if any(len(v) < n[p][0] for p, v in partes.items()):
+            log('Uso una muestra: ' + ' · '.join(f'{p} {len(v)}' for p, v in partes.items()))
         res = armar_recortes(partes, datos)
     log('Recortes: ' + ' · '.join(f'{p} {a} ({b} pelotas)' for p, (a, b) in res.items()))
     if args.sin_entrenar:
         log(f'Listo: recortes en {datos}')
         return
+    if args.diagnostico:
+        return diagnostico(datos, args.lote, salida)
     t0 = time.time()
     log(f'Entrenando {args.epocas} épocas (se corta antes si deja de mejorar) …')
     mejor = entrenar(datos, args.epocas, args.lote, salida)
