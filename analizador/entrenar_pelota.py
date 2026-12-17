@@ -305,7 +305,7 @@ def entrenar(carpeta_datos, epocas, lote, salida):
     gpu = torch.cuda.is_available()
     if not lote:
         gb = torch.cuda.get_device_properties(0).total_memory / 2 ** 30 if gpu else 0
-        lote = 2 if gb < 5 else 4 if gb < 10 else 8
+        lote = 2 if gb < 7.5 else 4 if gb < 12 else 8      # 6 GB con Windows encima: 4 no entra
     log('GPU:', torch.cuda.get_device_name(0) if gpu else 'no (en el procesador tarda muchísimo: conviene una placa NVIDIA)')
     modelo = RFDETRNano()
     if gpu:
