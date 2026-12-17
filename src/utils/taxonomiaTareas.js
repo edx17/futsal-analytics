@@ -26,6 +26,7 @@ export const NATURALEZAS = [
   { id: 'Físico',       label: 'Físico',       color: '#f59e0b' },
   { id: 'Cognitivo',    label: 'Cognitivo',    color: '#a78bfa' },
   { id: 'Libro Táctico',label: 'Libro Táctico',color: '#ec4899' },
+  { id: 'Arqueros',     label: 'Arqueros',     color: '#eab308' },
 ];
 
 /* ── FASE · el momento del juego, con sus situaciones ─────────────────────── */

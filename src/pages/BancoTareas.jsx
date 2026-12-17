@@ -1,3 +1,4 @@
+import { esTareaArquero } from '../arqueros/modelo';
 import React, { useState, useEffect, useRef } from 'react';
 import { useConfigClub, segunClub } from '../club/useConfigClub';
 import { supabase } from '../supabase';
@@ -232,6 +233,9 @@ const ReproductorLoop = ({ editorData }) => {
 // =======================================================
 // COMPONENTE PRINCIPAL BANCO DE TAREAS
 // =======================================================
+/* Cada tarea se edita en su creador: rutina física, ficha de arqueros o pizarra. */
+const rutaEditar = (t) => (t.categoria_ejercicio === 'Físico' ? '/creador-fisico' : esTareaArquero(t) && t.arquero ? '/creador-arquero' : '/creador-tareas');
+
 const BancoTareas = () => {
   const [tareas, setTareas] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -504,7 +508,7 @@ const BancoTareas = () => {
       <BancoTareasModerno v={{
         tareas, tareasFiltradas, filtros, setFiltros, cargando, esMovil, getIconoTarea, RenderRutinaFisica, ReproductorLoop,
         tareaSeleccionada, setTareaSeleccionada, eliminarTarea,
-        editarTarea: (t) => navigate(t.categoria_ejercicio === 'Físico' ? '/creador-fisico' : '/creador-tareas', { state: { editando: t } }),
+        editarTarea: (t) => navigate(rutaEditar(t), { state: { editando: t } }),
         showCrearModal, abrirCrear: () => setShowCrearModal(true), cerrarCrear, irA: (ruta) => navigate(ruta),
         nuevaTarea, setNuevaTarea, handleVideoChange, videoFile, videoPreview, guardarNuevaTarea, isUploading, categoriasDisponibles,
       }} />
@@ -733,7 +737,7 @@ const BancoTareas = () => {
                   </button>
 
                   <button
-                    onClick={() => navigate(tareaSeleccionada.categoria_ejercicio === 'Físico' ? '/creador-fisico' : '/creador-tareas', { state: { editando: tareaSeleccionada } })}
+                    onClick={() => navigate(rutaEditar(tareaSeleccionada), { state: { editando: tareaSeleccionada } })}
                     style={{ flex: 2, background: 'var(--accent)', border: 'none', color: '#000', padding: '12px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.9rem', fontWeight: '900', textTransform: 'uppercase', display: 'flex', justifyContent: 'center', gap: '10px' }}
                   >
                     <Icono nombre="editar" size="1.2em" relleno="propio" style={{ marginRight: 6 }} />Editar {tareaSeleccionada.categoria_ejercicio === 'Físico' ? 'Rutina' : 'en Pizarra'}

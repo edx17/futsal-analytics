@@ -1034,6 +1034,8 @@ const PlanificadorSemanal = () => {
         enfoque_fisico: copiaIncluirFisico ? s.enfoque_fisico : null,
         duracion_fisico: copiaIncluirFisico ? s.duracion_fisico : null,
         detalle_fisico: copiaIncluirFisico ? s.detalle_fisico : null,
+        // La sesión de arqueros viaja con sus bloques, sin el registro de la cancha.
+        ...(s.arqueros ? { arqueros: { ...s.arqueros, registro: {} } } : {}),
       }));
 
       const { error } = await supabase.from('sesiones').insert(nuevas);
@@ -1261,6 +1263,7 @@ const PlanificadorSemanal = () => {
           irAHoy: () => setFechaReferencia(new Date()), abrirModalCopiar, lunesVisible, temaDeLaSemana, temasDeLaSemana, abrirModalTema, cargando,
           sesiones, partidosOficiales, noDisponiblesDe, tareasBanco, abrirModal, eliminarSesion, handleDrop, diaSheet, setDiaSheet, fechaReferencia,
           esMovil, getIconoTarea,
+          irArqueros: (st) => navigate('/arqueros', { state: { categoria: filtroCategoria !== 'Todas' ? filtroCategoria : undefined, ...st } }),
         }} />
       )}
 

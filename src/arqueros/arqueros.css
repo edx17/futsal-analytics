@@ -1,0 +1,83 @@
+/* ARQUEROS · creador de tareas y sesión. El amarillo es el de las fichas de
+   arquero de la pizarra: identifica todo lo de arqueros en cualquier club. */
+.aq { --arq: #eab308; --arqt: #fde047; --arqbg: rgba(234, 179, 8, .12); display: flex; flex-direction: column; gap: 16px; }
+html[data-fondo="claro"] .aq { --arqt: #a16207; }
+.aq-grilla { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); }
+/* Con pantalla ancha, tres columnas; si no, el área y el arco ocupan la derecha y el resto se apila a la izquierda. */
+.aq-grilla > .aq-col:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+@media (min-width: 1680px) { .aq-grilla { grid-template-columns: 300px minmax(0, 1fr) 340px; } .aq-grilla > .aq-col:nth-child(2) { grid-row: 1; } }
+.aq-grilla > *, .aq-col > * { min-width: 0; }
+.aq-col { display: flex; flex-direction: column; gap: 16px; }
+.aq h3 { margin: 0 0 4px; font: 700 16px var(--m-display); color: var(--tx); }
+.aq .aq-ayuda { margin: 0 0 12px; color: var(--mut); font-size: 12.5px; line-height: 1.4; }
+.aq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.aq-chip { min-height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--s2); color: var(--mut); font: 600 12.5px var(--m-fuente); cursor: pointer; }
+.aq-chip[aria-pressed="true"] { background: var(--arqbg); border-color: var(--arq); color: var(--arqt); }
+.aq-campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.aq-cab-card { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.aq-btn-arq { background: var(--arq); color: #111; }
+.aq-area { width: 100%; border-radius: 12px; display: block; cursor: crosshair; touch-action: manipulation; }
+.aq-arco { width: 100%; display: block; }
+.aq-zona.tocable, .aq-el.tocable { cursor: pointer; }
+.aq-zona.tocable:hover rect { fill: rgba(234, 179, 8, .18); }
+.aq-arco-fila { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
+.aq-herr { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.aq-ley { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--mut); margin-top: 8px; }
+.aq-nota { border-radius: 12px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; border: 1px dashed rgba(249, 115, 22, .55); background: rgba(249, 115, 22, .1); color: var(--tx); }
+.aq-nota.info { border-color: color-mix(in srgb, var(--pt) 55%, transparent); background: color-mix(in srgb, var(--pt) 10%, transparent); }
+.aq-mat { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.aq-mat.dos { grid-template-columns: 1fr 1fr; }
+.aq-mi { display: flex; align-items: center; gap: 10px; background: var(--s2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; }
+.aq-mi.cero { opacity: .5; }
+.aq-mi .ic { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; background: var(--s1); display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--tx); }
+.aq-mi .ic.pech { color: #f97316; }
+.aq-mi small { display: block; color: var(--mut); font-size: 11px; }
+.aq-mi .num { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.aq-mi .num button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--s1); color: var(--tx); cursor: pointer; font-size: 15px; line-height: 1; }
+.aq-mi .num strong { font: 700 17px var(--m-display); min-width: 24px; text-align: center; color: var(--tx); }
+.aq-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.aq-dato { background: var(--s2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.aq-dato input { width: 100%; background: transparent; border: none; color: var(--tx); font: 700 20px var(--m-display); padding: 0; }
+.aq-dato input:focus { outline: none; }
+.aq-dato b { font: 700 20px var(--m-display); color: var(--tx); }
+.aq-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--arqbg); color: var(--arqt); border: 1px solid rgba(234, 179, 8, .45); white-space: nowrap; }
+.aq-mini { display: inline-block; line-height: 0; border-radius: 6px; overflow: hidden; background: #0f1a14; }
+.aq-mini svg { width: 100%; height: auto; }
+
+/* sesión */
+.aq-ses { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; }
+.aq-resumen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.aq-tabla { width: 100%; border-collapse: collapse; }
+.aq-tabla th, .aq-tabla td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; color: var(--tx); }
+.aq-tabla th { font-size: 11px; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.aq-tabla td small { display: block; color: var(--mut); font-size: 12px; }
+.aq-tabla tr.sel td { background: var(--arqbg); }
+.aq-tabla select, .aq-tabla input { min-height: 36px; }
+.aq-cnt { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; border-radius: 12px; font: 700 17px var(--m-display); border: 1px solid; cursor: pointer; }
+.aq-cnt.limpia { background: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .5); color: var(--okt); }
+.aq-cnt.rebote { background: rgba(148, 163, 184, .12); border-color: rgba(148, 163, 184, .45); color: var(--tx); }
+.aq-cnt.gol { background: rgba(239, 68, 68, .12); border-color: rgba(239, 68, 68, .45); color: var(--alertat); }
+.aq-arq-chip { display: inline-flex; align-items: center; gap: 6px; }
+.aq-lista-ses { display: flex; flex-direction: column; gap: 6px; }
+.aq-lista-ses button { text-align: left; display: flex; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line); background: var(--s2); color: var(--tx); cursor: pointer; font: 500 13px var(--m-fuente); }
+.aq-lista-ses button[aria-pressed="true"] { border-color: var(--arq); background: var(--arqbg); }
+
+@media (max-width: 1099px) {
+  .aq-grilla { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .aq-grilla > .aq-col:nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
+  .aq-ses { grid-template-columns: 1fr; }
+}
+@media (max-width: 799px) {
+  .aq-grilla { grid-template-columns: 1fr; }
+  .aq-grilla > .aq-col:nth-child(2) { grid-row: auto; }
+  .aq-arco-fila { grid-template-columns: 1fr; }
+  .aq-resumen { grid-template-columns: 1fr 1fr; }
+  .aq-tabla .ocultar-movil { display: none; }
+}
+
+/* en la tarjeta del banco, el arco entero y centrado */
+.bt-media .aq-mini { width: 100% !important; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 0; }
+.bt-media .aq-mini svg { height: 100%; width: auto; max-width: 100%; }
+.mcm-media .aq-arco { max-height: 360px; }
+.aq input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--arq); }
+.aq-tabla select.m-input { min-width: 140px; }
