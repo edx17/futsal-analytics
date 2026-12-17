@@ -572,7 +572,16 @@ def crear_manejador(est, token, pagina):
             if url.path == '/':
                 q = parse_qs(url.query)
                 if q.get('t', [''])[0] != token:
-                    self.send_error(403, 'Abrí el Analizador desde "Abrir Analizador".')
+                    cuerpo = ('<!doctype html><meta charset="utf-8"><body style="font:16px system-ui;background:#111;'
+                              'color:#eee;padding:40px"><h2>Esta dirección del Analizador es vieja</h2>'
+                              '<p>Cerrá esta pestaña y abrí el Analizador con «Abrir Analizador»: se abre solo en la '
+                              'dirección correcta.</p>').encode('utf-8')
+                    self.send_response(403)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.send_header('Content-Length', str(len(cuerpo)))
+                    self.end_headers()
+                    self.wfile.write(cuerpo)
+                    return
                     return
                 cuerpo = pagina.replace('__TOKEN__', token).encode('utf-8')
                 self.send_response(200)
@@ -674,6 +683,26 @@ def crear_manejador(est, token, pagina):
     return Manejador
 
 
+def clave_guardada():
+    """La clave de la página: la misma en cada arranque, así una pestaña o un favorito de antes sigue
+    sirviendo. Queda en un archivo de esta carpeta (no se sube a GitHub)."""
+    ruta = os.path.join(AQUI, '.clave_lanzador')
+    try:
+        with open(ruta, encoding='utf-8') as fh:
+            t = fh.read().strip()
+        if len(t) >= 24:
+            return t
+    except OSError:
+        pass
+    t = secrets.token_urlsafe(24)
+    try:
+        with open(ruta, 'w', encoding='utf-8') as fh:
+            fh.write(t)
+    except OSError:
+        pass
+    return t
+
+
 def main():
     ap = argparse.ArgumentParser(description='El Analizador de futsal con pantalla')
     ap.add_argument('--uv', help='Ruta de uv (lo pasa "Abrir Analizador.bat"): instala mucho más rápido')
@@ -683,7 +712,7 @@ def main():
 
     with open(os.path.join(AQUI, 'lanzador.html'), encoding='utf-8') as fh:
         pagina = fh.read()
-    token = secrets.token_urlsafe(24)
+    token = clave_guardada()
     est = Estado(args.uv if args.uv and (shutil.which(args.uv) or os.path.isfile(args.uv)) else None)
     servidor = None
     for puerto in ([args.puerto] if args.puerto else range(8765, 8790)):

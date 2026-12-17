@@ -7,3 +7,4 @@ __pycache__/
 modelos/
 *.onnx
 entrenamiento/
+.clave_lanzador
