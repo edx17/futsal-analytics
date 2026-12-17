@@ -240,6 +240,7 @@
       <button id="btn-datasets">Elegir los .zip…</button>
       <label class="chico">Épocas <input id="epocas" type="number" min="5" max="200" value="40" style="width:70px"></label>
       <button class="primario" id="btn-entrenar" disabled>Entrenar</button>
+      <button id="btn-medir" disabled title="Entrena unos minutos midiendo qué parte tarda, para saber por qué va lento">Medir velocidad</button>
     </div>
     <p class="chico dim" id="datasets-elegidos"></p>
     <div id="entrenando" class="oculto">
@@ -411,12 +412,14 @@ function pintarPelota() {
   const activo = t?.tipo === 'entrenamiento'
   const corriendo = activo && t.estado === 'corriendo'
   $('btn-entrenar').disabled = ocupado() || !datasets.length
+  $('btn-medir').disabled = ocupado() || !(datasets.length || est.hay_recortes)
   $('btn-datasets').disabled = ocupado()
   $('entrenando').classList.toggle('oculto', !corriendo)
   const res = $('resultado-pelota')
   if (!activo || corriendo) { res.classList.add('oculto') } else {
     res.className = 'caja ' + (t.estado === 'ok' ? 'ok' : t.estado === 'error' ? 'error' : 'aviso')
-    res.innerHTML = t.estado === 'ok' ? `<b>¡Listo!</b> Tardó ${mmss(t.segundos)}. ${esc(t.mensaje)}` : t.estado === 'error' ? `<b>Se cortó.</b> ${esc(t.mensaje)}` : esc(t.mensaje)
+    res.innerHTML = t.estado === 'ok' && t.pedido.diagnostico ? `<b>Medición lista.</b> Copiame esto: <code>${esc(t.mensaje)}</code>`
+      : t.estado === 'ok' ? `<b>¡Listo!</b> Tardó ${mmss(t.segundos)}. ${esc(t.mensaje)}` : t.estado === 'error' ? `<b>Se cortó.</b> ${esc(t.mensaje)}` : esc(t.mensaje)
   }
   if (!corriendo) return
   const a = t.avance
@@ -439,6 +442,12 @@ $('btn-datasets').onclick = async () => {
 $('btn-entrenar').onclick = async () => {
   try {
     await api('/api/entrenar', { fuentes: datasets, epocas: Number($('epocas').value) || 40 })
+    refrescar()
+  } catch (e) { mostrarGlobal(e.message) }
+}
+$('btn-medir').onclick = async () => {
+  try {
+    await api('/api/entrenar', { fuentes: datasets, diagnostico: true })
     refrescar()
   } catch (e) { mostrarGlobal(e.message) }
 }

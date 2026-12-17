@@ -101,3 +101,10 @@ def test_nombres_yolo_en_lista(tmp_path):
     f = tmp_path / 'data.yaml'
     f.write_text('names:\n  0: futsal-ball\n  1: player\n')
     assert EP._nombres_yolo(str(f)) == ['futsal-ball', 'player']
+
+
+def test_achicar_respeta_el_maximo():
+    partes = {'train': list(range(10000)), 'valid': list(range(100)), 'test': list(range(900))}
+    a = EP.achicar(partes)
+    assert len(a['train']) == EP.MAXIMO['train'] and len(set(a['train'])) == EP.MAXIMO['train']
+    assert a['valid'] == partes['valid'] and len(a['test']) == EP.MAXIMO['test']
