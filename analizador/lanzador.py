@@ -249,7 +249,15 @@ def leer_linea_entrenar(av, linea):
         if m:
             k, n = int(m.group(1)), int(m.group(2))
             f = re.search(r'faltan ~([\d.]+) min', s)
-            av.update(etapa='entrenar', pct=round(100 * k / n, 1), detalle=s, falta_min=float(f.group(1)) if f else None)
+            av.update(etapa='entrenar', pct=max(av.get('pct') or 0, round(100 * k / n, 1)), detalle=re.sub(r' · faltan.*$', '', s),
+                      falta_min=float(f.group(1)) if f else None)
+    elif s.startswith('Avance '):
+        m = re.match(r'Avance ([\d.]+)% · (.*?)(?: · faltan ~([\d.]+) min)?$', s)
+        if m:
+            av.update(etapa='entrenar', pct=float(m.group(1)), detalle='Entrenando: ' + m.group(2),
+                      falta_min=float(m.group(3)) if m.group(3) else av.get('falta_min'))
+    elif s.startswith('Lento:'):
+        av['aviso'] = s[6:].strip()
     elif s.startswith('GPU:'):
         av['gpu'] = s[4:].strip()
     elif s.startswith('Midiendo'):

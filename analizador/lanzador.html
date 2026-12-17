@@ -245,6 +245,7 @@
     <div id="entrenando" class="oculto">
       <div class="barra" id="barra-pelota"><i></i></div>
       <p class="chico"><span id="detalle-pelota"></span> <span class="dim" id="falta-pelota"></span></p>
+      <div class="caja aviso chico oculto" id="aviso-pelota"></div>
       <div class="fila"><button id="btn-detener-pelota">Detener</button></div>
     </div>
     <div id="resultado-pelota" class="caja oculto"></div>
@@ -396,6 +397,7 @@ function pintarLog() {
 }
 
 // ── detector de pelota ─────────────────────────────────────────────
+const formatoMin = (m) => m < 90 ? `${Math.round(m)} min` : `${dec(m / 60, 1)} horas`
 const logDe = (tipo) => tipo === 'instalacion' ? 'log-instalacion' : tipo === 'entrenamiento' ? 'log-entrenar' : 'log-analisis'
 let datasets = []
 function pintarPelota() {
@@ -422,7 +424,9 @@ function pintarPelota() {
   barra.classList.toggle('indef', a.pct == null)
   barra.querySelector('i').style.width = (a.pct ?? 0) + '%'
   $('detalle-pelota').textContent = a.detalle || 'Arrancando…'
-  $('falta-pelota').textContent = a.falta_min != null ? `faltan ~${a.falta_min < 1 ? '1' : Math.round(a.falta_min)} min` : ''
+  $('falta-pelota').textContent = a.falta_min != null ? `· faltan ~${a.falta_min < 1 ? '1' : formatoMin(a.falta_min)}` : ''
+  $('aviso-pelota').textContent = a.aviso || ''
+  $('aviso-pelota').classList.toggle('oculto', !a.aviso)
 }
 $('btn-datasets').onclick = async () => {
   try {

@@ -24,7 +24,6 @@ Necesita la GPU (en el procesador tarda días) y los paquetes de entrenamiento:
   pip install "rfdetr[train,loggers]"   (lo hace el Analizador con «Instalar lo que falta»)
 """
 import argparse
-import csv
 import glob
 import json
 import os
@@ -33,7 +32,6 @@ import re
 import shutil
 import sys
 import tempfile
-import threading
 import time
 import zipfile
 
@@ -231,29 +229,71 @@ def armar_recortes(partes, salida, semilla=0):
 
 
 # ── 2. entrenar ─────────────────────────────────────────────────────────────
-def _seguir_avance(carpeta, epocas, parar):
-    """Lee metrics.csv mientras entrena y avisa cada época terminada."""
-    vista = -1
-    t0 = time.time()
-    while not parar.is_set():
-        for ruta in glob.glob(os.path.join(carpeta, '**', 'metrics.csv'), recursive=True):
-            try:
-                with open(ruta, encoding='utf-8') as fh:
-                    filas = list(csv.DictReader(fh))
-            except OSError:
-                continue
-            ep = [int(float(f['epoch'])) for f in filas if f.get('epoch') not in (None, '')]
-            if ep and max(ep) > vista:
-                vista = max(ep)
-                mapa = [f for f in filas if any(k.startswith('val/') and 'map' in k.lower() and f.get(k) for k in f)]
-                txt = ''
-                if mapa:
-                    k = next(k for k in mapa[-1] if k.startswith('val/') and 'map' in k.lower() and mapa[-1].get(k))
-                    txt = f' · precisión en validación {float(mapa[-1][k]):.2f}'
-                hechas = vista + 1
-                resta = (time.time() - t0) / hechas * (epocas - hechas)
-                log(f'Época {hechas}/{epocas} lista{txt} · faltan ~{resta / 60:.0f} min')
-        parar.wait(10)
+AVISO_CADA_S = 30                 # cada cuánto se informa el avance dentro de una época
+LENTO_IMG_S = 3.0                 # menos imágenes por segundo que esto en la placa: algo anda mal
+
+
+def _callback_avance(lote):
+    """Un callback de Lightning que informa el avance real: lotes hechos, imágenes por segundo,
+    memoria de la placa, y cada época terminada con su precisión en validación."""
+    import pytorch_lightning as pl
+    import torch
+
+    class Avance(pl.Callback):
+        def on_train_start(self, trainer, module):
+            self.t0 = time.time()
+            self.ultimo = 0.0
+            self.imgs = 0
+            self.lento_avisado = False
+
+        def on_train_batch_end(self, trainer, module, outputs, batch, batch_idx):
+            self.imgs += lote
+            ahora = time.time()
+            if ahora - self.ultimo < AVISO_CADA_S:
+                return
+            self.ultimo = ahora
+            por_epoca = max(1, int(trainer.num_training_batches or 1))
+            total = por_epoca * max(1, trainer.max_epochs or 1)
+            hechos = trainer.current_epoch * por_epoca + batch_idx + 1
+            pasado = ahora - self.t0
+            ips = self.imgs / max(pasado, 1e-6)
+            resta = pasado / hechos * (total - hechos)
+            mem = ''
+            if torch.cuda.is_available():
+                usada = torch.cuda.max_memory_reserved() / 2 ** 30
+                tiene = torch.cuda.get_device_properties(0).total_memory / 2 ** 30
+                mem = f' · placa {usada:.1f} de {tiene:.1f} GB'
+            log(f'Avance {100 * hechos / total:.1f}% · época {trainer.current_epoch + 1}/{trainer.max_epochs} · '
+                f'lote {batch_idx + 1}/{por_epoca} · {ips:.1f} imágenes/s{mem} · faltan ~{resta / 60:.0f} min')
+            if torch.cuda.is_available() and pasado > 120 and ips < LENTO_IMG_S and not self.lento_avisado:
+                self.lento_avisado = True
+                log(f'Lento: {ips:.1f} imágenes por segundo (con placa deberían ser más de 10). Si la memoria de la '
+                    'placa está casi llena, Windows usa la memoria común y todo va decenas de veces más lento. '
+                    'Detenelo y mandame el detalle técnico.')
+
+        def on_validation_epoch_end(self, trainer, module):
+            if trainer.sanity_checking:
+                return
+            m = trainer.callback_metrics
+            clave = next((k for k in ('val/ema_mAP_50', 'val/mAP_50') if k in m), None)
+            txt = f' · precisión en validación {float(m[clave]):.2f}' if clave else ''
+            k, n = trainer.current_epoch + 1, trainer.max_epochs
+            pasado = time.time() - self.t0
+            log(f'Época {k}/{n} lista{txt} · faltan ~{pasado / k * (n - k) / 60:.0f} min')
+
+    return Avance()
+
+
+def _con_avance(callback):
+    """RF-DETR arma el Trainer de Lightning adentro de train(): se le agrega el callback."""
+    import rfdetr.training as T
+    original = T.build_trainer
+
+    def build_trainer(*a, **k):
+        k['extra_callbacks'] = list(k.get('extra_callbacks') or ()) + [callback]
+        return original(*a, **k)
+    T.build_trainer = build_trainer
+    return lambda: setattr(T, 'build_trainer', original)
 
 
 def entrenar(carpeta_datos, epocas, lote, salida):
@@ -263,17 +303,20 @@ def entrenar(carpeta_datos, epocas, lote, salida):
     except ImportError:
         raise SystemExit('Falta rfdetr o torch. En el Analizador: «Instalar lo que falta».')
     gpu = torch.cuda.is_available()
+    if not lote:
+        gb = torch.cuda.get_device_properties(0).total_memory / 2 ** 30 if gpu else 0
+        lote = 2 if gb < 5 else 4 if gb < 10 else 8
     log('GPU:', torch.cuda.get_device_name(0) if gpu else 'no (en el procesador tarda muchísimo: conviene una placa NVIDIA)')
     modelo = RFDETRNano()
-    parar = threading.Event()
-    hilo = threading.Thread(target=_seguir_avance, args=(salida, epocas, parar), daemon=True)
-    hilo.start()
+    if gpu:
+        log(f'Memoria de la placa: {torch.cuda.get_device_properties(0).total_memory / 2 ** 30:.1f} GB · lote {lote}')
+    restaurar = _con_avance(_callback_avance(lote))
     try:
         modelo.train(dataset_dir=carpeta_datos, epochs=epocas, batch_size=lote, grad_accum_steps=max(1, 16 // lote),
                      lr=1e-4, output_dir=salida, resolution=LADO, early_stopping=True, early_stopping_patience=8,
                      num_workers=0 if os.name == 'nt' else 2, tensorboard=False, progress_bar=None)
     finally:
-        parar.set()
+        restaurar()
     mejor = os.path.join(salida, 'checkpoint_best_total.pth')
     if not os.path.exists(mejor):
         cands = sorted(glob.glob(os.path.join(salida, '**', '*.pth'), recursive=True), key=os.path.getmtime)
@@ -319,7 +362,7 @@ def main():
     ap = argparse.ArgumentParser(description='Entrena el detector de pelota de futsal')
     ap.add_argument('fuentes', nargs='+', help='Uno o más datasets en formato COCO (zip o carpeta)')
     ap.add_argument('--epocas', type=int, default=40)
-    ap.add_argument('--lote', type=int, default=4, help='Imágenes por paso (4 entra en 6 GB de placa)')
+    ap.add_argument('--lote', type=int, default=0, help='Imágenes por paso (0 = según la memoria de la placa)')
     ap.add_argument('--sin-entrenar', action='store_true', help='Sólo armar los recortes (para revisar)')
     args = ap.parse_args()
     base = os.path.join(AQUI, 'entrenamiento')
