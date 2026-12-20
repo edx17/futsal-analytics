@@ -66,7 +66,9 @@ import pelota as PE  # noqa: E402
 import roles as RO  # noqa: E402
 
 PERSONA, PELOTA = 1, 37            # clases COCO del modelo preentrenado
-UMBRAL_PERSONA, UMBRAL_PELOTA = 0.35, 0.20
+# 0,25: los jugadores lejanos (cámara alta en la esquina) suelen salir con 0,25-0,40; lo que no está en
+# la cancha se descarta igual por dónde pisa
+UMBRAL_PERSONA, UMBRAL_PELOTA = 0.25, 0.20
 UMBRAL_PELOTA_FUTSAL = 0.30
 MODELO_PELOTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos', 'pelota_futsal.pth')
 MARGEN_CANCHA = 1.0                # metros fuera de las líneas que todavía cuentan como "en cancha"
@@ -156,7 +158,9 @@ def color_torso(img, caja, piso):
     """Color de la camiseta: el centro del torso, sin los píxeles que se parecen al piso."""
     x1, y1, x2, y2 = [int(v) for v in caja]
     h, w = y2 - y1, x2 - x1
-    torso = img[max(0, y1 + int(h * .20)):max(0, y1 + int(h * .45)), max(0, x1 + int(w * .30)):max(0, x2 - int(w * .30))]
+    # jugador lejano (caja chica): el centro del torso son dos o tres píxeles; se toma una franja más ancha
+    a, b, lado = (.15, .55, .20) if h < 60 else (.20, .45, .30)
+    torso = img[max(0, y1 + int(h * a)):max(0, y1 + int(h * b)), max(0, x1 + int(w * lado)):max(0, x2 - int(w * lado))]
     if torso.size < 30:
         return None
     lab = cv2.cvtColor(torso, cv2.COLOR_BGR2LAB).reshape(-1, 3).astype(np.float32)
@@ -187,6 +191,27 @@ def zonas_pelota(cal, alto, ancho, lado=576, solape=96):
     return sorted(set(zonas))
 
 
+def personas_recortes(full, por_zona, zonas, alto, ancho, borde=3):
+    """Junta las personas del cuadro entero con las de los recortes a tamaño real (cámara lejana).
+    full: (cajas, confs) del cuadro entero; por_zona: [(cajas, confs)] en coordenadas del recorte.
+    Se tiran las cajas cortadas por el borde de un recorte (los pies quedarían mal) y los repetidos."""
+    cajas, confs = [np.asarray(full[0], dtype=float).reshape(-1, 4)], [np.asarray(full[1], dtype=float).reshape(-1)]
+    for (x0, y0, x1, y1), (cz, cf) in zip(zonas, por_zona):
+        cz, cf = np.asarray(cz, dtype=float).reshape(-1, 4), np.asarray(cf, dtype=float).reshape(-1)
+        if not len(cz):
+            continue
+        cz = cz + [x0, y0, x0, y0]
+        ok = (((cz[:, 0] > x0 + borde) | (x0 == 0)) & ((cz[:, 1] > y0 + borde) | (y0 == 0))
+              & ((cz[:, 2] < x1 - borde) | (x1 >= ancho)) & ((cz[:, 3] < y1 - borde) | (y1 >= alto)))
+        cajas.append(cz[ok])
+        confs.append(cf[ok])
+    cajas, confs = np.concatenate(cajas), np.concatenate(confs)
+    if not len(cajas):
+        return cajas, confs
+    d = sv.Detections(xyxy=cajas, confidence=confs, class_id=np.zeros(len(cajas), int)).with_nms(threshold=0.5)
+    return d.xyxy, d.confidence
+
+
 def firma_modelo(ruta):
     """Algo que cambia si se reentrena el modelo (para no mezclar detecciones de dos modelos)."""
     if not ruta or not os.path.exists(ruta):
@@ -195,7 +220,7 @@ def firma_modelo(ruta):
 
 
 def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fina, carpeta, firma_calib,
-             modelo_pelota=None):
+             modelo_pelota=None, lejana=False):
     """Pasada 1: personas, color de camiseta y candidatos a pelota en cada cuadro (sin seguir todavía).
     Se guarda por bloques de un minuto: si se corta, al volver a correr sigue desde donde quedó."""
     cap = cv2.VideoCapture(ruta)
@@ -210,7 +235,8 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
     cache = BL.Cache(carpeta, {'video': os.path.basename(ruta), 'tam_bytes': os.path.getsize(ruta), 'ini': ini,
                                'fin': fin, 'paso': paso, 'modelo': modelo_nombre, 'pelota_fina': bool(pelota_fina),
                                'pelota_futsal': firma_modelo(modelo_pelota),
-                               'calibracion': firma_calib})
+                               'calibracion': firma_calib, 'umbral_persona': UMBRAL_PERSONA,
+                               'camara_lejana': bool(lejana)})
     faltan = [b for b in plan if not cache.listo(b[0])]
     n_total = (fin - ini + paso - 1) // paso
     log(f'Video: {fps:.2f} cuadros/s · analizo {fps_real:.1f} por segundo · {n_total} cuadros en {len(plan)} bloques'
@@ -239,9 +265,11 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
             except Exception:  # noqa: BLE001
                 pass
             log('Pelota: uso el detector entrenado con futsal en los recortes')
-        zonas = zonas_pelota(cal, alto, ancho) if (pelota_fina or modelo_pel) else []
+        zonas = zonas_pelota(cal, alto, ancho) if (pelota_fina or modelo_pel or lejana) else []
         if zonas:
             log(f'Pelota: además del cuadro entero, {len(zonas)} recortes a tamaño real por cuadro')
+        if lejana and zonas:
+            log('Cámara lejana: los jugadores también se buscan en los recortes (más lento)')
 
         def candidatos(dets_ball, offset=(0, 0)):
             ox, oy = offset
@@ -256,10 +284,23 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
             for (fr, img), rgb, det in zip(lote_imgs, imgs, dets):
                 t = (fr - ini) / fps
                 pers = det[(det.class_id == PERSONA) & (det.confidence >= UMBRAL_PERSONA)]
-                pies = cal.a_cancha(pers.get_anchors_coordinates(sv.Position.BOTTOM_CENTER))
+                cajas_p, confs_p = pers.xyxy, pers.confidence
+                recortes = [rgb[y0:y1, x0:x1] for x0, y0, x1, y1 in zonas] if zonas else []
+                dz_gen = None
+                if lejana and recortes:
+                    # el modelo general en los recortes: personas (y pelota, si no hay modelo de futsal)
+                    dz_gen = modelo.predict(recortes if len(recortes) > 1 else recortes[0], threshold=UMBRAL_PELOTA,
+                                            include_source_image=False)
+                    if not isinstance(dz_gen, list):
+                        dz_gen = [dz_gen]
+                    por_zona = [(d.xyxy[m], d.confidence[m]) for d in dz_gen
+                                for m in [(d.class_id == PERSONA) & (d.confidence >= UMBRAL_PERSONA)]]
+                    cajas_p, confs_p = personas_recortes((cajas_p, confs_p), por_zona, zonas, alto, ancho)
+                pies = cal.a_cancha(np.column_stack([(cajas_p[:, 0] + cajas_p[:, 2]) / 2, cajas_p[:, 3]])
+                                    if len(cajas_p) else np.zeros((0, 2)))
                 piso = color_piso(img, pts_piso)
                 personas = []
-                for caja, conf, (X, Y) in zip(pers.xyxy, pers.confidence, pies):
+                for caja, conf, (X, Y) in zip(cajas_p, confs_p, pies):
                     m = MARGEN_CANCHA
                     if not (np.isfinite(X) and -m < X < C.LARGO + m and -m < Y < C.ANCHO + m):
                         continue
@@ -269,14 +310,16 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
                                      'color': None if c is None else [round(float(v), 1) for v in c]})
                 # pelota: TODOS los candidatos (del cuadro entero y de los recortes); se elige después
                 cands = candidatos(det[det.class_id == PELOTA])
-                if zonas:
-                    recortes = [rgb[y0:y1, x0:x1] for x0, y0, x1, y1 in zonas]
-                    m_rec = modelo_pel or modelo
-                    dz = m_rec.predict(recortes if len(recortes) > 1 else recortes[0],
-                                       threshold=UMBRAL_PELOTA_FUTSAL if modelo_pel else UMBRAL_PELOTA,
-                                       include_source_image=False)
-                    if not isinstance(dz, list):
-                        dz = [dz]
+                if zonas and (pelota_fina or modelo_pel):
+                    if modelo_pel or dz_gen is None:
+                        m_rec = modelo_pel or modelo
+                        dz = m_rec.predict(recortes if len(recortes) > 1 else recortes[0],
+                                           threshold=UMBRAL_PELOTA_FUTSAL if modelo_pel else UMBRAL_PELOTA,
+                                           include_source_image=False)
+                        if not isinstance(dz, list):
+                            dz = [dz]
+                    else:
+                        dz = dz_gen  # ya corrió el modelo general en los recortes: no repetir
                     for (x0, y0, _, _), d in zip(zonas, dz):
                         # el modelo de futsal sólo conoce la pelota: todas sus detecciones cuentan
                         cands += candidatos(d if modelo_pel else d[d.class_id == PELOTA], (x0, y0))
@@ -394,7 +437,7 @@ def seguir(cuadros, fps_real):
     # Ojo: lost_track_buffer se expresa en cuadros de un video de 30 fps (la librería lo escala
     # con frame_rate). Antes se pasaba fps_real * 3 y a 10 fps eso era 1 s en vez de 3 s.
     trackers = {eq: ByteTrackTracker(lost_track_buffer=int(round(30 * PERDIDO_S)), frame_rate=fps_real,
-                                     track_activation_threshold=0.45, high_conf_det_threshold=0.5)
+                                     track_activation_threshold=0.30, high_conf_det_threshold=0.40)
                 for eq in ('A', 'B', 'otros')}
     base = {'A': 1000, 'B': 2000, 'otros': 3000}
     previos = []
@@ -923,6 +966,8 @@ def main():
                     help='Usar el detector de pelota entrenado con futsal (modelos/pelota_futsal.pth) si está')
     ap.add_argument('--pelota-fina', choices=['auto', 'si', 'no'], default='auto',
                     help='Buscar la pelota también en recortes a tamaño real (más lento; auto = sí con GPU)')
+    ap.add_argument('--camara-lejana', choices=['si', 'no'], default='no',
+                    help='Cámara alta o lejana: buscar jugadores también en recortes a tamaño real (2 a 3 veces más lento)')
     ap.add_argument('--apariencia', choices=['si', 'no'], default='si',
                     help='Reconocer a cada jugador por su apariencia para no mezclarlos (baja un modelo de 8,7 MB)')
     ap.add_argument('--dorsales', choices=['si', 'no'], default='si',
@@ -961,7 +1006,7 @@ def main():
     fina = args.pelota_fina == 'si' or (args.pelota_fina == 'auto' and torch.cuda.is_available())
     m_pel = MODELO_PELOTA if args.pelota_futsal == 'auto' and os.path.exists(MODELO_PELOTA) else None
     cuadros, fps_real, seg = detectar(ruta, desde, duracion, cal, args.fps, lote, args.modelo, fina, args.salida, firma_calib,
-                                      m_pel)
+                                      m_pel, args.camara_lejana == 'si')
     if not cuadros:
         sys.exit('No se analizó ningún cuadro.')
     if args.apariencia == 'si':

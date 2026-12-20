@@ -505,7 +505,8 @@ def armar_comando(p):
     carpeta = os.path.join(RESULTADOS, carpeta_segura(p.get('nombre')))
     cmd = [sys.executable, SCRIPT, '--video', video, '--desde', f'{desde:g}', '--duracion', f'{duracion:g}',
            '--salida', carpeta, '--fps', str(calidad['fps']), '--modelo', calidad['modelo'],
-           '--largo', f'{largo:g}', '--ancho', f'{ancho:g}', '--no-abrir']
+           '--largo', f'{largo:g}', '--ancho', f'{ancho:g}', '--no-abrir',
+           '--camara-lejana', 'si' if p.get('lejana') else 'no']
     otra = (p.get('calib_de') or '').strip()
     if otra:
         ruta = os.path.join(RESULTADOS, carpeta_segura(otra), 'calibracion.json')
