@@ -143,3 +143,25 @@ def test_ofrece_actualizar_a_partidos_de_una_version_anterior(tmp_path):
         return L._resumen_partido(str(pj))
     assert not resumen('a.json', {'firma_seguimientos': 'abc'})['actual']  # sin apariencia
     assert resumen('b.json', {'firma_seguimientos': 'abc', 'analisis': L.EX.ANALISIS})['actual']
+
+
+def test_arregla_opencv_sin_ventanas_antes_de_analizar(tmp_path, monkeypatch):
+    """rfdetr/supervision traen opencv-python-headless: sin arreglo, la ventana de calibración no abre."""
+    corridos = []
+    monkeypatch.setattr(L, 'opencv_sin_ventanas', lambda: True)
+    t = L.Tarea('analisis', {})
+    monkeypatch.setattr(t, 'correr', lambda cmd, cwd=None: corridos.append(cmd) or 0)
+    L.analizar(L.Estado('uv'), t, ['analizar'], str(tmp_path / 'p'), recalibrar=False)
+    assert corridos[0][:3] == ['uv', 'pip', 'uninstall'] and 'opencv-python-headless' in corridos[0]
+    assert 'opencv-python' in corridos[1] and '--reinstall-package' in corridos[1]
+    assert corridos[2] == ['analizar']
+
+
+def test_si_no_se_puede_arreglar_opencv_no_analiza(tmp_path, monkeypatch):
+    corridos = []
+    monkeypatch.setattr(L, 'opencv_sin_ventanas', lambda: True)
+    t = L.Tarea('analisis', {})
+    monkeypatch.setattr(t, 'correr', lambda cmd, cwd=None: corridos.append(cmd) or 1)
+    L.analizar(L.Estado(None), t, ['analizar'], str(tmp_path / 'p'), recalibrar=False)
+    assert t.estado == 'error' and 'OpenCV' in t.mensaje
+    assert ['analizar'] not in corridos and '-y' in corridos[0]

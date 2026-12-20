@@ -360,7 +360,12 @@ def calibrar_interactivo(img, ruta_salida):
             estado['clic'] = (x / esc, y / esc)
 
     ventana = 'Calibrar cancha - VirtualClub'
-    cv2.namedWindow(ventana, cv2.WINDOW_AUTOSIZE)
+    try:
+        cv2.namedWindow(ventana, cv2.WINDOW_AUTOSIZE)
+    except cv2.error:
+        raise SystemExit('Este OpenCV no puede abrir ventanas (está instalado opencv-python-headless). '
+                         'Cerrá y volvé a abrir el Analizador y tocá «Analizar»: lo arregla solo. '
+                         'A mano: pip uninstall opencv-python-headless  y  pip install --force-reinstall --no-deps opencv-python')
     cv2.setMouseCallback(ventana, on_mouse)
 
     while True:
