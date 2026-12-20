@@ -65,6 +65,34 @@ def version(paquete):
         return None
 
 
+def opencv_sin_ventanas():
+    """La IA (rfdetr, supervision) trae opencv-python-headless, que es OpenCV SIN ventanas. Si está
+    instalado pisa al OpenCV normal y la ventana para marcar la cancha no se abre
+    («The function is not implemented… namedWindowImpl»)."""
+    try:
+        md.version('opencv-python-headless')
+        return True
+    except md.PackageNotFoundError:
+        return False
+
+
+def pasos_arreglar_opencv(est):
+    """Saca el OpenCV sin ventanas y reinstala el normal (comparten carpeta: hay que reponerlo entero)."""
+    if est.uv:
+        return [[est.uv, 'pip', 'uninstall', '--python', sys.executable, 'opencv-python-headless'],
+                [est.uv, 'pip', 'install', '--python', sys.executable, '--reinstall-package', 'opencv-python', 'opencv-python']]
+    return [[sys.executable, '-m', 'pip', 'uninstall', '-y', 'opencv-python-headless'],
+            [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--force-reinstall', '--no-deps', 'opencv-python']]
+
+
+def arreglar_opencv(est, tarea):
+    """Si hace falta, deja OpenCV con ventanas. Devuelve False si no se pudo."""
+    if not opencv_sin_ventanas():
+        return True
+    tarea.anotar('Arreglo OpenCV para que se abra la ventana de calibración (una sola vez)…')
+    return all(tarea.correr(cmd) == 0 for cmd in pasos_arreglar_opencv(est))
+
+
 _gpu = {'listo': False, 'nombre': None}
 
 
@@ -319,7 +347,7 @@ def entrenar(est, tarea, fuentes, epocas, diagnostico=False):
         tarea.anotar('Instalando lo que hace falta para entrenar (una sola vez)…')
         pip = ([est.uv, 'pip', 'install', '--python', sys.executable] if est.uv
                else [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check'])
-        if tarea.correr(pip + ['rfdetr[train,loggers]']) != 0:
+        if tarea.correr(pip + ['rfdetr[train,loggers]']) != 0 or not arreglar_opencv(est, tarea):
             tarea.estado, tarea.mensaje, tarea.fin = 'error', 'No se pudo instalar lo de entrenamiento.', time.time()
             return
     cmd = [sys.executable, '-u', os.path.join(AQUI, 'entrenar_pelota.py'), *fuentes, '--epocas', str(epocas)]
@@ -430,8 +458,12 @@ def instalar(est, tarea):
             break
     else:
         _cuda['version_torch'] = None
-        tarea.estado = 'ok'
-        tarea.mensaje = 'Todo instalado.'
+        if arreglar_opencv(est, tarea):
+            tarea.estado = 'ok'
+            tarea.mensaje = 'Todo instalado.'
+        else:
+            tarea.estado = 'error'
+            tarea.mensaje = 'No se pudo dejar lista la ventana de calibración. Fijate la conexión a internet y probá de nuevo.'
     tarea.fin = time.time()
 
 
@@ -492,6 +524,11 @@ def analizar(est, tarea, cmd, carpeta, recalibrar):
             os.replace(vieja, os.path.join(carpeta, f'calibracion_vieja_{int(time.time())}.json'))
     with open(os.path.join(carpeta, 'pedido.json'), 'w', encoding='utf-8') as fh:
         json.dump(tarea.pedido, fh, ensure_ascii=False, indent=1)
+    if not arreglar_opencv(est, tarea):
+        tarea.estado = 'error'
+        tarea.mensaje = 'No se pudo arreglar OpenCV para la ventana de calibración. Fijate la conexión a internet y «Analizar» de nuevo.'
+        tarea.fin = time.time()
+        return
     codigo = tarea.correr(cmd)
     if tarea.estado == 'detenido':
         tarea.mensaje = 'Lo detuviste. Lo que ya estaba hecho queda guardado: «Analizar» de nuevo y sigue desde ahí.'
