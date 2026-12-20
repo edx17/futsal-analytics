@@ -64,9 +64,12 @@ def test_armar_comando(tmp_path, monkeypatch):
     assert cmd[i('--desde') + 1] == '65' and cmd[i('--duracion') + 1] == '300'
     assert cmd[i('--fps') + 1] == '5' and cmd[i('--modelo') + 1] == 'small'
     assert cmd[i('--largo') + 1] == '38' and '--no-abrir' in cmd
+    assert cmd[i('--camara-lejana') + 1] == 'no'
     # hasta el final
     cmd, _ = L.armar_comando({'video': 'https://youtu.be/x', 'nombre': 'p', 'todo': True})
     assert cmd[cmd.index('--duracion') + 1] == '0'
+    cmd, _ = L.armar_comando({'video': 'https://youtu.be/x', 'nombre': 'p', 'lejana': True})
+    assert cmd[cmd.index('--camara-lejana') + 1] == 'si'
 
 
 @pytest.mark.parametrize('pedido, error', [
