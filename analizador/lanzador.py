@@ -174,6 +174,7 @@ def partidos():
             continue
         pj = os.path.join(c, 'partido.json')
         info = {'nombre': n, 'terminado': os.path.exists(pj), 'calibrado': os.path.exists(os.path.join(c, 'calibracion.json')),
+                'diagnostico': os.path.exists(os.path.join(c, 'diagnostico.jpg')),
                 'fecha': os.path.getmtime(c), 'error_m': None, 'duracion_s': None, 'pedido': None}
         try:
             with open(os.path.join(c, 'pedido.json'), encoding='utf-8') as fh:
@@ -708,7 +709,8 @@ def crear_manejador(est, token, pagina):
                         archivo = {'carpeta': carpeta, 'json': os.path.join(carpeta, 'partido.json'),
                                    'informe': os.path.join(carpeta, 'informe.html'),
                                    'video': os.path.join(carpeta, 'resultado.mp4'),
-                                   'calibracion': os.path.join(carpeta, 'calibracion.jpg')}.get(que)
+                                   'calibracion': os.path.join(carpeta, 'calibracion.jpg'),
+                                   'diagnostico': os.path.join(carpeta, 'diagnostico.jpg')}.get(que)
                         if not archivo or not os.path.exists(archivo):
                             raise ValueError('Ese archivo no está.')
                         abrir(archivo, seleccionar=(que == 'json'))
