@@ -212,6 +212,56 @@ def personas_recortes(full, por_zona, zonas, alto, ancho, borde=3):
     return d.xyxy, d.confidence
 
 
+def px_por_metro(cal, x, y):
+    """Cuántos píxeles mide un metro de piso en ese punto de la imagen (None si no es piso)."""
+    P = cal.a_cancha([[x, y]])[0]
+    if not np.isfinite(P).all():
+        return None
+    q = cal.a_imagen([P, P + [1, 0], P + [0, 1]])
+    if not np.isfinite(q).all():
+        return None
+    return float((np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[0])) / 2)
+
+
+def zonas_zoom(cal, alto, ancho, lado=288, solape=48, max_px_m=35):
+    """Recortes chicos de la parte lejana de la cancha, para mirarlos agrandados al doble: ahí un
+    jugador mide pocos píxeles y ni a tamaño real lo ve el detector."""
+    zonas = []
+    for z in zonas_pelota(cal, alto, ancho, lado, solape):
+        e = px_por_metro(cal, (z[0] + z[2]) / 2, (z[1] + z[3]) / 2)
+        if e is not None and e < max_px_m:
+            zonas.append(z)
+    return zonas
+
+
+VERDE, NARANJA, ROJO = (60, 200, 60), (0, 150, 255), (40, 40, 230)
+
+
+def dibujar_diagnostico(img, cal, dets, zonas=(), zonas_z=()):
+    """Una imagen para ver dónde se pierden jugadores: cada detección con su seguridad.
+    dets: [(caja, conf, motivo)] con motivo None (aceptada), 'baja' o 'fuera'."""
+    out = C.dibujar_sobre_video(img, cal, (0, 200, 200), 1)
+    for (x0, y0, x1, y1) in zonas:
+        cv2.rectangle(out, (x0, y0), (x1 - 1, y1 - 1), (120, 120, 120), 1)
+    for (x0, y0, x1, y1) in zonas_z:
+        cv2.rectangle(out, (x0, y0), (x1 - 1, y1 - 1), (200, 120, 0), 1)
+    for caja, conf, motivo in dets:
+        x1, y1, x2, y2 = [int(v) for v in caja]
+        color = VERDE if motivo is None else (NARANJA if motivo == 'baja' else ROJO)
+        cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
+        cv2.putText(out, f'{conf:.2f}', (x1, max(12, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
+    n = {k: sum(1 for d in dets if d[2] == k) for k in (None, 'baja', 'fuera')}
+    textos = [(f'Verde: jugador aceptado ({n[None]})', VERDE),
+              (f'Naranja: poca seguridad, se descarta ({n["baja"]})', NARANJA),
+              (f'Rojo: pisa fuera de la cancha, se descarta ({n["fuera"]})', ROJO)]
+    if zonas_z:
+        textos.append(('Celeste: zona lejana mirada con zoom x2', (200, 120, 0)))
+    cv2.rectangle(out, (0, 0), (520, 14 + 22 * len(textos)), (0, 0, 0), -1)
+    for i, (t, c) in enumerate(textos):
+        cv2.putText(out, t, (8, 24 + 22 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.55, c, 1, cv2.LINE_AA)
+    return out
+
+
 def firma_modelo(ruta):
     """Algo que cambia si se reentrena el modelo (para no mezclar detecciones de dos modelos)."""
     if not ruta or not os.path.exists(ruta):
@@ -236,7 +286,7 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
                                'fin': fin, 'paso': paso, 'modelo': modelo_nombre, 'pelota_fina': bool(pelota_fina),
                                'pelota_futsal': firma_modelo(modelo_pelota),
                                'calibracion': firma_calib, 'umbral_persona': UMBRAL_PERSONA,
-                               'camara_lejana': bool(lejana)})
+                               'camara_lejana': 'zoom2' if lejana else False})
     faltan = [b for b in plan if not cache.listo(b[0])]
     n_total = (fin - ini + paso - 1) // paso
     log(f'Video: {fps:.2f} cuadros/s · analizo {fps_real:.1f} por segundo · {n_total} cuadros en {len(plan)} bloques'
@@ -268,8 +318,11 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
         zonas = zonas_pelota(cal, alto, ancho) if (pelota_fina or modelo_pel or lejana) else []
         if zonas:
             log(f'Pelota: además del cuadro entero, {len(zonas)} recortes a tamaño real por cuadro')
+        zonas_z = zonas_zoom(cal, alto, ancho) if lejana else []
         if lejana and zonas:
-            log('Cámara lejana: los jugadores también se buscan en los recortes (más lento)')
+            log(f'Cámara lejana: los jugadores también se buscan en los recortes y en {len(zonas_z)} '
+                'zonas lejanas agrandadas al doble (más lento)')
+        diag = {'hecho': False}
 
         def candidatos(dets_ball, offset=(0, 0)):
             ox, oy = offset
@@ -283,31 +336,52 @@ def detectar(ruta, desde, duracion, cal, fps_an, lote, modelo_nombre, pelota_fin
                 dets = [dets]
             for (fr, img), rgb, det in zip(lote_imgs, imgs, dets):
                 t = (fr - ini) / fps
-                pers = det[(det.class_id == PERSONA) & (det.confidence >= UMBRAL_PERSONA)]
-                cajas_p, confs_p = pers.xyxy, pers.confidence
+                pers = det[det.class_id == PERSONA]  # todas (>= UMBRAL_PELOTA): se filtran abajo
                 recortes = [rgb[y0:y1, x0:x1] for x0, y0, x1, y1 in zonas] if zonas else []
-                dz_gen = None
+                dz_gen, por_zona, zonas_p = None, [], []
                 if lejana and recortes:
                     # el modelo general en los recortes: personas (y pelota, si no hay modelo de futsal)
                     dz_gen = modelo.predict(recortes if len(recortes) > 1 else recortes[0], threshold=UMBRAL_PELOTA,
                                             include_source_image=False)
                     if not isinstance(dz_gen, list):
                         dz_gen = [dz_gen]
-                    por_zona = [(d.xyxy[m], d.confidence[m]) for d in dz_gen
-                                for m in [(d.class_id == PERSONA) & (d.confidence >= UMBRAL_PERSONA)]]
-                    cajas_p, confs_p = personas_recortes((cajas_p, confs_p), por_zona, zonas, alto, ancho)
+                    por_zona += [(d.xyxy[d.class_id == PERSONA], d.confidence[d.class_id == PERSONA]) for d in dz_gen]
+                    zonas_p += zonas
+                if zonas_z:
+                    # lo lejano, agrandado al doble: el jugador pasa de ~20 a ~40 píxeles
+                    grandes = [cv2.resize(rgb[y0:y1, x0:x1], None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR)
+                               for x0, y0, x1, y1 in zonas_z]
+                    dzz = modelo.predict(grandes if len(grandes) > 1 else grandes[0], threshold=UMBRAL_PELOTA,
+                                         include_source_image=False)
+                    if not isinstance(dzz, list):
+                        dzz = [dzz]
+                    por_zona += [(d.xyxy[d.class_id == PERSONA] / 2, d.confidence[d.class_id == PERSONA]) for d in dzz]
+                    zonas_p += zonas_z
+                cajas_p, confs_p = personas_recortes((pers.xyxy, pers.confidence), por_zona, zonas_p, alto, ancho)
                 pies = cal.a_cancha(np.column_stack([(cajas_p[:, 0] + cajas_p[:, 2]) / 2, cajas_p[:, 3]])
                                     if len(cajas_p) else np.zeros((0, 2)))
                 piso = color_piso(img, pts_piso)
-                personas = []
+                personas, vistas = [], []
                 for caja, conf, (X, Y) in zip(cajas_p, confs_p, pies):
                     m = MARGEN_CANCHA
-                    if not (np.isfinite(X) and -m < X < C.LARGO + m and -m < Y < C.ANCHO + m):
+                    if conf < UMBRAL_PERSONA:
+                        vistas.append((caja, float(conf), 'baja'))
                         continue
+                    if not (np.isfinite(X) and -m < X < C.LARGO + m and -m < Y < C.ANCHO + m):
+                        vistas.append((caja, float(conf), 'fuera'))
+                        continue
+                    vistas.append((caja, float(conf), None))
                     c = color_torso(img, caja, piso)
                     personas.append({'caja': [int(v) for v in caja], 'conf': round(float(conf), 3),
                                      'x': round(float(X), 3), 'y': round(float(Y), 3),
                                      'color': None if c is None else [round(float(v), 1) for v in c]})
+                if not diag['hecho']:
+                    diag['hecho'] = True
+                    ruta_d = os.path.join(carpeta, 'diagnostico.jpg')
+                    cv2.imwrite(ruta_d, dibujar_diagnostico(img, cal, vistas, zonas if lejana else (), zonas_z))
+                    log(f'Diagnóstico de un cuadro: {len(personas)} jugadores aceptados, '
+                        f'{sum(v[2] == "baja" for v in vistas)} con poca seguridad, '
+                        f'{sum(v[2] == "fuera" for v in vistas)} fuera de la cancha → {ruta_d}')
                 # pelota: TODOS los candidatos (del cuadro entero y de los recortes); se elige después
                 cands = candidatos(det[det.class_id == PELOTA])
                 if zonas and (pelota_fina or modelo_pel):

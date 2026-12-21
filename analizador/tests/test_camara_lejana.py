@@ -34,3 +34,26 @@ def test_color_de_jugador_chico():
 
 def test_umbrales_para_jugadores_lejanos():
     assert A.UMBRAL_PERSONA <= 0.25
+
+
+def test_zoom_solo_en_la_parte_lejana(monkeypatch):
+    grilla = [(0, 0, 288, 288), (0, 500, 288, 788)]
+    monkeypatch.setattr(A, 'zonas_pelota', lambda *a, **k: grilla)
+    monkeypatch.setattr(A, 'px_por_metro', lambda cal, x, y: 15 if y < 400 else 80)  # arriba = lejos
+    assert A.zonas_zoom(None, 1080, 1920) == [grilla[0]]
+
+
+def test_diagnostico_marca_cada_deteccion():
+    class Cal:  # sin líneas de cancha que dibujar
+        pass
+    import cancha as C
+    orig = C.dibujar_sobre_video
+    C.dibujar_sobre_video = lambda img, cal, *a: img.copy()
+    try:
+        img = np.zeros((300, 600, 3), np.uint8)
+        dets = [((100, 150, 120, 200), 0.8, None), ((200, 150, 220, 200), 0.22, 'baja'),
+                ((300, 150, 320, 200), 0.5, 'fuera')]
+        out = A.dibujar_diagnostico(img, Cal(), dets, zonas_z=[(400, 100, 500, 200)])
+    finally:
+        C.dibujar_sobre_video = orig
+    assert tuple(out[175, 100]) == A.VERDE and tuple(out[175, 200]) == A.NARANJA and tuple(out[175, 300]) == A.ROJO

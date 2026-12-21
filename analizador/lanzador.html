@@ -466,6 +466,7 @@ function pintarPartidos() {
       ${p.error_m != null ? `<span class="chip ${p.error_m > 0.5 ? 'aviso' : ''}">calibración ±${dec(p.error_m, 2)} m</span>` : ''}
       ${p.terminado && !p.actual && p.pedido ? `<button class="chico primario" data-retomar="${esc(p.nombre)}" data-fotos="1" title="Vuelve a armar el partido con la última versión del analizador: mejor seguimiento de cada jugador, reconocimiento por apariencia, fotos y clips. No vuelve a detectar ni a calibrar: tarda unos minutos.">Actualizar</button>` : ''}
       ${p.terminado ? `<button class="chico" data-abrir="json" data-partido="${esc(p.nombre)}">partido.json</button>` : (p.pedido ? `<button class="chico" data-retomar="${esc(p.nombre)}">Retomar</button>` : '')}
+      ${p.diagnostico ? `<button class="chico" data-abrir="diagnostico" data-partido="${esc(p.nombre)}" title="Un cuadro del video con cada persona detectada: verde aceptada, naranja poca seguridad, rojo fuera de la cancha. Sirve para ver dónde se pierden jugadores.">Diagnóstico</button>` : ''}
       <button class="chico" data-abrir="carpeta" data-partido="${esc(p.nombre)}">Carpeta</button>
     </li>`).join('') : '<li class="dim">Todavía ninguno.</li>'
 }
