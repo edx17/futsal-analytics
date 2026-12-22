@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ZONAS, etiquetaZona, normalizarArquero, arqueroVacio, zonasTapadas, textoPecheras, distanciaM, materialesDelDibujo,
-  normalizarSesion, materialesSesion, minutosSesion, rematesSesion, cargaSesion, registrar, conteo, efectividad, totalArquero,
+  textoQuienes, destinoRemate, normalizarSesion, materialesSesion, minutosSesion, rematesSesion, cargaSesion, registrar, conteo, efectividad, totalArquero,
 } from '../modelo';
 
 const porId = {
@@ -78,5 +78,24 @@ describe('registro en la cancha', () => {
     r = registrar(r, '2', 'j1', 'gol');
     r = registrar(r, '2', 'j2', 'limpia');
     expect(totalArquero(r, 'j1')).toEqual({ limpia: 1, rebote: 0, gol: 1 });
+  });
+});
+
+describe('ajustes de la ficha', () => {
+  it('«Situacional» de antes pasa a «Analítico» y el lanzador viejo a la lista', () => {
+    const a = normalizarArquero({ momento: 'situacional', lanzador: 'Otro arquero' });
+    expect(a.momento).toBe('analitico');
+    expect(a.lanzadores).toEqual(['Otro arquero']);
+  });
+  it('los arqueros por nombre cuentan solos', () => {
+    const a = normalizarArquero({ arqueros_ids: [3, 7], arqueros_nombres: ['Pérez', 'Gómez'], lanzadores: ['Entrenador', 'Jugador de campo'] });
+    expect(a.arqueros).toBe(2);
+    expect(textoQuienes(a)).toBe('Pérez, Gómez · patea entrenador / jugador de campo');
+  });
+  it('los remates se reparten entre las franjas marcadas; sin zonas, al palo lejano', () => {
+    expect([0, 1, 2].map((k) => destinoRemate({ x: 0, y: 6 }, k, [1, 9]))).toEqual([-1, 1, -1]);
+    expect(destinoRemate({ x: -8, y: 0 }, 0, [])).toBe(1.1);
+    expect(destinoRemate({ x: 5, y: 4 }, 0, [])).toBe(-1.1);
+    expect(destinoRemate({ x: 0, y: 7 }, 0, [])).toBe(0);
   });
 });

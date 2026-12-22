@@ -4,7 +4,7 @@ import FiltrosTareas from '../../components/FiltrosTareas';
 import PortadaVideo from '../../components/PortadaVideo';
 import { ArcoArquero, MiniArco } from '../../arqueros/Graficos';
 import '../../arqueros/arqueros.css';
-import { esTareaArquero, etiquetaZona, textoPecheras, rematesTarea, MATERIALES, MOMENTOS } from '../../arqueros/modelo';
+import { esTareaArquero, etiquetaZona, textoPecheras, rematesTarea, textoQuienes, MATERIALES, MOMENTOS } from '../../arqueros/modelo';
 import { NATURALEZAS, FASES, FORMATOS, subfasesDe, etiquetaFase, etiquetaFormato, colorFase, leerFase } from '../../utils/taxonomiaTareas';
 
 /* BANCO DE TAREAS · interfaz moderna
@@ -64,10 +64,10 @@ function Carta({ t, abrir, getIconoTarea }) {
 function FichaArquero({ a }) {
   const mat = MATERIALES.filter((m) => a.materiales?.[m.id]).map((m) => `${m.label}: ${a.materiales[m.id]}${m.id === 'vallas' ? ` (${a.valla_cm} cm)` : ''}`);
   const filas = [
-    ['Temas', (a.temas || []).join(' · ')], ['Situación', (a.situaciones || []).join(' · ')],
-    ['Momento', MOMENTOS.find((m) => m.id === a.momento)?.label], ['Quiénes', `${a.arqueros} arq.${a.alternados ? ' alternados' : ''} · patea ${String(a.lanzador || '').toLowerCase()}`],
+    ['Contenido', (a.temas || []).join(' · ')], ['Situación', (a.situaciones || []).join(' · ')],
+    ['Momento', MOMENTOS.find((m) => m.id === (a.momento === 'situacional' ? 'analitico' : a.momento))?.label], ['Quiénes', textoQuienes(a)],
     ['Zonas del arco', (a.zonas || []).map(etiquetaZona).join(' · ')], ['Tipo de pelota', (a.tipos_pelota || []).join(' · ')],
-    ['Volumen', a.series && a.reps ? `${a.series} × ${a.reps} = ${rematesTarea(a)} remates · ${a.trabajo_s}″ de trabajo, ${a.pausa_s}″ de pausa` : ''],
+    ['Volumen', a.series && a.reps ? `${a.series} × ${a.reps} = ${rematesTarea(a)} remates · ${a.pausa_s}″ de pausa` : ''],
     ['Materiales', mat.join(' · ')], ['Parada buena', a.criterio], ['Progresión', a.progresion],
   ].filter(([, x]) => x);
   return (
