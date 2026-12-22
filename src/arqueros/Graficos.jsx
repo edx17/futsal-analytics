@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react';
-import { ALTURAS, AREA, distanciaM } from './modelo';
+import { ALTURAS, AREA, destinoRemate } from './modelo';
 
 /* ARQUEROS · los dibujos: el arco de frente (zonas, alturas y pecheras), el
  * área vista de arriba (pelotas, conos, vallas…) y un arco chico para listas.
@@ -73,7 +73,7 @@ export const ArcoArquero = forwardRef(function ArcoArquero({ zonas = [], pechera
 const PX = 40; const ANCHO = AREA.ancho * PX; const MARGEN = 20;
 const aX = (x) => ANCHO / 2 + x * PX; const aY = (y) => MARGEN + y * PX;
 
-export function AreaArquero({ elementos = [], onTocar, onQuitar }) {
+export function AreaArquero({ elementos = [], zonas = [], onTocar, onQuitar }) {
   const tocar = (ev) => {
     if (!onTocar) return;
     const svg = ev.currentTarget; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
@@ -105,7 +105,7 @@ export function AreaArquero({ elementos = [], onTocar, onQuitar }) {
       {/* los remates: de cada pelota al arco */}
       <g stroke="#fff" strokeWidth="2.5" strokeDasharray="8 6" fill="none" pointerEvents="none">
         {elementos.filter((e) => e.tipo === 'pelota').map((e, i) => (
-          <line key={i} x1={aX(e.x)} y1={aY(e.y)} x2={aX(Math.max(-1.2, Math.min(1.2, e.x * 0.12)))} y2={aY(0) + 6} />
+          <line key={i} x1={aX(e.x)} y1={aY(e.y)} x2={aX(destinoRemate(e, i, zonas))} y2={aY(0) + 6} />
         ))}
       </g>
       {elementos.map((e, i) => {
@@ -114,8 +114,7 @@ export function AreaArquero({ elementos = [], onTocar, onQuitar }) {
         const props = { key: i, onClick: quitar, className: onQuitar ? 'aq-el tocable' : 'aq-el' };
         if (e.tipo === 'pelota') {
           return (
-            <g {...props}><circle cx={x} cy={y} r="13" fill="#fff" /><text x={x} y={y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#111">{numero[i]}</text>
-              <text x={x} y={y + 30} textAnchor="middle" fontSize="12" fill="#fff">{distanciaM(e)} m</text></g>
+            <g {...props}><circle cx={x} cy={y} r="13" fill="#fff" /><text x={x} y={y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#111">{numero[i]}</text></g>
           );
         }
         if (e.tipo === 'cono') return <g {...props}><path d={`M${x - 9},${y + 8} l9,-17 l9,17z`} fill="#f97316" /></g>;

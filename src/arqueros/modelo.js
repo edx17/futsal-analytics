@@ -19,8 +19,8 @@ export const SITUACIONES = ['Ataque posicional rival', 'Remate de media distanci
 export const MOMENTOS = [
   { id: 'activacion', label: 'Activación' },
   { id: 'tecnica', label: 'Técnica' },
-  { id: 'situacional', label: 'Situacional' },
-  { id: 'grupo', label: 'Con el grupo' },
+  { id: 'analitico', label: 'Analítico' },
+  { id: 'grupo', label: 'Global' },
 ];
 export const LANZADORES = ['Entrenador', 'Jugador de campo', 'Otro arquero', 'Pared / rebote'];
 export const TIPOS_PELOTA = ['Rasante', 'A media altura', 'Alta', 'Con pique', 'Vaselina', 'Desviada'];
@@ -65,9 +65,9 @@ const n = (x, def = 0) => (Number.isFinite(Number(x)) ? Number(x) : def);
 const lista = (x) => (Array.isArray(x) ? x : []);
 
 export const arqueroVacio = () => ({
-  temas: [], situaciones: [], momento: 'tecnica', arqueros: 1, alternados: false, lanzador: 'Entrenador',
+  temas: [], situaciones: [], momento: 'tecnica', arqueros: 1, arqueros_ids: [], arqueros_nombres: [], lanzadores: ['Entrenador'],
   zonas: [], tipos_pelota: [], pecheras: [], elementos: [], materiales: { pelotas: 10 }, valla_cm: 30,
-  series: 3, reps: 6, trabajo_s: 25, pausa_s: 60, criterio: '', progresion: '',
+  series: 3, reps: 6, pausa_s: 60,
 });
 
 /* Lo que venga de la base, completado y saneado. */
@@ -75,15 +75,19 @@ export function normalizarArquero(a) {
   const base = arqueroVacio();
   if (!a || typeof a !== 'object') return base;
   const materiales = {};
+  const ids = lista(a.arqueros_ids).map(String);
+  const lanzadores = lista(a.lanzadores ?? (a.lanzador ? [a.lanzador] : [])).filter((l) => LANZADORES.includes(l));
   for (const m of MATERIALES) { const v = Math.max(0, Math.round(n(a.materiales?.[m.id]))); if (v) materiales[m.id] = v; }
   return {
     ...base,
     temas: lista(a.temas).filter((t) => TEMAS.includes(t)),
     situaciones: lista(a.situaciones).filter((t) => SITUACIONES.includes(t)),
-    momento: MOMENTOS.some((m) => m.id === a.momento) ? a.momento : base.momento,
-    arqueros: Math.min(4, Math.max(1, Math.round(n(a.arqueros, 1)))),
-    alternados: !!a.alternados,
-    lanzador: LANZADORES.includes(a.lanzador) ? a.lanzador : base.lanzador,
+    /* «Situacional» pasó a llamarse «Analítico» */
+    momento: a.momento === 'situacional' ? 'analitico' : MOMENTOS.some((m) => m.id === a.momento) ? a.momento : base.momento,
+    arqueros: ids.length || Math.min(4, Math.max(1, Math.round(n(a.arqueros, 1)))),
+    arqueros_ids: ids,
+    arqueros_nombres: lista(a.arqueros_nombres).map(String).slice(0, ids.length),
+    lanzadores: lanzadores.length ? lanzadores : base.lanzadores,
     zonas: [...new Set(lista(a.zonas).map(Number).filter((z) => z >= 1 && z <= 9))].sort((x, y) => x - y),
     tipos_pelota: lista(a.tipos_pelota).filter((t) => TIPOS_PELOTA.includes(t)),
     pecheras: [...new Set(lista(a.pecheras).filter((p) => FRANJAS.some((f) => f.id === p)))],
@@ -93,10 +97,7 @@ export function normalizarArquero(a) {
     valla_cm: Math.max(0, Math.round(n(a.valla_cm, 30))),
     series: Math.max(0, Math.round(n(a.series, base.series))),
     reps: Math.max(0, Math.round(n(a.reps, base.reps))),
-    trabajo_s: Math.max(0, Math.round(n(a.trabajo_s, base.trabajo_s))),
     pausa_s: Math.max(0, Math.round(n(a.pausa_s, base.pausa_s))),
-    criterio: String(a.criterio || ''),
-    progresion: String(a.progresion || ''),
   };
 }
 
@@ -113,6 +114,26 @@ export function textoPecheras(pecheras) {
   const donde = p.map((x) => ({ izq: 'a la izquierda', centro: 'al centro', der: 'a la derecha' }[x])).join(' y ');
   const z = zonasTapadas(p);
   return `${p.length === 1 ? '1 pechera colgada' : `${p.length} pecheras colgadas`} del travesaño, ${donde}. Tapa${p.length === 1 ? '' : 'n'} la visión de las zonas ${z.join(', ').replace(/, (\d)$/, ' y $1')}: el arquero ve la pelota tarde y tiene que reaccionar.`;
+}
+
+/* Quiénes: los arqueros por nombre (o cuántos) y quién patea. */
+export function textoQuienes(a) {
+  const arq = a?.arqueros_nombres?.length ? a.arqueros_nombres.join(', ') : `${a?.arqueros || 1} arq.`;
+  const lz = lista(a?.lanzadores ?? (a?.lanzador ? [a.lanzador] : []));
+  return lz.length ? `${arq} · patea ${lz.join(' / ').toLowerCase()}` : arq;
+}
+
+/* Adónde apunta el remate de la pelota número k (desde 0), en metros sobre la
+ * línea de meta (0 es el centro del arco, el palo está a 1,5). Con zonas
+ * marcadas, las pelotas se reparten entre esas franjas; sin zonas, cada una va
+ * al palo lejano (la del medio, al centro). */
+export function destinoRemate(e, k, zonas) {
+  const X = { izq: -1, centro: 0, der: 1 };
+  const franjas = [...new Set(lista(zonas).map((z) => ZONAS.find((x) => x.n === z)?.franja).filter(Boolean))]
+    .sort((p, q) => X[p] - X[q]);
+  if (franjas.length) return X[franjas[k % franjas.length]];
+  const x = n(e?.x);
+  return Math.abs(x) < 1 ? 0 : x > 0 ? -1.1 : 1.1;
 }
 
 /* Distancia de un elemento al centro del arco, en metros redondeados. */
@@ -147,7 +168,7 @@ export function normalizarSesion(x) {
     paralelo: !!x.paralelo,
     bloques: lista(x.bloques).filter((b) => b && b.tarea_id).map((b) => ({
       id: String(b.id || idBloque()), tarea_id: b.tarea_id,
-      momento: MOMENTOS.some((m) => m.id === b.momento) ? b.momento : 'tecnica',
+      momento: b.momento === 'situacional' ? 'analitico' : MOMENTOS.some((m) => m.id === b.momento) ? b.momento : 'tecnica',
       minutos: b.minutos == null || b.minutos === '' ? null : Math.max(0, n(b.minutos)),
     })),
     registro: x.registro && typeof x.registro === 'object' ? x.registro : {},
