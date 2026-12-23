@@ -82,3 +82,51 @@ html[data-fondo="claro"] .aq { --arqt: #a16207; }
 .mcm-media .aq-arco { max-height: 360px; }
 .aq input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--arq); }
 .aq-tabla select.m-input { min-width: 140px; }
+
+/* ── Creador de tareas: se acomoda al lugar que tiene (no a la pantalla),
+   con un ancho máximo para que al maximizar no se estire. ── */
+.aq-creador { max-width: 1400px; width: 100%; margin: 0 auto; container: aqcrea / inline-size; }
+.aq-crea { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "que" "quien" "mat" "dosis" "texto" "arco" "piz"; }
+.aq-lado { display: contents; }
+.aq-crea .m-card { min-width: 0; }
+/* tablet vertical o ventana media: lo chico de a dos, lo grande a lo ancho */
+@container aqcrea (min-width: 640px) {
+  .aq-crea { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "que que" "quien dosis" "texto texto" "arco arco" "mat mat" "piz piz"; }
+}
+/* compu y tablet horizontal: una columna angosta con la ficha y la ancha con el arco, los materiales y la pizarra */
+@container aqcrea (min-width: 980px) {
+  .aq-crea { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: "izq der" "texto texto"; align-items: start; }
+  .aq-lado:first-child { grid-area: izq; } .aq-lado:nth-child(2) { grid-area: der; }
+  .aq-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+}
+.aq-creador .aq-arco-fila { grid-template-columns: minmax(0, 360px) minmax(220px, 1fr); }
+@container aqcrea (max-width: 520px) { .aq-creador .aq-arco-fila { grid-template-columns: 1fr; } }
+.aq-creador .aq-area { max-height: 540px; }
+@container aqcrea (min-width: 980px) { .aq-creador .aq-arco-fila { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; } .aq-creador .aq-area { max-height: 440px; } }
+
+/* Materiales: una barra con lo que se usa; el resto, en «+ Material» */
+.aq-matbar { padding-top: 14px; padding-bottom: 14px; }
+.aq-matbar-cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.aq-matbar-cab h3 { margin: 0; }
+.aq-matbar-cab .aq-ayuda { margin: 0; }
+.aq-matlista { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.aq-mf { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--s2); color: var(--tx); font: 600 13px var(--m-fuente); white-space: nowrap; }
+.aq-mf .ic, .aq-mas-menu .ic { width: 26px; height: 26px; flex: 0 0 auto; border-radius: 8px; background: var(--s1); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.aq-mf .ic.pech, .aq-mas-menu .ic.pech { color: #f97316; }
+.aq-mf button { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line); background: var(--s1); color: var(--tx); cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+.aq-mf strong { min-width: 18px; text-align: center; font: 700 15px var(--m-display); }
+.aq-mf-cm { display: inline-flex; align-items: center; gap: 3px; color: var(--mut); font-size: 12px; }
+.aq-mf-cm input { width: 46px; height: 26px; border-radius: 8px; border: 1px solid var(--line); background: var(--s1); color: var(--tx); font: 600 12px var(--m-fuente); text-align: center; padding: 0 2px; }
+.aq-mas { position: relative; }
+.aq-mas-menu { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 230px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--s1); box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+.aq-mas-menu button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--tx); font: 600 13px var(--m-fuente); text-align: left; cursor: pointer; }
+.aq-mas-menu button:hover { background: var(--s2); }
+.aq-mas-menu small { display: block; color: var(--mut); font-size: 11px; font-weight: 500; }
+@container aqcrea (max-width: 639px) { .aq-matlista { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .aq-mas-menu { position: fixed; top: auto; bottom: 80px; left: 16px; right: 16px; } }
+.aq-textos { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.aq-textos .aq-campo { margin: 0; }
+@container aqcrea (min-width: 760px) {
+  .aq-textos { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 220px; align-items: start; }
+}
