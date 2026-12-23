@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Icono } from '../../iconos';
 import { estaActivo, textoBaja } from '../../utils/plantelActivo';
 import TutoresJugador from '../../components/TutoresJugador';
+import { pasesPorEdad, temporadaSugerida } from '../../club/configClub';
 
 /* MI PLANTEL · interfaz moderna
  *
@@ -166,6 +167,104 @@ function Baja({ v }) {
   );
 }
 
+// ─────────────────────────── PASE DE CATEGORÍA ───────────────────────────
+/* Dos maneras: por edad (los que en la temporada ya no entran en su
+   categoría, según el «hasta X años» de Config. de club) o a mano (tildás a
+   varios y elegís adónde van). Nada cambia hasta que confirmás. */
+const filaPase = { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--s2)', cursor: 'pointer' };
+const tilde = { width: 18, height: 18, flex: 'none', margin: 0, accentColor: 'var(--ok)' };
+function Pase({ v, onCerrar }) {
+  const { jugadores, configClub, categoriasClub = [], pasarCategoria } = v;
+  const activos = jugadores.filter(estaActivo);
+  const [modo, setModo] = useState('edad');
+  const [temporada, setTemporada] = useState(temporadaSugerida());
+  const [fuera, setFuera] = useState(() => new Set());
+  const [desde, setDesde] = useState('');
+  const [elegidos, setElegidos] = useState(() => new Set());
+  const [destino, setDestino] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const alternar = (set, setter, id) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); setter(n); };
+
+  const conEdad = (configClub?.categorias || []).some((c) => c.activa && Number(c.edad_max) > 0);
+  const pases = pasesPorEdad(activos, configClub, temporada);
+  const aPasar = pases.filter((p) => !fuera.has(String(p.jugador.id)));
+  const catsConJug = [...new Set(activos.map((j) => j.categoria).filter(Boolean))];
+  const lista = activos.filter((j) => !desde || j.categoria === desde)
+    .sort((a, b) => nombreDe(a).localeCompare(nombreDe(b)));
+  const manos = lista.filter((j) => elegidos.has(String(j.id)));
+  const destinos = [...new Set([...categoriasClub, ...catsConJug])];
+
+  const confirmar = async () => {
+    const cambios = modo === 'edad' ? aPasar.map((p) => ({ id: p.jugador.id, categoria: p.a }))
+      : manos.filter((j) => j.categoria !== destino).map((j) => ({ id: j.id, categoria: destino }));
+    if (!cambios.length) return;
+    setGuardando(true);
+    const ok = await pasarCategoria(cambios);
+    setGuardando(false);
+    if (ok) onCerrar();
+  };
+  const n = modo === 'edad' ? aPasar.length : (destino ? manos.filter((j) => j.categoria !== destino).length : 0);
+
+  return (
+    <Ventana titulo="Pasar de categoría" sub="Mi plantel" onCerrar={onCerrar} ancho={620}
+      pie={<><button type="button" className="m-btn m-btn-s" onClick={onCerrar}>Cancelar</button>
+        <button type="button" className="m-btn m-btn-p" disabled={!n || guardando} onClick={confirmar}>
+          <Icono nombre={guardando ? 'cargando' : 'subirFlecha'} size={15} girar={guardando} />{n ? `Pasar ${n} ${n === 1 ? 'jugador' : 'jugadores'}` : 'Pasar'}</button></>}>
+      <div className="m-seg" role="group" aria-label="Cómo">
+        <button type="button" aria-pressed={modo === 'edad'} onClick={() => setModo('edad')}>Por edad</button>
+        <button type="button" aria-pressed={modo === 'mano'} onClick={() => setModo('mano')}>A mano</button>
+      </div>
+      {modo === 'edad' ? (
+        !conEdad ? (
+          <span className="ct-ayuda">Primero cargá hasta qué edad entra cada categoría: <b>Config. de club → Categorías</b>, el campo «hasta…» al lado de cada una (por ejemplo Cuarta: 17, Tercera: 19). Primera va sin edad.</span>
+        ) : <>
+          <Campo rotulo="Temporada">
+            <select className="m-input" value={temporada} onChange={(e) => { setTemporada(Number(e.target.value)); setFuera(new Set()); }}>
+              {[temporadaSugerida() - 1, temporadaSugerida(), temporadaSugerida() + 1].map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </Campo>
+          <span className="ct-ayuda">La edad se cuenta como la que cumplen en {temporada}. Pasan los que ya no entran en su categoría; destildá a quien se quede.</span>
+          {pases.length === 0 ? <div className="mb-vacio"><Icono nombre="info" size={16} />Nadie tiene que cambiar de categoría en {temporada}.</div> : (
+            <div style={{ display: 'grid', gap: 6, maxHeight: 360, overflow: 'auto' }}>
+              {pases.map((p) => {
+                const id = String(p.jugador.id);
+                return (
+                  <label key={id} style={filaPase}>
+                    <input type="checkbox" style={tilde} checked={!fuera.has(id)} onChange={() => alternar(fuera, setFuera, id)} />
+                    <span style={{ flex: 1 }}><b>{nombreDe(p.jugador)}</b> <small className="mb-mut">· {p.edad} años en {temporada}</small></span>
+                    <span className="pl-tag">{p.de}</span><Icono nombre="siguientePag" size={13} /><span className="pl-tag" style={{ color: 'var(--ok)' }}>{p.a}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : <>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <Campo rotulo="De"><select className="m-input" value={desde} onChange={(e) => { setDesde(e.target.value); setElegidos(new Set()); }}>
+            <option value="">Todas las categorías</option>{catsConJug.map((c) => <option key={c} value={c}>{c}</option>)}</select></Campo>
+          <Campo rotulo="Pasar a"><select className="m-input" value={destino} onChange={(e) => setDestino(e.target.value)}>
+            <option value="">Elegí la categoría</option>{destinos.map((c) => <option key={c} value={c}>{c}</option>)}</select></Campo>
+        </div>
+        <button type="button" className="m-btn m-btn-s" style={{ alignSelf: 'flex-start', justifySelf: 'start', width: 'auto' }} onClick={() => setElegidos(manos.length === lista.length ? new Set() : new Set(lista.map((j) => String(j.id))))}>
+          {manos.length === lista.length && lista.length ? 'Destildar todos' : 'Tildar todos'}</button>
+        <div style={{ display: 'grid', gap: 6, maxHeight: 320, overflow: 'auto' }}>
+          {lista.map((j) => {
+            const id = String(j.id); const edad = edadDe(j.fechanac);
+            return (
+              <label key={id} style={filaPase}>
+                <input type="checkbox" style={tilde} checked={elegidos.has(id)} onChange={() => alternar(elegidos, setElegidos, id)} />
+                <span style={{ flex: 1 }}><b>{nombreDe(j)}</b>{edad != null && <small className="mb-mut"> · {edad} años</small>}</span>
+                <span className="pl-tag">{j.categoria || 'Sin categoría'}</span>
+              </label>
+            );
+          })}
+        </div>
+      </>}
+    </Ventana>
+  );
+}
+
 // ─────────────────────────── PANTALLA ───────────────────────────
 const ORDENES = [['dorsal', 'Dorsal'], ['nombre', 'Apellido'], ['posicion', 'Posición'], ['categoria', 'Categoría']];
 
@@ -177,6 +276,7 @@ export default function PlantelModerno({ v }) {
     mostrarModalAlta, ordenColumna, ordenAscendente, manejarOrden,
   } = v;
   const [menu, setMenu] = useState(false);
+  const [pase, setPase] = useState(false);
   const activos = jugadores.filter(estaActivo);
   const cuenta = (c) => (c === 'Todas' ? activos.length : activos.filter((j) => j.categoria === c).length);
   const aptosMal = jugadoresOrdenados.filter((j) => ['vencido', 'vence'].includes(estadoApto(j.vencimiento_apto).id)).length;
@@ -198,6 +298,7 @@ export default function PlantelModerno({ v }) {
                 {puedeAdministrar && <>
                   <button type="button" disabled={bajandoPlanilla} onClick={() => { bajarPlanilla(); setMenu(false); }}><Icono nombre="descargar" size={15} /><span><b>{bajandoPlanilla ? 'Generando…' : 'Bajar la planilla'}</b><small>El plantel activo en Excel.</small></span></button>
                   <button type="button" onClick={() => { setMostrarPlanilla(true); setMenu(false); }}><Icono nombre="subir" size={15} /><span><b>Subir una planilla</b><small>Alta o actualización de muchos jugadores juntos.</small></span></button>
+                  <button type="button" onClick={() => { setPase(true); setMenu(false); }}><Icono nombre="subirFlecha" size={15} /><span><b>Pasar de categoría</b><small>Por edad, al armar la temporada, o varios juntos a mano.</small></span></button>
                 </>}
               </div>
             )}
@@ -261,6 +362,7 @@ export default function PlantelModerno({ v }) {
       {jugadorSeleccionado && <Ficha v={v} />}
       {mostrarModalAlta && <Formulario v={v} />}
       {bajaEnCurso && <Baja v={v} />}
+      {pase && <Pase v={v} onCerrar={() => setPase(false)} />}
     </div>
   );
 }
