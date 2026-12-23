@@ -145,8 +145,36 @@ export function categoriaPorEdad(config, fechaNacimiento, anioJuego = new Date()
   const promo = cats.find((c) => c.tipo === 'promocional' && Number(c.anio) === anio);
   if (promo) return promo.nombre;
   const edad = anioJuego - anio;
-  const subs = cats.filter((c) => c.tipo === 'sub' && edad <= Number(c.edad_max)).sort((a, b) => a.edad_max - b.edad_max);
+  // las Sub y las divisiones con «hasta X años» (Tercera, Cuarta…): la más chica en la que entra
+  const subs = cats.filter((c) => (c.tipo === 'sub' || c.tipo === 'division') && Number(c.edad_max) > 0 && edad <= Number(c.edad_max))
+    .sort((a, b) => a.edad_max - b.edad_max);
   return subs[0]?.nombre || null;
+}
+
+/* La temporada que se arma: desde noviembre ya se piensa en la del año que viene. */
+export const temporadaSugerida = (hoy = new Date()) => hoy.getFullYear() + (hoy.getMonth() >= 10 ? 1 : 0);
+
+/**
+ * Pase de temporada: los jugadores que en `anioJuego` ya no entran en su
+ * categoría por edad (tienen más años que el «hasta X años» de la categoría)
+ * y adónde pasan: la categoría por edad en la que entran o, si no entran en
+ * ninguna, la primera de su rama sin límite de edad (Primera, Reserva…).
+ * Las promocionales van por año de nacimiento: no cambian con la temporada.
+ */
+export function pasesPorEdad(jugadores = [], config, anioJuego = temporadaSugerida()) {
+  const cats = (config?.categorias || []).filter((c) => c.activa);
+  const out = [];
+  for (const j of jugadores) {
+    const anio = Number(String(j?.fechanac || '').slice(0, 4));
+    const cat = cats.find((c) => normCat(c.nombre) === normCat(j?.categoria));
+    if (!anio || !cat || !(Number(cat.edad_max) > 0)) continue;
+    const edad = anioJuego - anio;
+    if (edad <= Number(cat.edad_max)) continue;
+    const a = categoriaPorEdad(config, j.fechanac, anioJuego, cat.rama)
+      || cats.find((c) => c.rama === cat.rama && c.tipo === 'division' && !(Number(c.edad_max) > 0))?.nombre || null;
+    if (a && normCat(a) !== normCat(cat.nombre)) out.push({ jugador: j, de: j.categoria, a, edad });
+  }
+  return out;
 }
 
 /**

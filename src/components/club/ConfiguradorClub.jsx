@@ -6,7 +6,7 @@ import { categoriasDelClub } from '../../utils/categorias';
 import { limiteDelClub } from '../../utils/planes';
 import { invalidarConfigClub } from '../../club/useConfigClub';
 import {
-  RAMAS, TIPOS, PAISES, MODELOS, paisPorId, normalizarConfig, erroresConfig, sumarModelo, sinConfigurar, parecida, idDeLiga,
+  RAMAS, TIPOS, PAISES, MODELOS, paisPorId, normalizarConfig, erroresConfig, sumarModelo, sinConfigurar, parecida, idDeLiga, temporadaSugerida,
 } from '../../club/configClub';
 import { MONO, ACENTO, dim, rotulo, input, boton, botonSec, chip, campo } from '../pruebas/estilos';
 
@@ -192,8 +192,13 @@ export default function ConfiguradorClub({ clubId }) {
             <select style={{ ...input, width: 190 }} value={c.tipo} disabled={!puedeEditar} onChange={(e) => setCat(i, { tipo: e.target.value })} aria-label="Tipo">
               {Object.entries(TIPOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
             </select>
-            {c.tipo === 'sub' && <input type="number" style={{ ...input, width: 80, fontFamily: MONO }} placeholder="edad" value={c.edad_max ?? ''} disabled={!puedeEditar}
-              onChange={(e) => setCat(i, { edad_max: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Edad máxima" />}
+            {(c.tipo === 'sub' || c.tipo === 'division') && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }} title="Hasta qué edad (cumplida en el año de la temporada) entra un jugador. Sirve para pasar de categoría por edad desde Mi plantel. Vacío en Primera: sin límite.">
+                <input type="number" min="0" style={{ ...input, width: 80, fontFamily: MONO }} placeholder={c.tipo === 'sub' ? 'edad' : 'hasta…'} value={c.edad_max ?? ''} disabled={!puedeEditar}
+                  onChange={(e) => setCat(i, { edad_max: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Hasta qué edad" />
+                {Number(c.edad_max) > 0 && <small style={{ color: 'var(--text-dim)', fontSize: 11, whiteSpace: 'nowrap' }}>años · nacidos {temporadaSugerida() - Number(c.edad_max)} o después</small>}
+              </span>
+            )}
             {c.tipo === 'promocional' && <input type="number" style={{ ...input, width: 90, fontFamily: MONO }} placeholder="año" value={c.anio ?? ''} disabled={!puedeEditar}
               onChange={(e) => setCat(i, { anio: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Año de nacimiento" />}
             <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap', flex: 1, minWidth: 120 }}>

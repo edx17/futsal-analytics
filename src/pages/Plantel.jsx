@@ -202,12 +202,11 @@ function Plantel() {
        apodo y, si la base no reconoce la columna, se guarda igual sin él. */
     if (payload.apodo === '') payload.apodo = null;
 
-    const camposEstrictos = ['fechanac', 'dni', 'contacto', 'peso', 'altura', 'vencimiento_apto', 'talla_calzado', 'user_id'];
-    
-    camposEstrictos.forEach(campo => {
-      if (payload[campo] === '') {
-        payload[campo] = null; 
-      }
+    /* Al abrir la ficha, los campos vacíos (null) pasan a '' para los inputs.
+       Al guardar vuelven a null: si no, una columna de número, fecha o sí/no
+       recibe '' y la base rechaza todo ("invalid input syntax for type boolean"). */
+    Object.keys(payload).forEach(campo => {
+      if (payload[campo] === '' && campo !== 'nombre' && campo !== 'apellido') payload[campo] = null;
     });
 
     if (formData.id) {
@@ -289,6 +288,29 @@ function Plantel() {
     setJugadores(prev => prev.map(j => (j.id === id ? { ...j, ...cambios } : j)));
     setBajaEnCurso(null);
     showToast('Jugador dado de baja. Su historial queda intacto.', 'success');
+  };
+
+  /* Pase de categoría de varios jugadores juntos (por edad o a mano).
+     cambios: [{ id, categoria }]. Respeta el límite de categorías del plan. */
+  const pasarCategoria = async (cambios) => {
+    const porCat = {};
+    cambios.forEach(({ id, categoria }) => { (porCat[categoria] = porCat[categoria] || []).push(id); });
+    const movidos = new Set(cambios.map(c => String(c.id)));
+    const quedan = jugadores.filter(j => !movidos.has(String(j.id)));
+    let actuales = categoriasDe(quedan);
+    for (const categoria of Object.keys(porCat)) {
+      const chequeo = puedeUsarCategoria({ club: perfil?.clubes, categoriasActuales: actuales, categoriaNueva: categoria });
+      if (!chequeo.permitido) { showToast(chequeo.motivo, 'warning'); return false; }
+      actuales = [...new Set([...actuales, categoria])];
+    }
+    for (const [categoria, ids] of Object.entries(porCat)) {
+      const { error } = await supabase.from('jugadores').update({ categoria }).in('id', ids);
+      if (error) { showToast('No se pudo cambiar de categoría: ' + error.message, 'error'); fetchJugadores(); return false; }
+    }
+    const nueva = Object.fromEntries(cambios.map(c => [String(c.id), c.categoria]));
+    setJugadores(prev => prev.map(j => (nueva[String(j.id)] ? { ...j, categoria: nueva[String(j.id)] } : j)));
+    showToast(cambios.length === 1 ? '1 jugador cambió de categoría.' : `${cambios.length} jugadores cambiaron de categoría.`, 'success');
+    return true;
   };
 
   const reactivarJugador = async (id) => {
@@ -463,6 +485,7 @@ function Plantel() {
           setVerSolicitudes, bajaEnCurso, setBajaEnCurso, motivoBaja, setMotivoBaja, confirmarBaja, abrirBaja, reactivarJugador, eliminarJugador,
           clubId, misCategorias, fetchJugadores, mostrarModalAlta, setMostrarModalAlta, formData, setFormData, handleSubirFoto, subiendoFoto,
           opcionesCategoria, categoriaLibre, setCategoriaLibre, OTRA, handleGuardarJugador, ordenColumna, ordenAscendente,
+          configClub, categoriasClub, pasarCategoria,
           manejarOrden: (k) => { if (k === ordenColumna) setOrdenAscendente(!ordenAscendente); else { setOrdenColumna(k); setOrdenAscendente(true); } },
         }} />
         {verSolicitudes && (

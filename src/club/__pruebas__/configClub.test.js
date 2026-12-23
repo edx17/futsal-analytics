@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizarConfig, erroresConfig, sumarModelo, sinConfigurar, parecida, categoriaPorEdad, categoriasActivas, hayConfig } from '../configClub';
+import { normalizarConfig, erroresConfig, sumarModelo, sinConfigurar, parecida, categoriaPorEdad, pasesPorEdad, temporadaSugerida, categoriasActivas, hayConfig } from '../configClub';
 import { categoriasVisiblesPara } from '../../utils/categorias';
 
 const base = () => normalizarConfig({ pais: 'AR', ramas: ['Masculino', 'Femenino'], ligas: [{ id: 'afa', nombre: 'AFA' }, { id: 'futsala', nombre: 'Futsala' }] });
@@ -82,5 +82,31 @@ describe('rama elegida: cada rama ve sólo sus categorías', () => {
     // Un club con una sola rama no se recorta.
     const una = normalizarConfig({ ramas: ['Masculino'], categorias: [{ nombre: 'Primera' }] });
     expect(vistaPorRama(una, 'Femenino')).toBe(una);
+  });
+});
+
+describe('pase de temporada por edad', () => {
+  const config = normalizarConfig({ ramas: ['Masculino'], categorias: [
+    { nombre: 'Primera', tipo: 'division' }, { nombre: 'Tercera', tipo: 'division', edad_max: 19 },
+    { nombre: 'Cuarta', tipo: 'division', edad_max: 17 }, { nombre: 'Promocional 2016', tipo: 'promocional', anio: 2016 },
+  ] });
+  const j = (id, categoria, fechanac) => ({ id, categoria, fechanac });
+  it('pasa sólo a los que ya no entran en su categoría, a la que les toca', () => {
+    const p = pasesPorEdad([
+      j(1, 'Cuarta', '2009-07-30'), // 18 en 2027: a Tercera
+      j(2, 'Cuarta', '2010-03-01'), // 17: se queda
+      j(3, 'Tercera', '2007-01-10'), // 20: a Primera (sin límite)
+      j(4, 'Primera', '2010-01-01'), // juega arriba: no se toca
+      j(5, 'Promocional 2016', '2016-05-05'), // va por año: no cambia
+      j(6, 'Cuarta', ''), // sin fecha: no se sabe
+    ], config, 2027);
+    expect(p.map((x) => [x.jugador.id, x.de, x.a, x.edad])).toEqual([[1, 'Cuarta', 'Tercera', 18], [3, 'Tercera', 'Primera', 20]]);
+  });
+  it('las divisiones con edad también sugieren categoría', () => {
+    expect(categoriaPorEdad(config, '2010-06-01', 2027)).toBe('Cuarta');
+  });
+  it('desde noviembre se arma la temporada que viene', () => {
+    expect(temporadaSugerida(new Date(2026, 11, 23))).toBe(2027);
+    expect(temporadaSugerida(new Date(2026, 4, 1))).toBe(2026);
   });
 });
