@@ -26,9 +26,9 @@ describe('arco', () => {
 describe('ficha de la tarea', () => {
   it('normaliza lo que viene de la base', () => {
     expect(normalizarArquero(null)).toEqual(arqueroVacio());
-    const a = normalizarArquero({ zonas: [9, '1', 1, 12], temas: ['Reacción', 'Otra'], pecheras: ['centro', 'x'], arqueros: 9, materiales: { pelotas: '12', conos: 0, raro: 3 }, elementos: [{ tipo: 'pelota', x: 40, y: -1 }, { tipo: 'nave' }] });
+    const a = normalizarArquero({ zonas: [9, '1', 1, 12], temas: ['Remate', 'Otra'], pecheras: ['centro', 'x'], arqueros: 9, materiales: { pelotas: '12', conos: 0, raro: 3 }, elementos: [{ tipo: 'pelota', x: 40, y: -1 }, { tipo: 'nave' }] });
     expect(a.zonas).toEqual([1, 9]);
-    expect(a.temas).toEqual(['Reacción']);
+    expect(a.temas).toEqual(['Remate']);
     expect(a.pecheras).toEqual(['centro']);
     expect(a.arqueros).toBe(4);
     expect(a.materiales).toEqual({ pelotas: 12 });
@@ -97,5 +97,13 @@ describe('ajustes de la ficha', () => {
     expect(destinoRemate({ x: -8, y: 0 }, 0, [])).toBe(1.1);
     expect(destinoRemate({ x: 5, y: 4 }, 0, [])).toBe(-1.1);
     expect(destinoRemate({ x: 0, y: 7 }, 0, [])).toBe(0);
+  });
+});
+
+describe('contenidos y situaciones', () => {
+  it('los nombres de antes pasan a los nuevos y los que no existen más se sacan', () => {
+    const a = normalizarArquero({ temas: ['1v1 / achique', 'Caída / suelo', 'Reacción', 'Blocaje'], situaciones: ['ABP en contra', 'Ataque posicional rival', 'Remate de media distancia', '5v4'] });
+    expect(a.temas).toEqual(['Achique', 'Caídas', 'Blocaje']);
+    expect(a.situaciones).toEqual(['ABP', 'Ataque posicional', '5v4']);
   });
 });

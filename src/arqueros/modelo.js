@@ -14,8 +14,12 @@ export const TIPO_SESION_ARQUEROS = 'Arqueros';
 export const esTareaArquero = (t) => t?.categoria_ejercicio === NATURALEZA_ARQUEROS;
 export const esSesionArqueros = (s) => s?.tipo_sesion === TIPO_SESION_ARQUEROS;
 
-export const TEMAS = ['Blocaje', 'Desvío', '1v1 / achique', 'Juego aéreo', 'Reacción', 'Desplazamiento', 'Caída / suelo', 'Juego de pies', 'Saque / pase', 'Arquero-jugador', 'Penal / doble penal'];
-export const SITUACIONES = ['Ataque posicional rival', 'Remate de media distancia', 'Contraataque', 'ABP en contra', '5v4'];
+export const TEMAS = ['Blocaje', 'Desvío', 'Achique', 'Caídas', 'Desplazamiento', 'Reposición', 'Recepción', 'Pase', 'Remate', 'Saque', 'Juego aéreo'];
+export const SITUACIONES = ['Ataque posicional', 'Contraataque', 'ABP', '1v1', '2v1', '3v2', '4v3', '5v4'];
+/* Los nombres de antes que tienen equivalente nuevo (los demás se dejan de usar). */
+const TEMAS_ANTES = { '1v1 / achique': 'Achique', 'Caída / suelo': 'Caídas', 'Saque / pase': 'Saque' };
+const SITUACIONES_ANTES = { 'Ataque posicional rival': 'Ataque posicional', 'ABP en contra': 'ABP' };
+const conAntes = (xs, antes, validos) => [...new Set(lista(xs).map((x) => antes[x] || x).filter((x) => validos.includes(x)))];
 export const MOMENTOS = [
   { id: 'activacion', label: 'Activación' },
   { id: 'tecnica', label: 'Técnica' },
@@ -80,8 +84,8 @@ export function normalizarArquero(a) {
   for (const m of MATERIALES) { const v = Math.max(0, Math.round(n(a.materiales?.[m.id]))); if (v) materiales[m.id] = v; }
   return {
     ...base,
-    temas: lista(a.temas).filter((t) => TEMAS.includes(t)),
-    situaciones: lista(a.situaciones).filter((t) => SITUACIONES.includes(t)),
+    temas: conAntes(a.temas, TEMAS_ANTES, TEMAS),
+    situaciones: conAntes(a.situaciones, SITUACIONES_ANTES, SITUACIONES),
     /* «Situacional» pasó a llamarse «Analítico» */
     momento: a.momento === 'situacional' ? 'analitico' : MOMENTOS.some((m) => m.id === a.momento) ? a.momento : base.momento,
     arqueros: ids.length || Math.min(4, Math.max(1, Math.round(n(a.arqueros, 1)))),
