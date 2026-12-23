@@ -22,7 +22,7 @@ import '../arqueros/arqueros.css';
  * "Arqueros"; la ficha va en tareas.arquero. */
 
 /* El planificador agrupa por fase del juego: la situación de partido manda. */
-const FASE_DE = { 'ABP en contra': 'Balón Parado', '5v4': 'Situaciones Especiales', Contraataque: 'Transiciones' };
+const FASE_DE = { ABP: 'Balón Parado', '5v4': 'Situaciones Especiales', Contraataque: 'Transiciones' };
 
 const Chips = ({ opciones, valor, onCambiar, multiple = true }) => (
   <div className="aq-chips">
