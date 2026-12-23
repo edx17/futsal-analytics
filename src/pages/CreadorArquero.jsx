@@ -82,7 +82,7 @@ export default function CreadorArquero() {
   const [guardando, setGuardando] = useState(false);
   const arcoRef = useRef(null);
 
-  /* Se puede poner en el área lo que está en «5 · Materiales» (pelota y arquero, siempre) */
+  /* Se puede poner en el área lo que está en «3 · Materiales» (pelota y arquero, siempre) */
   const herramientas = [...ELEMENTOS_AREA.filter((e) => !e.material || e.material === 'pelotas' || (a.materiales[e.material] || 0) > 0),
     { id: 'borrar', label: 'Tocar para borrar' }];
   const herr = herramientas.some((h) => h.id === herramienta) ? herramienta : 'pelota';
@@ -190,23 +190,51 @@ export default function CreadorArquero() {
 
         <div className="aq-col">
           <div className="m-card">
-            <div className="aq-cab-card"><div><h3>3 · El espacio · área y origen de los remates</h3>
-              <p className="aq-ayuda" style={{ margin: 0 }}>Elegí qué poner y tocá el área. Tocá un elemento para sacarlo. Las medidas son las reglamentarias.</p></div></div>
-            <div className="aq-herr" role="group" aria-label="Qué poner">
-              {herramientas.map((h) => <button key={h.id} type="button" className="aq-chip" aria-pressed={herr === h.id} onClick={() => setHerramienta(h.id)}>{h.label}</button>)}
+            <h3>3 · Materiales</h3><p className="aq-ayuda">Se suman solos en la sesión: sabés qué llevar a la cancha.</p>
+            <div className="aq-mat">
+              {MATERIALES.map((m) => {
+                const v = a.materiales[m.id] || 0;
+                return (
+                  <div key={m.id} className={v ? 'aq-mi' : 'aq-mi cero'}>
+                    <span className={m.id === 'pecheras' ? 'ic pech' : 'ic'}>{m.icono}</span>
+                    <span>{m.label}<small>{m.id === 'vallas' ? `${a.valla_cm} cm` : m.detalle}</small></span>
+                    <span className="num">
+                      <button type="button" aria-label={`Menos ${m.label}`} onClick={() => setMaterial(m.id, v - 1)}>−</button>
+                      <strong>{v}</strong>
+                      <button type="button" aria-label={`Más ${m.label}`} onClick={() => setMaterial(m.id, v + 1)}>+</button>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            {faltan.length > 0 && <p className="aq-ayuda" style={{ margin: '0 0 8px' }}>Para poner {faltan.join(', ').replace(/, ([^,]+)$/, ' o $1')}, sumalos en «5 · Materiales».</p>}
-            <AreaArquero elementos={a.elementos} zonas={a.zonas} onTocar={herr === 'borrar' ? undefined : ponerElemento} onQuitar={quitarElemento} />
-            {pelotas.length > 0 && <p className="aq-ayuda" style={{ margin: '8px 0 0' }}>Distancia al arco: {pelotas.map((e, k) => `${k + 1} · ${distanciaM(e)} m`).join('   ')}{a.zonas.length ? '. Los remates van a las zonas marcadas en el arco.' : '. Sin zonas marcadas, cada remate va al palo lejano.'}</p>}
-            <div className="aq-ley">
-              <span><b style={{ color: 'var(--tx)' }}>●</b> pelota numerada</span><span><b style={{ color: '#f97316' }}>▲</b> cono</span>
-              <span><b style={{ color: '#f97316' }}>▬</b> valla</span><span><b style={{ color: '#38bdf8' }}>◯</b> aro</span><span><b style={{ color: '#eab308' }}>●</b> arquero</span><span>- - remate al arco</span>
-            </div>
+            {(a.materiales.vallas || 0) > 0 && (
+              <label className="aq-campo" style={{ marginTop: 10, marginBottom: 0 }}><span className="m-rotulo">Altura de las vallas (cm)</span>
+                <input type="number" min="0" className="m-input" value={a.valla_cm} onChange={(e) => set('valla_cm')(Math.max(0, Number(e.target.value) || 0))} /></label>
+            )}
           </div>
+          <div className="m-card">
+            <h3>4 · Dosificación</h3><p className="aq-ayuda">Volumen por arquero: {remates} {remates === 1 ? 'remate' : 'remates'}.</p>
+            <div className="aq-datos" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <Numero rotulo="Series" valor={a.series} onCambiar={set('series')} />
+              <Numero rotulo="Remates" valor={a.reps} onCambiar={set('reps')} />
+              <Numero rotulo="Minutos" valor={ficha.duracion_estimada} onCambiar={(v) => setFicha((f) => ({ ...f, duracion_estimada: v }))} />
+              <Numero rotulo="Pausa" valor={a.pausa_s} onCambiar={set('pausa_s')} sufijo="seg" />
+            </div>
+            <label className="aq-campo" style={{ marginTop: 12 }}><span className="m-rotulo">Explicación del ejercicio</span>
+              <textarea className="m-input mcm-area" value={ficha.descripcion} onChange={setF('descripcion')} placeholder="Cómo arranca, el orden de los remates, qué cuenta como parada buena, la progresión, qué corrige el entrenador…" /></label>
+            <label className="aq-campo"><span className="m-rotulo">Objetivo</span>
+              <textarea className="m-input mcm-area" rows={2} value={ficha.objetivo_principal} onChange={setF('objetivo_principal')} placeholder="Ej: reaccionar a una pelota que aparece tarde y blocar sin dar rebote" /></label>
+            <label className="aq-campo" style={{ marginBottom: 0 }}><span className="m-rotulo">Recomendada para</span>
+              <select className="m-input" value={ficha.categoria_recomendada} onChange={setF('categoria_recomendada')}>
+                <option value="Todas">Todas las categorías</option>{categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select></label>
+          </div>
+        </div>
 
+        <div className="aq-col">
           <div className="m-card">
             <div className="aq-cab-card">
-              <div><h3>4 · El arco · zonas y alturas</h3><p className="aq-ayuda" style={{ margin: 0 }}>Tocá las zonas adonde van los remates.</p></div>
+              <div><h3>5 · El arco · zonas y alturas</h3><p className="aq-ayuda" style={{ margin: 0 }}>Tocá las zonas adonde van los remates.</p></div>
               <div className="m-seg" role="group" aria-label="Cómo se ve el arco">
                 <button type="button" aria-pressed={!desdeArquero} onClick={() => setDesdeArquero(false)}>Desde el campo</button>
                 <button type="button" aria-pressed={desdeArquero} onClick={() => setDesdeArquero(true)}>Desde el arquero</button>
@@ -232,49 +260,19 @@ export default function CreadorArquero() {
             </div>
             <p className="aq-ayuda" style={{ margin: '10px 0 0' }}>Zonas: {ZONAS.length} (3 alturas × 3 franjas). {desdeArquero ? 'Visto desde el arquero: la zona 1 queda a su derecha.' : 'Visto desde el campo, como lo ve el que patea.'}</p>
           </div>
-        </div>
-
-        <div className="aq-col">
           <div className="m-card">
-            <h3>5 · Materiales</h3><p className="aq-ayuda">Se suman solos en la sesión: sabés qué llevar a la cancha.</p>
-            <div className="aq-mat">
-              {MATERIALES.map((m) => {
-                const v = a.materiales[m.id] || 0;
-                return (
-                  <div key={m.id} className={v ? 'aq-mi' : 'aq-mi cero'}>
-                    <span className={m.id === 'pecheras' ? 'ic pech' : 'ic'}>{m.icono}</span>
-                    <span>{m.label}<small>{m.id === 'vallas' ? `${a.valla_cm} cm` : m.detalle}</small></span>
-                    <span className="num">
-                      <button type="button" aria-label={`Menos ${m.label}`} onClick={() => setMaterial(m.id, v - 1)}>−</button>
-                      <strong>{v}</strong>
-                      <button type="button" aria-label={`Más ${m.label}`} onClick={() => setMaterial(m.id, v + 1)}>+</button>
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="aq-cab-card"><div><h3>6 · Pizarra · área y origen de los remates</h3>
+              <p className="aq-ayuda" style={{ margin: 0 }}>Elegí qué poner y tocá el área. Tocá un elemento para sacarlo. Las medidas son las reglamentarias.</p></div></div>
+            <div className="aq-herr" role="group" aria-label="Qué poner">
+              {herramientas.map((h) => <button key={h.id} type="button" className="aq-chip" aria-pressed={herr === h.id} onClick={() => setHerramienta(h.id)}>{h.label}</button>)}
             </div>
-            {(a.materiales.vallas || 0) > 0 && (
-              <label className="aq-campo" style={{ marginTop: 10, marginBottom: 0 }}><span className="m-rotulo">Altura de las vallas (cm)</span>
-                <input type="number" min="0" className="m-input" value={a.valla_cm} onChange={(e) => set('valla_cm')(Math.max(0, Number(e.target.value) || 0))} /></label>
-            )}
-          </div>
-
-          <div className="m-card">
-            <h3>6 · Dosificación</h3><p className="aq-ayuda">Volumen por arquero: {remates} {remates === 1 ? 'remate' : 'remates'}.</p>
-            <div className="aq-datos" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              <Numero rotulo="Series" valor={a.series} onCambiar={set('series')} />
-              <Numero rotulo="Remates" valor={a.reps} onCambiar={set('reps')} />
-              <Numero rotulo="Minutos" valor={ficha.duracion_estimada} onCambiar={(v) => setFicha((f) => ({ ...f, duracion_estimada: v }))} />
-              <Numero rotulo="Pausa" valor={a.pausa_s} onCambiar={set('pausa_s')} sufijo="seg" />
+            {faltan.length > 0 && <p className="aq-ayuda" style={{ margin: '0 0 8px' }}>Para poner {faltan.join(', ').replace(/, ([^,]+)$/, ' o $1')}, sumalos en «3 · Materiales».</p>}
+            <AreaArquero elementos={a.elementos} zonas={a.zonas} onTocar={herr === 'borrar' ? undefined : ponerElemento} onQuitar={quitarElemento} />
+            {pelotas.length > 0 && <p className="aq-ayuda" style={{ margin: '8px 0 0' }}>Distancia al arco: {pelotas.map((e, k) => `${k + 1} · ${distanciaM(e)} m`).join('   ')}{a.zonas.length ? '. Los remates van a las zonas marcadas en el arco.' : '. Sin zonas marcadas, cada remate va al palo lejano.'}</p>}
+            <div className="aq-ley">
+              <span><b style={{ color: 'var(--tx)' }}>●</b> pelota numerada</span><span><b style={{ color: '#f97316' }}>▲</b> cono</span>
+              <span><b style={{ color: '#f97316' }}>▬</b> valla</span><span><b style={{ color: '#38bdf8' }}>◯</b> aro</span><span><b style={{ color: '#eab308' }}>●</b> arquero</span><span>- - remate al arco</span>
             </div>
-            <label className="aq-campo" style={{ marginTop: 12 }}><span className="m-rotulo">Explicación del ejercicio</span>
-              <textarea className="m-input mcm-area" value={ficha.descripcion} onChange={setF('descripcion')} placeholder="Cómo arranca, el orden de los remates, qué cuenta como parada buena, la progresión, qué corrige el entrenador…" /></label>
-            <label className="aq-campo"><span className="m-rotulo">Objetivo</span>
-              <textarea className="m-input mcm-area" rows={2} value={ficha.objetivo_principal} onChange={setF('objetivo_principal')} placeholder="Ej: reaccionar a una pelota que aparece tarde y blocar sin dar rebote" /></label>
-            <label className="aq-campo" style={{ marginBottom: 0 }}><span className="m-rotulo">Recomendada para</span>
-              <select className="m-input" value={ficha.categoria_recomendada} onChange={setF('categoria_recomendada')}>
-                <option value="Todas">Todas las categorías</option>{categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select></label>
           </div>
         </div>
       </div>
