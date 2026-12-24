@@ -117,4 +117,13 @@ describe('contenidos y situaciones', () => {
     expect(materialesDelDibujo(a.elementos)).toEqual({ miniarco: 1 });
     expect(arqueroVacio().trazos).toEqual([]);
   });
+
+  it('respeta el destino elegido de cada remate', () => {
+    expect(destinoRemate({ x: -5, y: 6, destino: 'primer' }, 0, [])).toBeCloseTo(-1.1);
+    expect(destinoRemate({ x: -5, y: 6, destino: 'segundo' }, 0, [3])).toBeCloseTo(1.1);
+    expect(destinoRemate({ x: 5, y: 6, destino: 'centro' }, 0, [])).toBe(0);
+    expect(destinoRemate({ x: 5, y: 6 }, 0, [])).toBeCloseTo(-1.1);
+    const a = normalizarArquero({ elementos: [{ tipo: 'pelota', x: 1, y: 6, destino: 'primer' }, { tipo: 'pelota', x: 1, y: 6, destino: 'x' }] });
+    expect(a.elementos.map((e) => e.destino)).toEqual(['primer', undefined]);
+  });
 });

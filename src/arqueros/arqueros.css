@@ -91,18 +91,18 @@ html[data-fondo="claro"] .aq { --arqt: #a16207; }
    con un ancho máximo para que al maximizar no se estire. ── */
 .aq-creador { max-width: 1400px; width: 100%; margin: 0 auto; container: aqcrea / inline-size; }
 .aq-crea { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "que" "quien" "mat" "dosis" "texto" "arco" "piz"; }
+  grid-template-areas: "texto" "que" "quien" "mat" "dosis" "arco" "piz"; }
 .aq-lado { display: contents; }
 .aq-crea .m-card { min-width: 0; }
 /* tablet vertical o ventana media: lo chico de a dos, lo grande a lo ancho */
 @container aqcrea (min-width: 640px) {
   .aq-crea { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "que que" "quien dosis" "texto texto" "arco arco" "mat mat" "piz piz"; }
+    grid-template-areas: "texto texto" "que que" "quien dosis" "arco arco" "mat mat" "piz piz"; }
 }
 /* compu y tablet horizontal: una columna angosta con la ficha y la ancha con el arco, los materiales y la pizarra */
 @container aqcrea (min-width: 980px) {
-  .aq-crea { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: "izq der" "texto texto"; align-items: start; }
-  .aq-lado:first-child { grid-area: izq; } .aq-lado:nth-child(2) { grid-area: der; }
+  .aq-crea { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: "texto texto" "izq der"; align-items: start; }
+  .aq-izq { grid-area: izq; } .aq-der { grid-area: der; }
   .aq-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 }
 .aq-creador .aq-arco-fila { grid-template-columns: minmax(0, 360px) minmax(220px, 1fr); }
@@ -134,3 +134,9 @@ html[data-fondo="claro"] .aq { --arqt: #a16207; }
 @container aqcrea (min-width: 760px) {
   .aq-textos { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 220px; align-items: start; }
 }
+.aq-remates { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.aq-remates > p { flex: 1 1 100%; }
+.aq-remate { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--s2); }
+.aq-remate b { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; font-size: 12px; }
+.aq-remate span { color: var(--mut); font-size: 12px; }
+.aq-remate select { width: auto; padding: 4px 8px; min-height: 0; font-size: 13px; }

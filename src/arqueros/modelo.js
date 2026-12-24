@@ -102,7 +102,8 @@ export function normalizarArquero(a) {
     tipos_pelota: lista(a.tipos_pelota).filter((t) => TIPOS_PELOTA.includes(t)),
     pecheras: [...new Set(lista(a.pecheras).filter((p) => FRANJAS.some((f) => f.id === p)))],
     elementos: lista(a.elementos).filter((e) => ELEMENTOS_AREA.some((x) => x.id === e?.tipo))
-      .map((e) => ({ tipo: e.tipo, x: Math.max(-10, Math.min(10, n(e.x))), y: Math.max(0, Math.min(12, n(e.y))) })),
+      .map((e) => ({ tipo: e.tipo, x: Math.max(-10, Math.min(10, n(e.x))), y: Math.max(0, Math.min(12, n(e.y))),
+        ...(e.tipo === 'pelota' && DESTINOS.some((d) => d.id === e.destino && d.id !== 'auto') ? { destino: e.destino } : {}) })),
     trazos: lista(a.trazos).filter((t) => TRAZOS.some((x) => x.id === t?.tipo) && lista(t.puntos).length >= 2).slice(0, 40)
       .map((t) => ({ tipo: t.tipo, puntos: t.puntos.slice(0, 200).map((q) => [Math.max(-10, Math.min(10, n(q?.[0]))), Math.max(0, Math.min(12, n(q?.[1])))]) })),
     materiales,
@@ -138,13 +139,23 @@ export function textoQuienes(a) {
 /* Adónde apunta el remate de la pelota número k (desde 0), en metros sobre la
  * línea de meta (0 es el centro del arco, el palo está a 1,5). Con zonas
  * marcadas, las pelotas se reparten entre esas franjas; sin zonas, cada una va
- * al palo lejano (la del medio, al centro). */
+ * al palo lejano (la del medio, al centro). Si la pelota tiene destino elegido
+ * (primer palo, centro, segundo palo), manda eso. */
+export const DESTINOS = [
+  { id: 'auto', label: 'Automático' },
+  { id: 'primer', label: 'Primer palo' },
+  { id: 'centro', label: 'Al centro' },
+  { id: 'segundo', label: 'Segundo palo' },
+];
 export function destinoRemate(e, k, zonas) {
+  const x = n(e?.x); const lado = x > 0 ? 1 : -1;
+  if (e?.destino === 'primer') return 1.1 * lado;
+  if (e?.destino === 'segundo') return -1.1 * lado;
+  if (e?.destino === 'centro') return 0;
   const X = { izq: -1, centro: 0, der: 1 };
   const franjas = [...new Set(lista(zonas).map((z) => ZONAS.find((x) => x.n === z)?.franja).filter(Boolean))]
     .sort((p, q) => X[p] - X[q]);
   if (franjas.length) return X[franjas[k % franjas.length]];
-  const x = n(e?.x);
   return Math.abs(x) < 1 ? 0 : x > 0 ? -1.1 : 1.1;
 }
 

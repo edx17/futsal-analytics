@@ -8,7 +8,7 @@ import { Icono } from '../iconos';
 import { esArquero } from '../utils/citacion';
 import { ArcoArquero, AreaArquero } from '../arqueros/Graficos';
 import {
-  NATURALEZA_ARQUEROS, TEMAS, SITUACIONES, MOMENTOS, LANZADORES, TIPOS_PELOTA, ZONAS, FRANJAS, MATERIALES, ELEMENTOS_AREA, TRAZOS,
+  NATURALEZA_ARQUEROS, TEMAS, SITUACIONES, MOMENTOS, LANZADORES, TIPOS_PELOTA, ZONAS, FRANJAS, MATERIALES, ELEMENTOS_AREA, TRAZOS, DESTINOS,
   normalizarArquero, alternar, textoPecheras, materialesDelDibujo, rematesTarea, etiquetaZona, textoQuienes, distanciaM,
 } from '../arqueros/modelo';
 import '../arqueros/arqueros.css';
@@ -103,6 +103,7 @@ export default function CreadorArquero() {
   const modoTrazo = herr.startsWith('trazo_') ? herr.slice(6) : null;
   const ponerTrazo = (t) => setA((x) => ({ ...x, trazos: [...x.trazos, t] }));
   const quitarTrazo = (i) => setA((x) => ({ ...x, trazos: x.trazos.filter((_, k) => k !== i) }));
+  const setDestino = (i, d) => setA((x) => ({ ...x, elementos: x.elementos.map((e, k) => (k !== i ? e : d === 'auto' ? { tipo: e.tipo, x: e.x, y: e.y } : { ...e, destino: d })) }));
   const quitarElemento = (i) => setA((x) => ({ ...x, elementos: x.elementos.filter((_, k) => k !== i) }));
   const setMaterial = (id, v) => setA((x) => ({ ...x, materiales: { ...x.materiales, [id]: Math.max(0, v) } }));
   const alternarPechera = (p) => setA((x) => {
@@ -166,7 +167,20 @@ export default function CreadorArquero() {
       </div>
 
       <div className="aq-crea">
-        <div className="aq-lado">
+        <div className="m-card aq-textos-card" style={{ gridArea: 'texto' }}>
+          <h3>Explicación y objetivo</h3><p className="aq-ayuda">Lo que lee el entrenador en la cancha.</p>
+          <div className="aq-textos">
+            <label className="aq-campo"><span className="m-rotulo">Explicación del ejercicio</span>
+              <textarea className="m-input mcm-area" value={ficha.descripcion} onChange={setF('descripcion')} placeholder="Cómo arranca, el orden de los remates, qué cuenta como parada buena, la progresión, qué corrige el entrenador…" /></label>
+            <label className="aq-campo"><span className="m-rotulo">Objetivo</span>
+              <textarea className="m-input mcm-area" rows={2} value={ficha.objetivo_principal} onChange={setF('objetivo_principal')} placeholder="Ej: reaccionar a una pelota que aparece tarde y blocar sin dar rebote" /></label>
+            <label className="aq-campo"><span className="m-rotulo">Recomendada para</span>
+              <select className="m-input" value={ficha.categoria_recomendada} onChange={setF('categoria_recomendada')}>
+                <option value="Todas">Todas las categorías</option>{categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select></label>
+          </div>
+        </div>
+        <div className="aq-lado aq-izq">
           <div className="m-card" style={{ gridArea: 'que' }}>
             <h3>Qué se trabaja</h3><p className="aq-ayuda">Así se encuentra después en el banco y en el planificador.</p>
             <label className="aq-campo"><span className="m-rotulo">Nombre</span><input className="m-input" value={ficha.titulo} onChange={setF('titulo')} placeholder="Ej: Reacción tras pechera + desvío al palo" /></label>
@@ -200,7 +214,7 @@ export default function CreadorArquero() {
             </div>
           </div>
         </div>
-        <div className="aq-lado">
+        <div className="aq-lado aq-der">
           <div className="m-card" style={{ gridArea: 'arco' }}>
             <div className="aq-cab-card">
               <div><h3>El arco · zonas y alturas</h3><p className="aq-ayuda" style={{ margin: 0 }}>Tocá las zonas adonde van los remates.</p></div>
@@ -269,7 +283,17 @@ export default function CreadorArquero() {
             {faltan.length > 0 && <p className="aq-ayuda" style={{ margin: '0 0 8px' }}>Para poner {faltan.join(', ').replace(/, ([^,]+)$/, ' o $1')}, sumalos en Materiales.</p>}
             <AreaArquero elementos={a.elementos} zonas={a.zonas} trazos={a.trazos} onTocar={herr === 'borrar' ? undefined : ponerElemento} onQuitar={modoTrazo ? undefined : quitarElemento}
               modoTrazo={modoTrazo} onTrazo={ponerTrazo} onQuitarTrazo={herr === 'borrar' ? quitarTrazo : undefined} />
-            {pelotas.length > 0 && <p className="aq-ayuda" style={{ margin: '8px 0 0' }}>Distancia al arco: {pelotas.map((e, k) => `${k + 1} · ${distanciaM(e)} m`).join('   ')}{a.zonas.length ? '. Los remates van a las zonas marcadas en el arco.' : '. Sin zonas marcadas, cada remate va al palo lejano.'}</p>}
+            {pelotas.length > 0 && (
+              <div className="aq-remates">
+                <p className="aq-ayuda" style={{ margin: 0 }}>Adónde va cada remate. En automático, {a.zonas.length ? 'se reparten entre las zonas marcadas en el arco' : 'va al palo lejano (la del medio, al centro)'}.</p>
+                {a.elementos.map((e, i) => e.tipo !== 'pelota' ? null : (
+                  <label key={i} className="aq-remate"><b>{a.elementos.slice(0, i + 1).filter((x) => x.tipo === 'pelota').length}</b><span>{distanciaM(e)} m</span>
+                    <select className="m-input" value={e.destino || 'auto'} onChange={(ev) => setDestino(i, ev.target.value)} aria-label="Destino del remate">
+                      {DESTINOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                    </select></label>
+                ))}
+              </div>
+            )}
             <div className="aq-ley">
               <span><b style={{ color: 'var(--tx)' }}>●</b> pelota numerada</span><span><b style={{ color: '#f97316' }}>▲</b> cono</span>
               <span><b style={{ color: '#f97316' }}>▬</b> valla</span><span><b style={{ color: '#38bdf8' }}>◯</b> aro</span><span><b style={{ color: '#eab308' }}>●</b> arquero</span><span><b>⊓</b> mini-arco</span><span>- - remate al arco</span>
@@ -277,19 +301,6 @@ export default function CreadorArquero() {
             </div>
           </div>
         </div>
-          <div className="m-card aq-textos-card" style={{ gridArea: 'texto' }}>
-            <h3>Explicación y objetivo</h3><p className="aq-ayuda">Lo que lee el entrenador en la cancha.</p>
-            <div className="aq-textos">
-              <label className="aq-campo"><span className="m-rotulo">Explicación del ejercicio</span>
-                <textarea className="m-input mcm-area" value={ficha.descripcion} onChange={setF('descripcion')} placeholder="Cómo arranca, el orden de los remates, qué cuenta como parada buena, la progresión, qué corrige el entrenador…" /></label>
-              <label className="aq-campo"><span className="m-rotulo">Objetivo</span>
-                <textarea className="m-input mcm-area" rows={2} value={ficha.objetivo_principal} onChange={setF('objetivo_principal')} placeholder="Ej: reaccionar a una pelota que aparece tarde y blocar sin dar rebote" /></label>
-              <label className="aq-campo"><span className="m-rotulo">Recomendada para</span>
-                <select className="m-input" value={ficha.categoria_recomendada} onChange={setF('categoria_recomendada')}>
-                  <option value="Todas">Todas las categorías</option>{categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select></label>
-            </div>
-          </div>
       </div>
     </div>
   );
