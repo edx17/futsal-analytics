@@ -8,7 +8,7 @@ import { Icono } from '../iconos';
 import { esArquero } from '../utils/citacion';
 import { ArcoArquero, AreaArquero } from '../arqueros/Graficos';
 import {
-  NATURALEZA_ARQUEROS, TEMAS, SITUACIONES, MOMENTOS, LANZADORES, TIPOS_PELOTA, ZONAS, FRANJAS, MATERIALES, ELEMENTOS_AREA,
+  NATURALEZA_ARQUEROS, TEMAS, SITUACIONES, MOMENTOS, LANZADORES, TIPOS_PELOTA, ZONAS, FRANJAS, MATERIALES, ELEMENTOS_AREA, TRAZOS,
   normalizarArquero, alternar, textoPecheras, materialesDelDibujo, rematesTarea, etiquetaZona, textoQuienes, distanciaM,
 } from '../arqueros/modelo';
 import '../arqueros/arqueros.css';
@@ -85,7 +85,7 @@ export default function CreadorArquero() {
 
   /* Se puede poner en el área lo que está en Materiales (pelota y arquero, siempre) */
   const herramientas = [...ELEMENTOS_AREA.filter((e) => !e.material || e.material === 'pelotas' || (a.materiales[e.material] || 0) > 0),
-    { id: 'borrar', label: 'Tocar para borrar' }];
+    ...TRAZOS.map((t) => ({ id: `trazo_${t.id}`, label: `✎ ${t.label}` })), { id: 'borrar', label: 'Tocar para borrar' }];
   const herr = herramientas.some((h) => h.id === herramienta) ? herramienta : 'pelota';
   const faltan = ELEMENTOS_AREA.filter((e) => e.material && e.material !== 'pelotas' && !(a.materiales[e.material] > 0)).map((e) => e.label.toLowerCase());
   const pelotas = a.elementos.filter((e) => e.tipo === 'pelota');
@@ -100,6 +100,9 @@ export default function CreadorArquero() {
     for (const [k, v] of Object.entries(minimo)) materiales[k] = Math.max(materiales[k] || 0, v);
     return { ...x, elementos, materiales };
   });
+  const modoTrazo = herr.startsWith('trazo_') ? herr.slice(6) : null;
+  const ponerTrazo = (t) => setA((x) => ({ ...x, trazos: [...x.trazos, t] }));
+  const quitarTrazo = (i) => setA((x) => ({ ...x, trazos: x.trazos.filter((_, k) => k !== i) }));
   const quitarElemento = (i) => setA((x) => ({ ...x, elementos: x.elementos.filter((_, k) => k !== i) }));
   const setMaterial = (id, v) => setA((x) => ({ ...x, materiales: { ...x.materiales, [id]: Math.max(0, v) } }));
   const alternarPechera = (p) => setA((x) => {
@@ -259,16 +262,18 @@ export default function CreadorArquero() {
           </div>
           <div className="m-card" style={{ gridArea: 'piz' }}>
             <div className="aq-cab-card"><div><h3>Pizarra · área y origen de los remates</h3>
-              <p className="aq-ayuda" style={{ margin: 0 }}>Elegí qué poner y tocá el área. Tocá un elemento para sacarlo. Las medidas son las reglamentarias.</p></div></div>
+              <p className="aq-ayuda" style={{ margin: 0 }}>Elegí qué poner y tocá el área. Con el lápiz (✎) arrastrá para dibujar la trayectoria del balón o un desplazamiento. Tocá un elemento para sacarlo; los trazos, con «Tocar para borrar».</p></div></div>
             <div className="aq-herr" role="group" aria-label="Qué poner">
               {herramientas.map((h) => <button key={h.id} type="button" className="aq-chip" aria-pressed={herr === h.id} onClick={() => setHerramienta(h.id)}>{h.label}</button>)}
             </div>
             {faltan.length > 0 && <p className="aq-ayuda" style={{ margin: '0 0 8px' }}>Para poner {faltan.join(', ').replace(/, ([^,]+)$/, ' o $1')}, sumalos en Materiales.</p>}
-            <AreaArquero elementos={a.elementos} zonas={a.zonas} onTocar={herr === 'borrar' ? undefined : ponerElemento} onQuitar={quitarElemento} />
+            <AreaArquero elementos={a.elementos} zonas={a.zonas} trazos={a.trazos} onTocar={herr === 'borrar' ? undefined : ponerElemento} onQuitar={modoTrazo ? undefined : quitarElemento}
+              modoTrazo={modoTrazo} onTrazo={ponerTrazo} onQuitarTrazo={herr === 'borrar' ? quitarTrazo : undefined} />
             {pelotas.length > 0 && <p className="aq-ayuda" style={{ margin: '8px 0 0' }}>Distancia al arco: {pelotas.map((e, k) => `${k + 1} · ${distanciaM(e)} m`).join('   ')}{a.zonas.length ? '. Los remates van a las zonas marcadas en el arco.' : '. Sin zonas marcadas, cada remate va al palo lejano.'}</p>}
             <div className="aq-ley">
               <span><b style={{ color: 'var(--tx)' }}>●</b> pelota numerada</span><span><b style={{ color: '#f97316' }}>▲</b> cono</span>
-              <span><b style={{ color: '#f97316' }}>▬</b> valla</span><span><b style={{ color: '#38bdf8' }}>◯</b> aro</span><span><b style={{ color: '#eab308' }}>●</b> arquero</span><span>- - remate al arco</span>
+              <span><b style={{ color: '#f97316' }}>▬</b> valla</span><span><b style={{ color: '#38bdf8' }}>◯</b> aro</span><span><b style={{ color: '#eab308' }}>●</b> arquero</span><span><b>⊓</b> mini-arco</span><span>- - remate al arco</span>
+              <span><b style={{ color: '#fde047' }}>- →</b> balón</span><span><b style={{ color: '#c084fc' }}>—→</b> desplazamiento</span>
             </div>
           </div>
         </div>

@@ -106,4 +106,15 @@ describe('contenidos y situaciones', () => {
     expect(a.temas).toEqual(['Achique', 'Caídas', 'Blocaje']);
     expect(a.situaciones).toEqual(['ABP', 'Ataque posicional', '5v4']);
   });
+
+  it('guarda los trazos a mano y el mini-arco, y descarta lo inválido', () => {
+    const a = normalizarArquero({
+      elementos: [{ tipo: 'miniarco', x: 3, y: 8 }],
+      trazos: [{ tipo: 'balon', puntos: [[0, 2], [30, 4]] }, { tipo: 'mov', puntos: [[1, 1]] }, { tipo: 'otro', puntos: [[0, 0], [1, 1]] }],
+    });
+    expect(a.elementos).toEqual([{ tipo: 'miniarco', x: 3, y: 8 }]);
+    expect(a.trazos).toEqual([{ tipo: 'balon', puntos: [[0, 2], [10, 4]] }]);
+    expect(materialesDelDibujo(a.elementos)).toEqual({ miniarco: 1 });
+    expect(arqueroVacio().trazos).toEqual([]);
+  });
 });

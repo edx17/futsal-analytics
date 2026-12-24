@@ -61,7 +61,13 @@ export const ELEMENTOS_AREA = [
   { id: 'cono', label: 'Cono', material: 'conos' },
   { id: 'valla', label: 'Valla', material: 'vallas' },
   { id: 'aro', label: 'Aro', material: 'aros' },
+  { id: 'miniarco', label: 'Mini-arco', material: 'miniarco' },
   { id: 'arquero', label: 'Arquero', material: null },
+];
+/* Trazos a mano en la pizarra: por dónde va la pelota o por dónde se mueve alguien. */
+export const TRAZOS = [
+  { id: 'balon', label: 'Trayectoria del balón', color: '#fde047' },
+  { id: 'mov', label: 'Desplazamiento', color: '#c084fc' },
 ];
 export const AREA = { ancho: 20, fondo: 12, arco: 3, radio: 6, penal: 6, doblePenal: 10 };
 
@@ -70,7 +76,7 @@ const lista = (x) => (Array.isArray(x) ? x : []);
 
 export const arqueroVacio = () => ({
   temas: [], situaciones: [], momento: 'tecnica', arqueros: 1, arqueros_ids: [], arqueros_nombres: [], lanzadores: ['Entrenador'],
-  zonas: [], tipos_pelota: [], pecheras: [], elementos: [], materiales: { pelotas: 10 }, valla_cm: 30,
+  zonas: [], tipos_pelota: [], pecheras: [], elementos: [], trazos: [], materiales: { pelotas: 10 }, valla_cm: 30,
   series: 3, reps: 6, pausa_s: 60,
 });
 
@@ -97,6 +103,8 @@ export function normalizarArquero(a) {
     pecheras: [...new Set(lista(a.pecheras).filter((p) => FRANJAS.some((f) => f.id === p)))],
     elementos: lista(a.elementos).filter((e) => ELEMENTOS_AREA.some((x) => x.id === e?.tipo))
       .map((e) => ({ tipo: e.tipo, x: Math.max(-10, Math.min(10, n(e.x))), y: Math.max(0, Math.min(12, n(e.y))) })),
+    trazos: lista(a.trazos).filter((t) => TRAZOS.some((x) => x.id === t?.tipo) && lista(t.puntos).length >= 2).slice(0, 40)
+      .map((t) => ({ tipo: t.tipo, puntos: t.puntos.slice(0, 200).map((q) => [Math.max(-10, Math.min(10, n(q?.[0]))), Math.max(0, Math.min(12, n(q?.[1])))]) })),
     materiales,
     valla_cm: Math.max(0, Math.round(n(a.valla_cm, 30))),
     series: Math.max(0, Math.round(n(a.series, base.series))),

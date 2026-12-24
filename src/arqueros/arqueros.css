@@ -20,6 +20,8 @@ html[data-fondo="claro"] .aq { --arqt: #a16207; }
 .aq-area { width: 100%; border-radius: 12px; display: block; cursor: crosshair; touch-action: manipulation; }
 .aq-arco { width: 100%; display: block; }
 .aq-zona.tocable, .aq-el.tocable { cursor: pointer; }
+.aq-area { user-select: none; -webkit-user-select: none; }
+.aq-area.dibujando { touch-action: none; cursor: crosshair; }
 .aq-zona.tocable:hover rect { fill: rgba(234, 179, 8, .18); }
 .aq-arco-fila { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
 .aq-herr { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
@@ -80,6 +82,8 @@ html[data-fondo="claro"] .aq { --arqt: #a16207; }
 .bt-media .aq-mini { width: 100% !important; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 0; }
 .bt-media .aq-mini svg { height: 100%; width: auto; max-width: 100%; }
 .mcm-media .aq-arco { max-height: 360px; }
+.mcm-media:has(.aq-area) { aspect-ratio: auto; }
+.mcm-media .aq-area { cursor: default; }
 .aq input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--arq); }
 .aq-tabla select.m-input { min-width: 140px; }
 

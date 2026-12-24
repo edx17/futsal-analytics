@@ -1,5 +1,5 @@
-import React, { forwardRef } from 'react';
-import { ALTURAS, AREA, destinoRemate } from './modelo';
+import React, { forwardRef, useState } from 'react';
+import { ALTURAS, AREA, TRAZOS, destinoRemate } from './modelo';
 
 /* ARQUEROS · los dibujos: el arco de frente (zonas, alturas y pecheras), el
  * área vista de arriba (pelotas, conos, vallas…) y un arco chico para listas.
@@ -73,20 +73,46 @@ export const ArcoArquero = forwardRef(function ArcoArquero({ zonas = [], pechera
 const PX = 40; const ANCHO = AREA.ancho * PX; const MARGEN = 20;
 const aX = (x) => ANCHO / 2 + x * PX; const aY = (y) => MARGEN + y * PX;
 
-export function AreaArquero({ elementos = [], zonas = [], onTocar, onQuitar }) {
+/* Del toque en pantalla a metros sobre el área. */
+function aMetros(ev) {
+  const svg = ev.currentTarget.ownerSVGElement || ev.currentTarget; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return [(p.x - ANCHO / 2) / PX, (p.y - MARGEN) / PX];
+}
+/* Trazo suavizado: curvas que pasan por el punto medio entre cada par de puntos. */
+function camino(puntos) {
+  const q = puntos.map(([x, y]) => [aX(x), aY(y)]); const f = (v) => v.toFixed(1);
+  let d = `M${f(q[0][0])},${f(q[0][1])}`;
+  for (let k = 1; k < q.length - 1; k++) d += ` Q${f(q[k][0])},${f(q[k][1])} ${f((q[k][0] + q[k + 1][0]) / 2)},${f((q[k][1] + q[k + 1][1]) / 2)}`;
+  const u = q[q.length - 1]; return `${d} L${f(u[0])},${f(u[1])}`;
+}
+
+/* modoTrazo ('balon' | 'mov'): se dibuja arrastrando el dedo o el mouse. */
+export function AreaArquero({ elementos = [], zonas = [], trazos = [], onTocar, onQuitar, modoTrazo, onTrazo, onQuitarTrazo }) {
+  const [enCurso, setEnCurso] = useState(null);
   const tocar = (ev) => {
-    if (!onTocar) return;
-    const svg = ev.currentTarget; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
-    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-    const x = Math.round(((p.x - ANCHO / 2) / PX) * 2) / 2; const y = Math.round(((p.y - MARGEN) / PX) * 2) / 2;
+    if (!onTocar || modoTrazo) return;
+    const [mx, my] = aMetros(ev);
+    const x = Math.round(mx * 2) / 2; const y = Math.round(my * 2) / 2;
     if (y < 0 || y > AREA.fondo) return;
     onTocar({ x: Math.max(-10, Math.min(10, x)), y });
   };
+  const punto = (ev) => { const [x, y] = aMetros(ev); return [Math.round(Math.max(-10, Math.min(10, x)) * 10) / 10, Math.round(Math.max(0, Math.min(AREA.fondo, y)) * 10) / 10]; };
+  const empezar = (ev) => { if (!modoTrazo) return; ev.currentTarget.setPointerCapture?.(ev.pointerId); setEnCurso([punto(ev)]); };
+  const mover = (ev) => {
+    if (!enCurso) return;
+    const q = punto(ev); const u = enCurso[enCurso.length - 1];
+    if (Math.hypot(q[0] - u[0], q[1] - u[1]) >= 0.4) setEnCurso([...enCurso, q]);
+  };
+  const terminar = () => { if (enCurso?.length >= 2) onTrazo?.({ tipo: modoTrazo, puntos: enCurso }); setEnCurso(null); };
+  const dibujos = enCurso ? [...trazos, { tipo: modoTrazo, puntos: enCurso }] : trazos;
   const post = AREA.arco / 2; const R = AREA.radio * PX;
   /* número de cada pelota, en el orden en que se pusieron */
   const numero = []; elementos.forEach((e, i) => { if (e.tipo === 'pelota') numero[i] = numero.filter(Boolean).length + 1; });
   return (
-    <svg viewBox={`0 0 ${ANCHO} ${MARGEN + AREA.fondo * PX}`} className="aq-area" onClick={tocar} role="img" aria-label="Área: tocá para poner un elemento" fontFamily="Inter, system-ui, sans-serif">
+    <svg viewBox={`0 0 ${ANCHO} ${MARGEN + AREA.fondo * PX}`} className={`aq-area${modoTrazo ? ' dibujando' : ''}`} onClick={tocar} onPointerDown={empezar} onPointerMove={mover} onPointerUp={terminar} onPointerCancel={terminar}
+      role="img" aria-label={modoTrazo ? 'Área: arrastrá para dibujar' : 'Área: tocá para poner un elemento'} fontFamily="Inter, system-ui, sans-serif">
+      <defs>{TRAZOS.map((t) => <marker key={t.id} id={`aq-punta-${t.id}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill={t.color} /></marker>)}</defs>
       <rect width={ANCHO} height={MARGEN + AREA.fondo * PX} fill="#0f3b2a" />
       <path d={`M${aX(-post) - R},${aY(0)} A${R},${R} 0 0 0 ${aX(-post)},${aY(AREA.radio)} L${aX(-post)},${aY(0)}Z`} fill="rgba(255,255,255,.05)" />
       <path d={`M${aX(post)},${aY(0)} L${aX(post)},${aY(AREA.radio)} A${R},${R} 0 0 0 ${aX(post) + R},${aY(0)}Z`} fill="rgba(255,255,255,.05)" />
@@ -119,8 +145,21 @@ export function AreaArquero({ elementos = [], zonas = [], onTocar, onQuitar }) {
         }
         if (e.tipo === 'cono') return <g {...props}><path d={`M${x - 9},${y + 8} l9,-17 l9,17z`} fill="#f97316" /></g>;
         if (e.tipo === 'valla') return <g {...props}><rect x={x - 30} y={y - 4} width="60" height="8" rx="2" fill="#f97316" /></g>;
+        if (e.tipo === 'miniarco') return <g {...props}><rect x={x - 26} y={y - 10} width="52" height="20" fill="transparent" /><path d={`M${x - 22},${y + 8} V${y - 8} H${x + 22} V${y + 8}`} fill="none" stroke="#fff" strokeWidth="4" strokeLinejoin="round" /></g>;
         if (e.tipo === 'aro') return <g {...props}><circle cx={x} cy={y} r="14" fill="none" stroke="#38bdf8" strokeWidth="4" /></g>;
         return <g {...props}><circle cx={x} cy={y} r="14" fill="#eab308" stroke="#fde047" strokeWidth="3" /><text x={x} y={y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#111">A</text></g>;
+      })}
+      {/* los trazos a mano, arriba de todo */}
+      {dibujos.map((t, i) => {
+        const color = TRAZOS.find((x) => x.id === t.tipo)?.color || '#fff'; const d = camino(t.puntos);
+        const quitar = onQuitarTrazo && i < trazos.length ? (ev) => { ev.stopPropagation(); onQuitarTrazo(i); } : undefined;
+        return (
+          <g key={`t${i}`} className={quitar ? 'aq-el tocable' : 'aq-el'} onClick={quitar} pointerEvents={quitar ? 'auto' : 'none'}>
+            {quitar && <path d={d} stroke="transparent" strokeWidth="18" fill="none" />}
+            <path d={d} stroke={color} strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round"
+              strokeDasharray={t.tipo === 'balon' ? '10 7' : undefined} markerEnd={`url(#aq-punta-${t.tipo})`} />
+          </g>
+        );
       })}
     </svg>
   );

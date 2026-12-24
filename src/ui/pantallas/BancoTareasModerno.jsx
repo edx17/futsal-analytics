@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Icono } from '../../iconos';
 import FiltrosTareas from '../../components/FiltrosTareas';
 import PortadaVideo from '../../components/PortadaVideo';
-import { ArcoArquero, MiniArco } from '../../arqueros/Graficos';
+import { AreaArquero, MiniArco } from '../../arqueros/Graficos';
 import '../../arqueros/arqueros.css';
 import { esTareaArquero, etiquetaZona, textoPecheras, rematesTarea, textoQuienes, MATERIALES, MOMENTOS } from '../../arqueros/modelo';
 import { NATURALEZAS, FASES, FORMATOS, subfasesDe, etiquetaFase, etiquetaFormato, colorFase, leerFase } from '../../utils/taxonomiaTareas';
@@ -27,7 +27,7 @@ const Campo = ({ rotulo, children, clase = '' }) => <label className={`np-campo 
 
 function Media({ t, getIconoTarea, grande, rutina, animacion }) {
   const RenderRutinaFisica = rutina; const ReproductorLoop = animacion;
-  if (esTareaArquero(t) && t.arquero) return grande ? <ArcoArquero zonas={t.arquero.zonas || []} pecheras={t.arquero.pecheras || []} /> : <MiniArco arquero={t.arquero} ancho="100%" />;
+  if (esTareaArquero(t) && t.arquero) return grande ? <AreaArquero elementos={t.arquero.elementos || []} trazos={t.arquero.trazos || []} zonas={t.arquero.zonas || []} /> : <MiniArco arquero={t.arquero} ancho="100%" />;
   if (grande) {
     if (t.categoria_ejercicio === 'Físico' && t.editor_data?.tipo === 'rutina_fisica') return <RenderRutinaFisica data={t.editor_data} />;
     if (t.video_mp4_url) return <video src={t.video_mp4_url} autoPlay loop muted playsInline controls />;
