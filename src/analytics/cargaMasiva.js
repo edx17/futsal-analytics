@@ -21,6 +21,12 @@
 
 export const POSICIONES = ['Arquero', 'Cierre', 'Ala', 'Ala Pivot', 'Pivot'];
 export const PIERNAS = ['Diestro', 'Zurdo', 'Ambidiestro'];
+/* Otras formas de escribir lo mismo (Pruebas guarda la pierna como Derecha / Izquierda / Ambas). */
+const SINONIMOS = {
+  pierna: { derecha: 'diestro', derecho: 'diestro', diestra: 'diestro', der: 'diestro', d: 'diestro',
+    izquierda: 'zurdo', izquierdo: 'zurdo', zurda: 'zurdo', izq: 'zurdo', z: 'zurdo', i: 'zurdo',
+    ambas: 'ambidiestro', ambos: 'ambidiestro', ambidiestra: 'ambidiestro', ambidextro: 'ambidiestro', a: 'ambidiestro' },
+};
 export const GRUPOS_SANGUINEOS = ['0+', '0-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
 /**
@@ -154,6 +160,8 @@ export function normalizarCelda(col, crudo) {
     case 'sangre': {
       const g = texto.toUpperCase().replace(/\s+/g, '').replace(/^O/, '0')
         .replace(/POSITIVO|POS$/, '+').replace(/NEGATIVO|NEG$/, '-').replace(/RH/, '');
+      // "Rh", "-", "?" o "no sabe" solos: no hay grupo cargado, se deja como está.
+      if (/^(RH|NOSABE|NS|NC|SINDATO|\?|[+-])*$/.test(texto.toUpperCase().replace(/\s+/g, ''))) return { valor: undefined };
       if (!GRUPOS_SANGUINEOS.includes(g)) return { error: `${col.t}: "${texto}" (usá ${GRUPOS_SANGUINEOS.join(', ')})` };
       return { valor: g };
     }
@@ -162,7 +170,7 @@ export function normalizarCelda(col, crudo) {
   }
 
   if (col.opciones) {
-    const hit = col.opciones.find((o) => clave(o) === clave(texto));
+    const hit = col.opciones.find((o) => clave(o) === clave(texto)) || col.opciones.find((o) => clave(o) === SINONIMOS[col.k]?.[clave(texto)]);
     if (!hit) return { error: `${col.t}: "${texto}" (usá ${col.opciones.join(', ')})` };
     return { valor: hit };
   }

@@ -27,6 +27,14 @@ describe('fechas', () => {
 });
 
 describe('celdas', () => {
+  it('acepta Derecha / Izquierda / Ambas como pierna, y "Rh" solo no es error', () => {
+    expect(normalizarCelda(col('pierna'), 'Derecha')).toEqual({ valor: 'Diestro' });
+    expect(normalizarCelda(col('pierna'), 'izquierda')).toEqual({ valor: 'Zurdo' });
+    expect(normalizarCelda(col('pierna'), 'Ambas')).toEqual({ valor: 'Ambidiestro' });
+    expect(normalizarCelda(col('pierna'), 'Ambos lados').error).toBeTruthy();
+    expect(normalizarCelda(col('grupo_sanguineo'), 'Rh')).toEqual({ valor: undefined });
+    expect(normalizarCelda(col('grupo_sanguineo'), 'A Rh+')).toEqual({ valor: 'A+' });
+  });
   it('vacía es "no tocar"', () => {
     expect(normalizarCelda(col('obra_social'), '  ')).toEqual({ valor: undefined });
     expect(normalizarCelda(col('dorsal'), null)).toEqual({ valor: undefined });
