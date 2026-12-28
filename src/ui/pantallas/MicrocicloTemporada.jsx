@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Icono } from '../../iconos';
 import { PERIODOS, MARCAS_PARTIDO, MARCAS_DIA, DIAS, infoPeriodo, contarEntrenos, errorPeriodo, siguientePeriodo } from '../../microciclo/temporada';
 import { leerTemporada, guardarTemporada } from '../../microciclo/useTemporada';
+import { feriadosDe, findesLargos, DECISIONES, decisionDe, decidir } from '../../microciclo/feriados';
+import { paisPorId } from '../../club/configClub';
 
 /* MICROCICLO · ventana «Temporada»
  * Los períodos de una categoría con su patrón de entrenamiento, los partidos
@@ -11,7 +13,7 @@ import { leerTemporada, guardarTemporada } from '../../microciclo/useTemporada';
 const hoyStr = () => new Date().toISOString().slice(0, 10);
 const ddmm = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(2, 4)}` : '');
 
-export default function MicrocicloTemporada({ categorias, categoriaInicial, onCerrar, onGuardado }) {
+export default function MicrocicloTemporada({ categorias, categoriaInicial, pais = 'AR', onCerrar, onGuardado }) {
   const [categoria, setCategoria] = useState(categoriaInicial && categoriaInicial !== 'Todas' ? categoriaInicial : categorias[0] || '');
   const [cargadoDe, setCargadoDe] = useState(null);
   const [antes, setAntes] = useState({ periodos: [], marcas: [] });
@@ -47,8 +49,18 @@ export default function MicrocicloTemporada({ categorias, categoriaInicial, onCe
     try { await guardarTemporada(categoria, antes, b); onGuardado?.(); onCerrar(); } catch (e) { setError(e.message || 'No se pudo guardar'); } finally { setGuardando(false); }
   };
 
-  const partidos = b.marcas.filter((m) => MARCAS_PARTIDO.some((x) => x.id === m.tipo));
-  const sueltos = b.marcas.filter((m) => MARCAS_DIA.some((x) => x.id === m.tipo));
+  /* Feriados de los años de los períodos (o este y el que viene), desde hoy. */
+  const hoy = hoyStr();
+  const anios = b.periodos.length ? b.periodos.flatMap((p) => [p.desde, p.hasta]).filter(Boolean).map((x) => Number(x.slice(0, 4))) : [Number(hoy.slice(0, 4)), Number(hoy.slice(0, 4)) + 1];
+  const todosFeriados = feriadosDe(pais, anios);
+  const findes = findesLargos(todosFeriados);
+  const feriados = todosFeriados.filter((x) => x.fecha >= hoy);
+  const esFeriado = new Set(todosFeriados.map((x) => x.fecha));
+  const decididos = new Set(DECISIONES.map((d) => d.marca).filter(Boolean));
+  const setDecision = (fecha, id, nota) => setB((x) => ({ ...x, marcas: decidir(x.marcas, fecha, id, nota) }));
+
+  const partidos = b.marcas.filter((m) => MARCAS_PARTIDO.some((x) => x.id === m.tipo) && !(esFeriado.has(m.fecha) && decididos.has(m.tipo)));
+  const sueltos = b.marcas.filter((m) => MARCAS_DIA.some((x) => x.id === m.tipo) && !esFeriado.has(m.fecha));
   const etiqueta = (t) => [...MARCAS_PARTIDO, ...MARCAS_DIA].find((x) => x.id === t)?.label || t;
 
   return (
@@ -86,6 +98,31 @@ export default function MicrocicloTemporada({ categorias, categoriaInicial, onCe
                   );
                 })}
                 <button type="button" className="m-btn m-btn-s" onClick={agregarPeriodo}><Icono nombre="agregar" size={14} />Agregar período</button>
+              </section>
+
+              <section className="mct-sec">
+                <h3>Feriados {paisPorId(pais)?.nombre ? `· ${paisPorId(pais).nombre}` : ''}</h3>
+                {feriados.length === 0 ? <p className="mct-vacio">No hay feriados cargados para este país. Se elige en Configuración del club; por ahora están Argentina y Uruguay.</p> : (
+                  <>
+                    <p className="mct-ayuda">Los nacionales, calculados solos. Elegí qué hace {categoria} cada feriado. Los días no laborables con fines turísticos que decreta el Gobierno se anotan abajo como «Sin entreno».</p>
+                    <div className="mct-feriados">
+                      {feriados.map((fe) => {
+                        const d = decisionDe(fe.fecha, b.marcas);
+                        const marca = b.marcas.find((m) => m.fecha === fe.fecha && m.tipo === d.marca);
+                        return (
+                          <div key={fe.fecha + fe.nombre} className={`mct-fer${d.id ? ' decidido' : ''}`}>
+                            <b>{ddmm(fe.fecha)}</b>
+                            <span>{fe.nombre}{fe.noLaborable && <small> · no laborable</small>}{findes.has(fe.fecha) && <small className="mct-fl"> · finde largo</small>}</span>
+                            <select className="m-input" aria-label={`Qué se hace el ${ddmm(fe.fecha)}`} value={d.id} onChange={(e) => setDecision(fe.fecha, e.target.value)}>
+                              {DECISIONES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                            </select>
+                            {d.id && <input className="m-input" placeholder={d.id === 'horario' ? 'Horario (ej: 10 h)' : 'Nota'} aria-label="Nota" value={marca?.nota || ''} onChange={(e) => setDecision(fe.fecha, d.id, e.target.value)} />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </section>
 
               <section className="mct-sec">
