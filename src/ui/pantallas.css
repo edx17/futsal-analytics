@@ -2344,3 +2344,51 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
 /* Leyendas del mapa (Tiros, Pelota parada) en el panel de al lado: una debajo de la otra, alineadas a la izquierda */
 .rav-cancha-cuerpo aside .rav-leyenda { flex-direction: column; align-items: flex-start !important; justify-content: flex-start !important; margin: 0 !important; font-size: 13px !important; }
 .rav-cancha-cuerpo aside .rav-leyenda > span { text-align: left !important; flex-basis: auto !important; font-size: 13px !important; }
+
+/* ── Microciclo · temporada: períodos, días de entreno y partidos sin rival ── */
+.mc-celda.mc-per { background: color-mix(in srgb, var(--per) 10%, var(--s2)); box-shadow: inset 0 3px 0 var(--per); }
+.mc-celda.mc-per.hoy { box-shadow: inset 0 3px 0 var(--per), 0 0 0 1px var(--p); }
+.mc-celda-num { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; width: 100%; }
+.mc-per-rot { margin-right: auto; font: 700 10px var(--m-fuente); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--per); }
+.mc-dia.mc-per .mc-dia-cab { box-shadow: inset 0 3px 0 var(--per); }
+.mc-dia.mc-per .mc-per-rot { margin-left: auto; margin-right: 0; }
+.mc-entreno { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--per, var(--p)) 60%, transparent); color: var(--tx); font: 600 11px var(--m-fuente); }
+.mc-entreno::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--per, var(--p)); }
+.mc-sinrival { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 8px; border-radius: 10px; border: 1px dashed #f97316; color: #fdba74; background: color-mix(in srgb, #f97316 8%, transparent); font-size: 12px; }
+.mc-sinrival b { color: var(--tx); font-weight: 700; }
+.mc-sinrival small { flex-basis: 100%; color: var(--mut); }
+.mc-sinrival.inicio_temporada { border-style: solid; }
+.mc-sinrival.chico { padding: 2px 6px; font-size: 11px; border-radius: 6px; }
+.mc-punto.sinrival { background: transparent; border: 1.5px dashed #f97316; }
+.mc-ley-sep { margin-left: 8px; }
+.mc-ley-per i { background: var(--per) !important; }
+/* Ventana «Temporada» */
+.mct-cat { display: flex; flex-direction: column; gap: 4px; max-width: 260px; margin-bottom: 8px; }
+.mct-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); margin-top: 8px; }
+.mct-sec h3 { margin: 0; font-size: 15px; }
+.mct-sec .m-btn { align-self: flex-start; }
+.mct-vacio { color: var(--mut); margin: 0; }
+.mct-per { display: grid; grid-template-columns: 150px 1fr 1fr auto; gap: 8px; align-items: end; padding: 10px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--per); background: var(--s2); }
+.mct-per label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--mut); }
+.mct-per > .tn-ico { grid-column: 4; grid-row: 1; }
+.mct-dias { grid-column: 1 / 3; display: flex; gap: 4px; }
+.mct-dias button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--s1); color: var(--mut); font-weight: 700; cursor: pointer; }
+.mct-dias button[aria-pressed="true"] { background: color-mix(in srgb, var(--per) 22%, var(--s1)); border-color: var(--per); color: var(--tx); }
+.mct-cuenta { grid-column: 3 / 5; align-self: center; text-align: right; color: var(--mut); }
+.mct-nueva { display: grid; grid-template-columns: 150px 180px 1fr auto; gap: 8px; }
+.mct-marca { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--s2); }
+.mct-marca.posible_partido, .mct-marca.inicio_temporada { border-color: color-mix(in srgb, #f97316 55%, var(--line)); }
+.mct-marca em { color: var(--mut); font-style: normal; flex: 1; }
+.mct-marca .tn-ico { margin-left: auto; }
+.mct-error { color: #f87171; margin: 8px 0 0; }
+@media (max-width: 640px) {
+  .mct-per { grid-template-columns: 1fr 1fr auto; }
+  .mct-per > select { grid-column: 1 / 3; }
+  .mct-per > .tn-ico { grid-column: 3; }
+  .mct-dias { grid-column: 1 / -1; flex-wrap: wrap; }
+  .mct-cuenta { grid-column: 1 / -1; text-align: left; }
+  .mct-nueva { grid-template-columns: 1fr 1fr; }
+  .mc-per-rot { display: none; }
+}
+.mct-ayuda { margin: 0; font-size: 13px; color: var(--mut); line-height: 1.45; }
+.mc-punto.entreno { background: transparent; border: 1.5px solid var(--per, var(--p)); }

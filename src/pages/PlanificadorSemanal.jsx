@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import NotasDe from '../components/notas/NotasDe';
 import { useVincularNotas } from '../utils/anotadorContexto';
-import { useEsMovil } from '../utils/useEsMovil';
+import { useEsMovil, esMovilAhora } from '../utils/useEsMovil';
 import { supabase } from '../supabase';
 import { useConfigClub, segunClub } from '../club/useConfigClub';
 import { mapaDisponibilidad } from '../utils/disponibilidad';
@@ -497,7 +497,8 @@ const PlanificadorSemanal = () => {
   const [filtroCategoria, setFiltroCategoria] = useState(misCategorias.length === 1 ? misCategorias[0] : 'Todas');
 
   const [fechaReferencia, setFechaReferencia] = useState(new Date());
-  const [modoVista, setModoVista] = useState('semanal'); 
+  /* En PC y tablet arranca en el mes, para ver lo que viene; en el celular, en la semana. */
+  const [modoVista, setModoVista] = useState(() => (esMovilAhora() ? 'semanal' : 'mensual'));
   const [diasCalendario, setDiasCalendario] = useState([]);
   const [sesiones, setSesiones] = useState([]);
   const [lesiones, setLesiones] = useState([]);
