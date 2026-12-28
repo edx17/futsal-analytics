@@ -130,7 +130,7 @@ function drawPitch(ctx, cW, cH, cfg) {
       ctx.beginPath(); ctx.arc(mX(baseX), mY(0), cr, isLeft?0:Math.PI/2, isLeft?Math.PI/2:Math.PI, false); ctx.stroke();
       ctx.beginPath(); ctx.arc(mX(baseX), mY(MH), cr, isLeft?-Math.PI/2:Math.PI, isLeft?0:-Math.PI/2, false); ctx.stroke();
     };
-    if (cfg.variant !== '20x20_central') { drawArea(true); drawArea(false); }
+    if (cfg.variant !== '20x20_central') { if (cfg.areas !== 'right') drawArea(true); if (cfg.areas !== 'left') drawArea(false); }
   }
   ctx.restore();
   ctx.strokeStyle=lc; ctx.lineWidth=2; ctx.globalAlpha=alpha;

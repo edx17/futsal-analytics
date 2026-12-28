@@ -2408,3 +2408,8 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
 .mct-fer.decidido { border-color: color-mix(in srgb, #e879f9 45%, var(--line)); }
 .mct-fer > select { grid-column: 3; }
 @media (max-width: 640px) { .mct-fer { grid-template-columns: 64px 1fr; } .mct-fer > select, .mct-fer > input { grid-column: 1 / -1; } }
+/* Banco de tareas · sumar al Libro Táctico */
+.bt-sello-libro { left: auto; right: 8px; display: inline-flex; align-items: center; gap: 4px; background: color-mix(in srgb, #22d3ee 22%, #0b0d12); color: #a5f3fc; border: 1px solid #22d3ee; }
+.bt-libro.activo { border-color: #22d3ee; color: #a5f3fc; background: color-mix(in srgb, #22d3ee 14%, var(--s2)); }
+.bt-detalle .tn-modal-pie:has(.bt-libro) { grid-template-columns: 1fr 1fr 1.3fr; }
+@media (max-width: 640px) { .bt-detalle .tn-modal-pie:has(.bt-libro) { grid-template-columns: 1fr 1fr; } .bt-detalle .tn-modal-pie .m-btn-p { grid-column: 1 / -1; } }
