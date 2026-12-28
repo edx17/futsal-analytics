@@ -563,17 +563,18 @@ const CreadorTareas = () => {
   function duplicarFrameActual() {
     if (isPlaying) return
     syncCurrentFrame(frameIdx)
+    /* El fotograma nuevo arranca sin curvas: cada camino es del tramo que
+       termina en su fotograma. La pizarra también se recarga con esa copia;
+       si no, la ficha conserva la curva vieja y la hereda al moverla. */
+    const elementos = JSON.parse(JSON.stringify(board.elements)).map(el=>{ const copia={...el}; delete copia.bow; return copia })
+    const flechas = JSON.parse(JSON.stringify(board.arrows))
     setFrames(prev => {
       const a=[...prev]
       a[frameIdx] = {...a[frameIdx], elements:JSON.parse(JSON.stringify(board.elements)), arrows:JSON.parse(JSON.stringify(board.arrows))}
-      const newFrame = {
-        id:`frame-${Date.now()}`,
-        elements:JSON.parse(JSON.stringify(board.elements)).map(el=>{ const copia={...el}; delete copia.bow; return copia }),
-        arrows:JSON.parse(JSON.stringify(board.arrows)),
-      }
-      a.splice(frameIdx+1, 0, newFrame)
+      a.splice(frameIdx+1, 0, { id:`frame-${Date.now()}`, elements:elementos, arrows:flechas })
       return a
     })
+    dispatchBoard({ type:'LOAD', elements: JSON.parse(JSON.stringify(elementos)), arrows: JSON.parse(JSON.stringify(flechas)) })
     setFrameIdx(prev=>prev+1)
   }
 
