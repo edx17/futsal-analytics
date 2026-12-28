@@ -42,27 +42,36 @@ import { leerReglasDisciplina } from '../utils/reglasDisciplina';
    VERSION_ACTUAL en localStorage y no vuelve hasta el próximo release.
    Para publicar novedades: subí VERSION_ACTUAL y editá NOVEDADES_VERSION.
 ============================================================================ */
-const VERSION_ACTUAL = 'v1.00202612061026';
+const VERSION_ACTUAL = 'v1.00202612252333';
 const LS_VERSION_VISTA = 'vc_version_novedades_vista';
 
-const NOVEDADES_TITULO = 'Más rápida y con manual nuevo';
-const NOVEDADES_BAJADA = 'El Microciclo carga mucho más rápido, las ventanas en el celular ya no quedan tapadas y el Manual de uso muestra la app como es hoy.';
+const NOVEDADES_TITULO = 'Llegó el entrenamiento de arqueros';
+const NOVEDADES_BAJADA = 'Armá tareas y sesiones para tus arqueros con su propia pizarra, pasá jugadores de categoría por edad y guardá la ficha sin errores.';
 
 const NOVEDADES_VERSION = [
   {
-    grupo: 'Mejoras',
+    grupo: 'Nuevo',
     color: '#00ff88',
     items: [
-      { t: 'Microciclo más rápido', d: 'Todo lo de la semana se pide a la vez: arma la pantalla en mucho menos tiempo.' },
-      { t: 'Guardar en el celular', d: 'Las ventanas ya no quedan detrás de la barra de abajo: el botón Guardar siempre se ve.' },
-      { t: 'Resumen por partido', d: 'El marcador entra en un renglón en cualquier celular, y goles y tarjetas salen en orden.' },
+      { t: 'Arqueros', d: 'Tareas con zonas del arco, pecheras, materiales y pizarra del área. Dibujá trayectorias y elegí adónde va cada remate.' },
+      { t: 'Sesión de arqueros', d: 'Armala con tareas del banco y sumala al microciclo.' },
+      { t: 'Pase de categoría', d: 'En Plantel → Kiosco y planilla. Por edad o a mano.' },
     ],
   },
   {
-    grupo: 'Manual de uso',
+    grupo: 'Mejoras',
     color: '#38bdf8',
     items: [
-      { t: 'Todo al día', d: 'Pantallas nuevas en compu y celular, y dos secciones nuevas: cómo moverse en la app y Personalizar.' },
+      { t: 'Pruebas', d: 'Retomá donde quedaste y mirá el resultado al instante.' },
+      { t: 'Mapeo táctico', d: 'Pelota parada a mano en la barra.' },
+    ],
+  },
+  {
+    grupo: 'Arreglos',
+    color: '#f97316',
+    items: [
+      { t: 'Ficha del jugador', d: 'Ya guarda bien aunque dejes campos vacíos.' },
+      { t: 'Planilla del plantel', d: 'Acepta más formas de escribir la pierna hábil y el grupo sanguíneo.' },
     ],
   },
 ];
