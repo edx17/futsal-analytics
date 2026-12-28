@@ -175,12 +175,15 @@ export default function LibroTactico() {
     try {
       const club_id = localStorage.getItem('club_id') || perfil?.club_id || 'club_default';
       
-      const { data, error } = await supabase
-        .from('tareas')
-        .select('*')
-        .eq('club_id', club_id)
-        .eq('categoria_ejercicio', 'Libro Táctico') 
-        .order('created_at', { ascending: false });
+      /* Las jugadas del libro y las tareas del banco que se sumaron al libro.
+         Sin la columna en_libro (migración sin correr), solo las del libro. */
+      const pedir = (conBanco) => {
+        const q = supabase.from('tareas').select('*').eq('club_id', club_id);
+        return (conBanco ? q.or('categoria_ejercicio.eq."Libro Táctico",en_libro.is.true') : q.eq('categoria_ejercicio', 'Libro Táctico'))
+          .order('created_at', { ascending: false });
+      };
+      let { data, error } = await pedir(true);
+      if (error) ({ data, error } = await pedir(false));
 
       if (error) throw error;
       const paraMi = (t) => !t.categoria_recomendada || t.categoria_recomendada === 'Todas'
@@ -194,13 +197,17 @@ export default function LibroTactico() {
   };
 
   const eliminarJugada = async (id) => {
-    if (!window.confirm("¿Eliminar esta jugada del Libro Táctico?")) return;
+    /* Una tarea del banco sumada al libro solo se saca del libro: sigue en el banco. */
+    const delBanco = tacticas.find((t) => t.id === id)?.categoria_ejercicio !== 'Libro Táctico';
+    if (!window.confirm(delBanco ? "¿Sacar esta tarea del Libro Táctico? Sigue en el Banco de Tareas." : "¿Eliminar esta jugada del Libro Táctico?")) return;
     try {
-      const { error } = await supabase.from('tareas').delete().eq('id', id);
+      const { error } = delBanco
+        ? await supabase.from('tareas').update({ en_libro: false }).eq('id', id)
+        : await supabase.from('tareas').delete().eq('id', id);
       if (error) throw error;
       setTacticas(tacticas.filter(t => t.id !== id));
       setJugadaSeleccionada(null);
-      showToast("Jugada eliminada", "success");
+      showToast(delBanco ? "Sacada del libro" : "Jugada eliminada", "success");
     } catch (error) {
       showToast("Error al eliminar: " + error.message, "error");
     }

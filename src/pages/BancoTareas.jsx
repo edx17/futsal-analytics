@@ -336,6 +336,19 @@ const BancoTareas = () => {
     }
   };
 
+  /* Sumar o sacar una tarea del Libro Táctico (sin cambiar su naturaleza). */
+  const alternarLibro = async (t) => {
+    const en_libro = !t.en_libro;
+    const { error } = await supabase.from('tareas').update({ en_libro }).eq('id', t.id);
+    if (error) {
+      showToast(/en_libro/.test(error.message) ? 'Falta aplicar la migración del Libro Táctico.' : 'No se pudo cambiar: ' + error.message, 'error');
+      return;
+    }
+    setTareas((lista) => lista.map((x) => (x.id === t.id ? { ...x, en_libro } : x)));
+    setTareaSeleccionada((x) => (x && x.id === t.id ? { ...x, en_libro } : x));
+    showToast(en_libro ? 'Sumada al Libro Táctico' : 'Sacada del Libro Táctico', 'success');
+  };
+
   const handleVideoChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -507,7 +520,7 @@ const BancoTareas = () => {
     return (
       <BancoTareasModerno v={{
         tareas, tareasFiltradas, filtros, setFiltros, cargando, esMovil, getIconoTarea, RenderRutinaFisica, ReproductorLoop,
-        tareaSeleccionada, setTareaSeleccionada, eliminarTarea,
+        tareaSeleccionada, setTareaSeleccionada, eliminarTarea, alternarLibro,
         editarTarea: (t) => navigate(rutaEditar(t), { state: { editando: t } }),
         showCrearModal, abrirCrear: () => setShowCrearModal(true), cerrarCrear, irA: (ruta) => navigate(ruta),
         nuevaTarea, setNuevaTarea, handleVideoChange, videoFile, videoPreview, guardarNuevaTarea, isUploading, categoriasDisponibles,

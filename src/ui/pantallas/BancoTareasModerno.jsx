@@ -44,6 +44,7 @@ function Carta({ t, abrir, getIconoTarea }) {
       <span className="bt-media">
         <Media t={t} getIconoTarea={getIconoTarea} />
         {t.formato_tarea && <span className="bt-sello">{etiquetaFormato(t.formato_tarea)}</span>}
+        {t.en_libro && t.categoria_ejercicio !== 'Libro Táctico' && <span className="bt-sello bt-sello-libro" title="También está en el Libro Táctico"><Icono nombre="libroTactico" size={12} />Libro</span>}
       </span>
       <span className="bt-cuerpo">
         <span className="bt-nat"><i />{t.categoria_ejercicio || 'Sin naturaleza'}</span>
@@ -79,7 +80,7 @@ function FichaArquero({ a }) {
 }
 
 function Detalle({ v }) {
-  const { tareaSeleccionada: t, setTareaSeleccionada, eliminarTarea, editarTarea, getIconoTarea, RenderRutinaFisica, ReproductorLoop } = v;
+  const { tareaSeleccionada: t, setTareaSeleccionada, eliminarTarea, editarTarea, getIconoTarea, RenderRutinaFisica, ReproductorLoop, alternarLibro } = v;
   const cerrar = () => setTareaSeleccionada(null);
   const fisica = t.categoria_ejercicio === 'Físico';
   const arq = esTareaArquero(t) ? t.arquero : null;
@@ -117,6 +118,12 @@ function Detalle({ v }) {
         </div>
         <div className="tn-modal-pie">
           <button type="button" className="m-btn m-btn-s mcm-borrar" onClick={() => eliminarTarea(t.id)}><Icono nombre="borrar" size={15} />Borrar</button>
+          {alternarLibro && !fisica && !arq && t.categoria_ejercicio !== 'Libro Táctico' && (
+            <button type="button" className={`m-btn m-btn-s bt-libro${t.en_libro ? ' activo' : ''}`} aria-pressed={!!t.en_libro} onClick={() => alternarLibro(t)}
+              title={t.en_libro ? 'Sacarla del Libro Táctico (sigue en el banco)' : 'Sumarla al Libro Táctico sin cambiar su naturaleza'}>
+              <Icono nombre="libroTactico" size={15} />{t.en_libro ? 'En el Libro Táctico' : 'Sumar al Libro Táctico'}
+            </button>
+          )}
           <button type="button" className="m-btn m-btn-p" onClick={() => editarTarea(t)}><Icono nombre="editar" size={15} />{fisica ? 'Editar la rutina' : arq ? 'Editar la ficha' : 'Editar en la pizarra'}</button>
         </div>
       </div>

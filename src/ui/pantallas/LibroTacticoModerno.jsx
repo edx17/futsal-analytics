@@ -67,7 +67,7 @@ function Detalle({ v }) {
           {t.video_url && <a className="m-btn m-btn-s" href={t.video_url} target="_blank" rel="noreferrer"><Icono nombre="reproducir" size={15} />Ver video de ejemplo</a>}
         </div>
         <div className={esStaff ? 'tn-modal-pie lt-pie' : 'tn-modal-pie'}>
-          {esStaff && <button type="button" className="m-btn m-btn-s mcm-borrar" onClick={() => eliminarJugada(t.id)}><Icono nombre="borrar" size={15} />Borrar</button>}
+          {esStaff && <button type="button" className="m-btn m-btn-s mcm-borrar" onClick={() => eliminarJugada(t.id)}><Icono nombre="borrar" size={15} />{t.categoria_ejercicio !== 'Libro Táctico' ? 'Sacar del libro' : 'Borrar'}</button>}
           <button type="button" className="m-btn m-btn-s" onClick={() => imprimir([t], t.titulo, sit || '')} disabled={preparando}><Icono nombre="descargar" size={15} />{preparando ? 'Preparando…' : 'PDF'}</button>
           {esStaff && <button type="button" className="m-btn m-btn-p" onClick={() => editarJugada(t)}><Icono nombre="editar" size={15} />Editar jugada</button>}
         </div>
