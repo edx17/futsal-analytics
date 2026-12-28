@@ -3,6 +3,8 @@ import { Icono } from '../../iconos';
 import { esSesionArqueros } from '../../arqueros/modelo';
 import { diaTemporada, infoPeriodo, MARCAS_PARTIDO, PERIODOS } from '../../microciclo/temporada';
 import { useTemporada } from '../../microciclo/useTemporada';
+import { feriadosDe, findesLargos } from '../../microciclo/feriados';
+import { useConfigClub } from '../../club/useConfigClub';
 import MicrocicloTemporada from './MicrocicloTemporada';
 
 /* MICROCICLO · interfaz moderna (parte 1: la semana y el mes)
@@ -30,15 +32,21 @@ function Partido({ p, chico }) {
 
 /* Lo de la temporada en un día: período, si se entrena y partidos sin rival. */
 function MarcasDia({ t, conSesion, chico }) {
-  if (!t.periodo && !t.entreno && !t.partidos.length) return null;
+  if (!t.periodo && !t.entreno && !t.partidos.length && !t.feriado && !t.libre) return null;
   return (
     <>
+      {t.feriado && (
+        <div className={`mc-feriado${chico ? ' chico' : ''}`} title={t.feriado.nombre}>
+          {!chico && <b>{t.feriado.noLaborable ? 'No laborable' : 'Feriado'}</b>}<span>{t.feriado.nombre}</span>
+        </div>
+      )}
+      {t.libre && <span className="mc-libre">Libre</span>}
       {t.partidos.map((m) => (
         <div key={m.tipo} className={`mc-sinrival ${m.tipo}${chico ? ' chico' : ''}`} title={m.nota || undefined}>
           <Icono nombre="versus" size={12} /><b>{MARCAS_PARTIDO.find((x) => x.id === m.tipo)?.[chico ? 'corto' : 'label']}</b>{!chico && <small>Rival a confirmar{m.nota ? ` · ${m.nota}` : ''}</small>}
         </div>
       ))}
-      {t.entreno && !conSesion && <span className="mc-entreno">Entreno</span>}
+      {t.entreno && !conSesion && <span className="mc-entreno">Entreno{t.horario ? ` · ${t.horario}` : ''}</span>}
     </>
   );
 }
@@ -152,7 +160,18 @@ export default function MicrocicloModerno({ v: vBase }) {
   const semanal = modoVista === 'semanal';
   const [verTemporada, setVerTemporada] = useState(false);
   const temporada = useTemporada({ inicio: diasCalendario[0]?.fechaStr, fin: diasCalendario[diasCalendario.length - 1]?.fechaStr, categorias: filtroCategoria === 'Todas' ? misCategorias : [filtroCategoria] });
-  const tDe = (fecha, hayPartido) => diaTemporada(fecha, temporada.periodos, temporada.marcas, hayPartido);
+  /* Feriados nacionales del país del club (Argentina si no eligió) y los fines de semana largos. */
+  const config = useConfigClub();
+  const pais = config.pais || 'AR';
+  const feriados = feriadosDe(pais, diasCalendario.map((d) => Number(d.fechaStr.slice(0, 4))));
+  const feriadoDe = new Map(feriados.map((x) => [x.fecha, x]));
+  const findes = findesLargos(feriados);
+  const tDe = (fecha, hayPartido) => {
+    const del = temporada.marcas.filter((m) => m.fecha === fecha);
+    return { ...diaTemporada(fecha, temporada.periodos, temporada.marcas, hayPartido), feriado: feriadoDe.get(fecha), finde: findes.has(fecha),
+      libre: del.some((m) => m.tipo === 'sin_entreno'), horario: del.find((m) => m.tipo === 'entreno')?.nota };
+  };
+  const hayFeriados = diasCalendario.some((d) => feriadoDe.has(d.fechaStr)); const hayFindes = diasCalendario.some((d) => findes.has(d.fechaStr));
   const periodosVisibles = PERIODOS.filter((x) => temporada.periodos.some((p) => p.tipo === x.id));
   const primero = diasCalendario[0]; const ultimo = diasCalendario[6];
   const periodo = !primero ? '' : semanal
@@ -242,7 +261,7 @@ export default function MicrocicloModerno({ v: vBase }) {
             const bajas = noDisponiblesDe(dia.fechaStr);
             const t = tDe(dia.fechaStr, par.length > 0);
             return (
-              <section key={dia.fechaStr} className={`mc-dia${dia.isHoy ? ' hoy' : ''}${t.periodo ? ' mc-per' : ''}`} style={t.periodo ? { '--per': infoPeriodo(t.periodo.tipo).color } : undefined} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, dia.fechaStr)}>
+              <section key={dia.fechaStr} className={`mc-dia${dia.isHoy ? ' hoy' : ''}${t.periodo ? ' mc-per' : ''}${t.finde ? ' mc-fl' : ''}${t.feriado ? ' mc-fer' : ''}`} style={t.periodo ? { '--per': infoPeriodo(t.periodo.tipo).color } : undefined} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, dia.fechaStr)}>
                 <header className="mc-dia-cab">
                   <span className="mc-dia-nombre">{esMovil ? DIAS_LARGOS[dia.diaNombre] : dia.diaNombre}</span>
                   <span className="mc-dia-num">{dia.numero}</span>
@@ -272,7 +291,7 @@ export default function MicrocicloModerno({ v: vBase }) {
               const par = partidosOficiales.filter((p) => p.fecha === dia.fechaStr);
               const t = tDe(dia.fechaStr, par.length > 0);
               return (
-                <div key={dia.fechaStr} role="button" tabIndex={0} className={`mc-celda${dia.isHoy ? ' hoy' : ''}${dia.isMesActual ? '' : ' fuera'}${t.periodo ? ' mc-per' : ''}${t.entreno ? ' mc-ent' : ''}`}
+                <div key={dia.fechaStr} role="button" tabIndex={0} className={`mc-celda${dia.isHoy ? ' hoy' : ''}${dia.isMesActual ? '' : ' fuera'}${t.periodo ? ' mc-per' : ''}${t.entreno ? ' mc-ent' : ''}${t.finde ? ' mc-fl' : ''}${t.feriado ? ' mc-fer' : ''}`}
                   style={t.periodo ? { '--per': infoPeriodo(t.periodo.tipo).color } : undefined}
                   onClick={() => (esMovil ? setDiaSheet({ dia, sesiones: ses, partidos: par }) : abrirModal(dia))}
                   onKeyDown={(e) => { if (e.key === 'Enter') abrirModal(dia); }}
@@ -280,7 +299,7 @@ export default function MicrocicloModerno({ v: vBase }) {
                   <span className="mc-celda-num">{t.inicioPeriodo && !esMovil && <em className="mc-per-rot">{infoPeriodo(t.periodo.tipo).label}</em>}{dia.numero}</span>
                   <div className="mc-celda-items">
                     {par.map((p) => (esMovil ? <i key={`p-${p.id}`} className="mc-punto partido" /> : <Partido key={`p-${p.id}`} p={p} chico />))}
-                    {esMovil ? <>{t.partidos.map((m) => <i key={m.tipo} className="mc-punto sinrival" />)}{t.entreno && !ses.length && <i className="mc-punto entreno" />}</> : <MarcasDia t={t} conSesion={ses.length > 0} chico />}
+                    {esMovil ? <>{t.feriado && <i className="mc-punto feriado" />}{t.partidos.map((m) => <i key={m.tipo} className="mc-punto sinrival" />)}{t.entreno && !ses.length && <i className="mc-punto entreno" />}</> : <MarcasDia t={t} conSesion={ses.length > 0} chico />}
                     {ses.map((s) => (esMovil ? <i key={s.id} className={`mc-punto ${claseCarga(s.nivel_carga)}`} /> : (
                       <button key={s.id} type="button" draggable className={`mc-mini ${claseCarga(s.nivel_carga)}${esSesionArqueros(s) ? ' mc-arq' : ''}`} title={s.objetivo || 'Ver sesión'}
                         onClick={(e) => { e.stopPropagation(); if (esSesionArqueros(s)) v.irArqueros({ sesionId: s.id }); else abrirModal(dia, s); }} onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('sesionId', s.id); }}>
@@ -299,12 +318,14 @@ export default function MicrocicloModerno({ v: vBase }) {
             {periodosVisibles.length > 0 && <span className="m-rotulo mc-ley-sep">Temporada</span>}
             {periodosVisibles.map((x) => <span key={x.id} className="mc-carga mc-ley-per" style={{ '--per': x.color }}><i />{x.label}</span>)}
             {temporada.periodos.length > 0 && <span className="mc-carga"><span className="mc-entreno">Entreno</span>día de entrenamiento</span>}
+            {hayFeriados && <span className="mc-carga"><span className="mc-feriado chico"><span>Feriado</span></span></span>}
+            {hayFindes && <span className="mc-carga mc-ley-fl"><i />Fin de semana largo</span>}
           </div>
         </div>
       )}
 
       {verTemporada && (
-        <MicrocicloTemporada categorias={categoriasMostrar} categoriaInicial={filtroCategoria} onCerrar={() => setVerTemporada(false)} onGuardado={temporada.recargar} />
+        <MicrocicloTemporada categorias={categoriasMostrar} categoriaInicial={filtroCategoria} pais={pais} onCerrar={() => setVerTemporada(false)} onGuardado={temporada.recargar} />
       )}
 
       {diaSheet && (

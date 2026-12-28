@@ -2392,3 +2392,19 @@ html[data-fondo="claro"] .as-aviso.aviso { color: #9a6700; } html[data-fondo="cl
 }
 .mct-ayuda { margin: 0; font-size: 13px; color: var(--mut); line-height: 1.45; }
 .mc-punto.entreno { background: transparent; border: 1.5px solid var(--per, var(--p)); }
+/* Feriados y fines de semana largos */
+.mc-feriado { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, #e879f9 14%, transparent); border: 1px solid color-mix(in srgb, #e879f9 45%, transparent); color: #f5d0fe; font-size: 12px; line-height: 1.25; }
+.mc-feriado b { color: #f0abfc; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.mc-feriado.chico { padding: 1px 6px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.mc-libre { align-self: flex-start; padding: 1px 7px; border-radius: 999px; background: var(--s1); border: 1px solid var(--line); color: var(--mut); font: 600 11px var(--m-fuente); }
+.mc-celda.mc-fl, .mc-dia.mc-fl { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, #e879f9 9%, transparent) 0 6px, transparent 6px 14px); }
+.mc-punto.feriado { background: #e879f9; }
+.mc-ley-fl i { width: 14px !important; height: 10px !important; border-radius: 3px !important; background: repeating-linear-gradient(135deg, #e879f9 0 2px, transparent 2px 5px) !important; }
+.mct-feriados { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding-right: 4px; }
+.mct-fer { display: grid; grid-template-columns: 74px 1fr 200px 150px; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--s2); }
+.mct-fer > b { color: #f0abfc; font-variant-numeric: tabular-nums; }
+.mct-fer small { color: var(--mut); }
+.mct-fer .mct-fl { color: #f0abfc; }
+.mct-fer.decidido { border-color: color-mix(in srgb, #e879f9 45%, var(--line)); }
+.mct-fer > select { grid-column: 3; }
+@media (max-width: 640px) { .mct-fer { grid-template-columns: 64px 1fr; } .mct-fer > select, .mct-fer > input { grid-column: 1 / -1; } }
