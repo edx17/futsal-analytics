@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Icono } from '../../iconos';
 import { esSesionArqueros } from '../../arqueros/modelo';
+import { diaTemporada, infoPeriodo, MARCAS_PARTIDO, PERIODOS } from '../../microciclo/temporada';
+import { useTemporada } from '../../microciclo/useTemporada';
+import MicrocicloTemporada from './MicrocicloTemporada';
 
 /* MICROCICLO · interfaz moderna (parte 1: la semana y el mes)
  *
@@ -22,6 +25,21 @@ function Partido({ p, chico }) {
       <b>vs {p.rival || '—'}</b>
       {!chico && <small>{[p.competicion, p.condicion, p.horario && String(p.horario).slice(0, 5)].filter(Boolean).join(' · ')}</small>}
     </div>
+  );
+}
+
+/* Lo de la temporada en un día: período, si se entrena y partidos sin rival. */
+function MarcasDia({ t, conSesion, chico }) {
+  if (!t.periodo && !t.entreno && !t.partidos.length) return null;
+  return (
+    <>
+      {t.partidos.map((m) => (
+        <div key={m.tipo} className={`mc-sinrival ${m.tipo}${chico ? ' chico' : ''}`} title={m.nota || undefined}>
+          <Icono nombre="versus" size={12} /><b>{MARCAS_PARTIDO.find((x) => x.id === m.tipo)?.[chico ? 'corto' : 'label']}</b>{!chico && <small>Rival a confirmar{m.nota ? ` · ${m.nota}` : ''}</small>}
+        </div>
+      ))}
+      {t.entreno && !conSesion && <span className="mc-entreno">Entreno</span>}
+    </>
   );
 }
 
@@ -132,6 +150,10 @@ export default function MicrocicloModerno({ v: vBase }) {
     tareasBanco, abrirModal, handleDrop, diaSheet, setDiaSheet, fechaReferencia, esMovil,
   } = v;
   const semanal = modoVista === 'semanal';
+  const [verTemporada, setVerTemporada] = useState(false);
+  const temporada = useTemporada({ inicio: diasCalendario[0]?.fechaStr, fin: diasCalendario[diasCalendario.length - 1]?.fechaStr, categorias: filtroCategoria === 'Todas' ? misCategorias : [filtroCategoria] });
+  const tDe = (fecha, hayPartido) => diaTemporada(fecha, temporada.periodos, temporada.marcas, hayPartido);
+  const periodosVisibles = PERIODOS.filter((x) => temporada.periodos.some((p) => p.tipo === x.id));
   const primero = diasCalendario[0]; const ultimo = diasCalendario[6];
   const periodo = !primero ? '' : semanal
     ? (mesDe(primero.fechaStr) === mesDe(ultimo.fechaStr) ? `${primero.numero} al ${ultimo.numero} de ${mesDe(ultimo.fechaStr)}` : `${primero.numero} de ${mesDe(primero.fechaStr)} al ${ultimo.numero} de ${mesDe(ultimo.fechaStr)}`)
@@ -168,6 +190,9 @@ export default function MicrocicloModerno({ v: vBase }) {
           <button type="button" className="tn-ico" aria-label="Siguiente" onClick={() => navegarTiempo(1)}><Icono nombre="avanzar" size={18} /></button>
           <button type="button" className="m-btn m-btn-s mc-hoy" onClick={irAHoy}>Hoy</button>
         </div>
+        <button type="button" className="mc-chip" onClick={() => setVerTemporada(true)} title="Pretemporada, temporada, días de entrenamiento y partidos sin rival">
+          <Icono nombre="calendario" size={13} />Temporada
+        </button>
         <button type="button" className="mc-chip mc-chip-arq" aria-pressed={verArq} onClick={alternarArq} title="Mostrar u ocultar las sesiones de arqueros">
           <Icono nombre="arquero" size={13} />Arqueros{arqEnSemana > 0 && <small>{arqEnSemana}</small>}
         </button>
@@ -215,15 +240,18 @@ export default function MicrocicloModerno({ v: vBase }) {
             const ses = sesiones.filter((s) => s.fecha === dia.fechaStr);
             const par = partidosOficiales.filter((p) => p.fecha === dia.fechaStr);
             const bajas = noDisponiblesDe(dia.fechaStr);
+            const t = tDe(dia.fechaStr, par.length > 0);
             return (
-              <section key={dia.fechaStr} className={dia.isHoy ? 'mc-dia hoy' : 'mc-dia'} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, dia.fechaStr)}>
+              <section key={dia.fechaStr} className={`mc-dia${dia.isHoy ? ' hoy' : ''}${t.periodo ? ' mc-per' : ''}`} style={t.periodo ? { '--per': infoPeriodo(t.periodo.tipo).color } : undefined} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, dia.fechaStr)}>
                 <header className="mc-dia-cab">
                   <span className="mc-dia-nombre">{esMovil ? DIAS_LARGOS[dia.diaNombre] : dia.diaNombre}</span>
                   <span className="mc-dia-num">{dia.numero}</span>
                   {dia.isHoy && <span className="mb-pastilla mc-hoy-pill">Hoy</span>}
+                  {t.periodo && (t.inicioPeriodo || dia === diasCalendario[0]) && <span className="mc-per-rot">{infoPeriodo(t.periodo.tipo).label}</span>}
                 </header>
                 <div className="mc-dia-cuerpo">
                   {par.map((p) => <Partido key={`p-${p.id}`} p={p} />)}
+                  <MarcasDia t={t} conSesion={ses.length > 0} />
                   {(ses.length > 0 || par.length > 0) && <Bajas bajas={bajas} />}
                   {ses.map((s) => <Sesion key={s.id} s={s} v={v} dia={dia} />)}
                   <div className="mc-agregar-fila">
@@ -242,14 +270,17 @@ export default function MicrocicloModerno({ v: vBase }) {
             {diasCalendario.map((dia) => {
               const ses = sesiones.filter((s) => s.fecha === dia.fechaStr);
               const par = partidosOficiales.filter((p) => p.fecha === dia.fechaStr);
+              const t = tDe(dia.fechaStr, par.length > 0);
               return (
-                <div key={dia.fechaStr} role="button" tabIndex={0} className={`mc-celda${dia.isHoy ? ' hoy' : ''}${dia.isMesActual ? '' : ' fuera'}`}
+                <div key={dia.fechaStr} role="button" tabIndex={0} className={`mc-celda${dia.isHoy ? ' hoy' : ''}${dia.isMesActual ? '' : ' fuera'}${t.periodo ? ' mc-per' : ''}${t.entreno ? ' mc-ent' : ''}`}
+                  style={t.periodo ? { '--per': infoPeriodo(t.periodo.tipo).color } : undefined}
                   onClick={() => (esMovil ? setDiaSheet({ dia, sesiones: ses, partidos: par }) : abrirModal(dia))}
                   onKeyDown={(e) => { if (e.key === 'Enter') abrirModal(dia); }}
                   onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, dia.fechaStr)}>
-                  <span className="mc-celda-num">{dia.numero}</span>
+                  <span className="mc-celda-num">{t.inicioPeriodo && !esMovil && <em className="mc-per-rot">{infoPeriodo(t.periodo.tipo).label}</em>}{dia.numero}</span>
                   <div className="mc-celda-items">
                     {par.map((p) => (esMovil ? <i key={`p-${p.id}`} className="mc-punto partido" /> : <Partido key={`p-${p.id}`} p={p} chico />))}
+                    {esMovil ? <>{t.partidos.map((m) => <i key={m.tipo} className="mc-punto sinrival" />)}{t.entreno && !ses.length && <i className="mc-punto entreno" />}</> : <MarcasDia t={t} conSesion={ses.length > 0} chico />}
                     {ses.map((s) => (esMovil ? <i key={s.id} className={`mc-punto ${claseCarga(s.nivel_carga)}`} /> : (
                       <button key={s.id} type="button" draggable className={`mc-mini ${claseCarga(s.nivel_carga)}${esSesionArqueros(s) ? ' mc-arq' : ''}`} title={s.objetivo || 'Ver sesión'}
                         onClick={(e) => { e.stopPropagation(); if (esSesionArqueros(s)) v.irArqueros({ sesionId: s.id }); else abrirModal(dia, s); }} onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('sesionId', s.id); }}>
@@ -265,8 +296,15 @@ export default function MicrocicloModerno({ v: vBase }) {
             <span className="m-rotulo">Carga</span>
             {CARGAS.map((c, i) => <span key={c} className={`mc-carga mc-c${i + 1}`}><i />{c}</span>)}
             <span className="mc-carga mc-ley-partido"><Icono nombre="versus" size={12} />Partido</span>
+            {periodosVisibles.length > 0 && <span className="m-rotulo mc-ley-sep">Temporada</span>}
+            {periodosVisibles.map((x) => <span key={x.id} className="mc-carga mc-ley-per" style={{ '--per': x.color }}><i />{x.label}</span>)}
+            {temporada.periodos.length > 0 && <span className="mc-carga"><span className="mc-entreno">Entreno</span>día de entrenamiento</span>}
           </div>
         </div>
+      )}
+
+      {verTemporada && (
+        <MicrocicloTemporada categorias={categoriasMostrar} categoriaInicial={filtroCategoria} onCerrar={() => setVerTemporada(false)} onGuardado={temporada.recargar} />
       )}
 
       {diaSheet && (
@@ -278,6 +316,7 @@ export default function MicrocicloModerno({ v: vBase }) {
             </div>
             <div className="tn-modal-cuerpo">
               {diaSheet.partidos.map((p) => <Partido key={`p-${p.id}`} p={p} />)}
+              <MarcasDia t={tDe(diaSheet.dia.fechaStr, diaSheet.partidos.length > 0)} conSesion={diaSheet.sesiones.length > 0} />
               {diaSheet.sesiones.length === 0 && diaSheet.partidos.length === 0 && <div className="mb-vacio"><Icono nombre="info" size={16} />No hay sesiones este día.</div>}
               {diaSheet.sesiones.map((s) => <Sesion key={s.id} s={s} v={{ ...v, abrirModal: (d, x) => { abrirModal(d, x); setDiaSheet(null); } }} dia={diaSheet.dia} />)}
             </div>

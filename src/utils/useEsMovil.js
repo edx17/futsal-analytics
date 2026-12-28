@@ -27,6 +27,9 @@ function medir() {
   }
 }
 
+/** Lo mismo que el hook, leído una vez (para el valor inicial de un estado). */
+export const esMovilAhora = () => medir().esMovil
+
 /** Hook principal (booleano). Un solo listener debounced para toda la app. */
 export function useEsMovil() {
   const [esMovil, setEsMovil] = useState(() => medir().esMovil)
