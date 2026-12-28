@@ -79,6 +79,7 @@ export const PITCH_CFG_DEFAULT = {
   showGrid:  false,
   showDims:  true,
   goals:     'both',
+  areas:     'both',   // qué áreas se dibujan: 'both' | 'left' | 'right'
 }
 
 /* Lo guardado viene con la clave `tamaño`, no `variant`, y a veces incompleto.
@@ -106,7 +107,7 @@ function mX(m, mW, L) { return L.px + (m/mW)*L.ppw }
 function mY(m, mH, L) { return L.py + (m/mH)*L.pph }
 
 export function renderPitch(ctx, cW, cH, pitchCfg) {
-  const { variant, material, lineColor, showZones, showGrid, showDims, goals } = pitchCfg
+  const { variant, material, lineColor, showZones, showGrid, showDims, goals, areas = 'both' } = pitchCfg
   const vrt = PITCH_VARIANTS[variant] || PITCH_VARIANTS['40x20']
   const MW = vrt.mW, MH = vrt.mH
   const L = getPitchLayout(cW, cH)
@@ -197,8 +198,8 @@ export function renderPitch(ctx, cW, cH, pitchCfg) {
     }
 
     if (variant !== '20x20_central') {
-      drawArea(true)
-      drawArea(false)
+      if (areas !== 'right') drawArea(true)
+      if (areas !== 'left') drawArea(false)
     }
     
     if (variant === '40x20' || variant === '28x20') {

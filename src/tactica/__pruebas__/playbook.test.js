@@ -43,3 +43,11 @@ describe('movimientos', () => {
     expect(movimientos(null, f0)).toEqual([]);
   });
 });
+
+describe('cancha guardada', () => {
+  it('respeta arcos y áreas elegidos', () => {
+    const { pitchCfg } = normalizarJugada({ frames: [], cancha: { tamaño: '20x20_mitad', goals: 'left', areas: 'left', showZones: true } });
+    expect(pitchCfg).toMatchObject({ variant: '20x20_mitad', goals: 'left', areas: 'left', showZones: true });
+    expect(normalizarJugada({ frames: [], cancha: { tamaño: '40x20' } }).pitchCfg).toMatchObject({ goals: 'both', areas: 'both' });
+  });
+});

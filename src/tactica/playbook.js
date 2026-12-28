@@ -30,7 +30,7 @@ export function normalizarJugada(editorData) {
     pitchCfg: {
       variant: cancha.tamaño || cancha.variant || '40x20',
       material: cancha.material || 'azul',
-      showZones: true, showGrid: false, goals: 'both', lineColor: '#ffffff',
+      showZones: cancha.showZones !== false, showGrid: false, goals: cancha.goals || 'both', areas: cancha.areas || 'both', lineColor: '#ffffff',
     },
   };
 }

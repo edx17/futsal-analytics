@@ -421,7 +421,9 @@ const CreadorTareas = () => {
     setFrames(loadedFrames)
     const f0 = loadedFrames[0]
     dispatchBoard({ type:'LOAD', elements:f0.elements, arrows:f0.arrows })
-    if (ed.cancha) setPitchCfg(p=>({...p, variant: ed.cancha.tamaño||'40x20', material: ed.cancha.material||'azul' }))
+    if (ed.cancha) setPitchCfg(p=>({...p, variant: ed.cancha.tamaño||'40x20', material: ed.cancha.material||'azul',
+      ...(ed.cancha.goals ? { goals: ed.cancha.goals } : {}), ...(ed.cancha.areas ? { areas: ed.cancha.areas } : {}),
+      ...(typeof ed.cancha.showZones === 'boolean' ? { showZones: ed.cancha.showZones } : {}) }))
   }, [])
 
   useEffect(() => {
@@ -978,7 +980,7 @@ const CreadorTareas = () => {
         club_id, titulo:nombreTarea,
         espacio: pitchCfg.variant,
         url_grafico: dataURL,
-        editor_data: { frames:finalFrames, cancha:{ tamaño:pitchCfg.variant, material:pitchCfg.material } },
+        editor_data: { frames:finalFrames, cancha:{ tamaño:pitchCfg.variant, material:pitchCfg.material, goals:pitchCfg.goals, areas:pitchCfg.areas||'both', showZones:pitchCfg.showZones } },
         categoria_recomendada: fichaTecnica.categoria_recomendada,
         categoria_ejercicio:   fichaTecnica.categoria_ejercicio,
         fase_juego:            fichaTecnica.fase_juego,
@@ -1251,6 +1253,19 @@ const CreadorTareas = () => {
                   </select>
                 </div>
 
+                {pitchCfg.showZones && pitchCfg.variant !== '20x20_central' && (
+                  <>
+                    <div className="ct-psec"><div className="ct-psec-title">Áreas</div></div>
+                    <div className="ct-prop-row">
+                      <select className="ct-pinput" value={pitchCfg.areas || 'both'} onChange={e=>upPitch({areas:e.target.value})} style={{width:'100%',textAlign:'left'}}>
+                        <option value="both">Ambas</option>
+                        <option value="left">Izquierda</option>
+                        <option value="right">Derecha</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
                 {frames.length > 1 && frameIdx > 0 && (
                   <>
                     <div className="ct-psec"><div className="ct-psec-title">Duración de este tramo</div></div>
@@ -1477,6 +1492,16 @@ const CreadorTareas = () => {
               <option value="none">Ninguna</option>
             </select>
           </div>
+          {pitchCfg.showZones && pitchCfg.variant !== '20x20_central' && (
+            <div className="ct-mob-config-row">
+              <div className="ct-mob-config-lbl">Áreas</div>
+              <select className="ct-mob-config-select" value={pitchCfg.areas || 'both'} onChange={e=>upPitch({areas:e.target.value})}>
+                <option value="both">Ambas</option>
+                <option value="left">Izquierda</option>
+                <option value="right">Derecha</option>
+              </select>
+            </div>
+          )}
           <div className="ct-mob-config-row">
             <div className="ct-mob-config-lbl">Áreas y Puntos</div>
             <div className="ct-mob-config-toggles">
